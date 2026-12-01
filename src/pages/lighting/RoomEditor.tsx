@@ -3,7 +3,7 @@
 // projects bring their layout across in one go. Everything undoes.
 
 import { useEffect, useRef, useState } from "react";
-import { kindOf, moves, profileOf, useLighting } from "../../lightingStore";
+import { kindOf, modeOf, moves, profileOf, useLighting } from "../../lightingStore";
 import { PlanView, onFloor } from "./PlanView";
 import { lineUp, mirrorPositions, newThing, spaceEvenly, stageFront, type Pos } from "../../lib/lighting/plan";
 import { PEOPLE, type PersonKind, type Room } from "../../lib/lighting/show";
@@ -312,12 +312,19 @@ export function RoomEditor() {
               Take it off the plan
             </button>
           </div>
+        ) : selFx.length > 1 ? (
+          <div className="lx-room-inspect">
+            <span className="lx-strong">{selFx.length} lights picked</span>
+            <span className="lx-muted">{selFx.map((f) => f.name).slice(0, 12).join(", ")}{selFx.length > 12 ? "…" : ""}</span>
+          </div>
         ) : (
           <p className="lx-muted">
             Drag lights where they hang. Drag across empty floor to pick several, then line them up or space them out. Arrow keys nudge, Shift nudges further, Option drags freely, Command Z undoes.
           </p>
         )}
       </div>
+
+      {!thing && <DimmingRow ids={selFx.filter((f) => modeOf(f)?.channels.some((c) => c.attr === "intensity")).map((f) => f.id)} onCommit={commit} />}
 
       {unplaced.length > 0 && (
         <section className="lx-tray" aria-label="Lights not on the plan yet">
@@ -350,6 +357,69 @@ export function RoomEditor() {
         </section>
       )}
     </div>
+  );
+}
+
+/** For lamps that don't dim evenly: where they first glow, where they're
+ *  full, or a circuit that only switches; and a quick way to test levels. */
+function DimmingRow({ ids, onCommit }: { ids: string[]; onCommit: () => void }) {
+  const L = useLighting();
+  const [testing, setTesting] = useState<number | null>(null);
+  useEffect(() => () => L.cancelEdit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ids.length) return null;
+  const fs = L.show.fixtures.filter((f) => ids.includes(f.id));
+  const d = fs[0].dimming ?? { from: 0, to: 1, switchOnly: false };
+  const set = (patch: Partial<NonNullable<PatchedFixture["dimming"]>>) => {
+    onCommit();
+    const next = { ...d, ...patch };
+    const plain = next.from <= 0 && next.to >= 1 && !next.switchOnly;
+    L.updateShow((s) => ({
+      ...s,
+      fixtures: s.fixtures.map((f) => {
+        if (!ids.includes(f.id)) return f;
+        const { dimming: _d, ...rest } = f;
+        return plain ? rest : { ...rest, dimming: next };
+      }),
+    }));
+  };
+  const pct = (v: number) => Math.round(v * 100);
+  const test = (v: number | null) => {
+    setTesting(v);
+    if (v === null) L.cancelEdit();
+    else L.setFor(ids, { intensity: v });
+  };
+  return (
+    <section className="lx-dimming" aria-label="Dimming">
+      <div className="lx-row">
+        <span className="lx-cap">Dimming · {ids.length === 1 ? fs[0].name : `${ids.length} lights`}</span>
+        <span className="lx-muted">For lamps that stay dark at low levels, jump on, or only switch.</span>
+      </div>
+      <div className="lx-dimming-row">
+        <label className="lx-muted">
+          Glows from
+          <input className="lx-input tiny" type="number" min={0} max={90} disabled={d.switchOnly} value={pct(d.from)} onChange={(e) => set({ from: Math.max(0, Math.min(0.9, Number(e.target.value) / 100)) })} />%
+        </label>
+        <label className="lx-muted">
+          Full at
+          <input className="lx-input tiny" type="number" min={10} max={100} disabled={d.switchOnly} value={pct(d.to)} onChange={(e) => set({ to: Math.max(0.1, Math.min(1, Number(e.target.value) / 100)) })} />%
+        </label>
+        <label className="lx-check">
+          <input type="checkbox" checked={d.switchOnly} onChange={(e) => set({ switchOnly: e.target.checked })} /> Only switches on and off
+        </label>
+        <span className="lx-spacer" />
+        <span className="lx-muted">Test</span>
+        {[0, 0.1, 0.25, 0.5, 1].map((v) => (
+          <button key={v} className={`lx-chip${testing === v ? " on" : ""}`} onClick={() => test(v)}>
+            {v === 0 ? "Off" : v === 1 ? "Full" : `${pct(v)}%`}
+          </button>
+        ))}
+        {testing !== null && (
+          <button className="lx-link" onClick={() => test(null)}>
+            Done testing
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

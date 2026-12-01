@@ -102,6 +102,10 @@ export interface PatchedFixture {
    *  across (left to right as the room sees it) and down (back wall to the
    *  back of the room). Missing: not placed yet. */
   plan?: { x: number; y: number };
+  /** For lamps that don't dim evenly (house bulbs on old dimmer packs, LED
+   *  lamps): the level, 0 to 1, where it first glows and where it's at full,
+   *  or a circuit that only switches. Missing: dims as sent. */
+  dimming?: { from: number; to: number; switchOnly: boolean };
 }
 
 /** How a moving light is hung, so "point it there" comes out right. */

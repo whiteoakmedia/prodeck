@@ -109,6 +109,8 @@ struct Running {
 pub struct Engine {
     defaults: [u8; UNIVERSE],
     intensity: [bool; UNIVERSE],
+    /// Per channel: (glows from, full at, switch only), applied last.
+    trim: [Option<(u8, u8, bool)>; UNIVERSE],
     /// Wheels, gobos, macros: jump to the new value when a fade starts
     /// instead of sweeping through every slot on the way.
     snap: [bool; UNIVERSE],
@@ -147,6 +149,7 @@ impl Default for Engine {
         Engine {
             defaults: [0; UNIVERSE],
             intensity: [false; UNIVERSE],
+            trim: [None; UNIVERSE],
             snap: [false; UNIVERSE],
             scale: [1.0; UNIVERSE],
             scene: Scene::default(),
@@ -261,6 +264,9 @@ impl Engine {
                 if k < 1.0 {
                     out[i] = (out[i] as f32 * k).round() as u8;
                 }
+            }
+            if let Some((from, to, switch)) = self.trim[i] {
+                out[i] = trimmed(out[i], from, to, switch);
             }
         }
         out
@@ -432,11 +438,40 @@ pub fn start(state: LightingState) {
 
 type Opened = Result<(String, Box<dyn serialport::SerialPort>), String>;
 
+/// Open one port. On macOS, closing a USB serial port waits for everything
+/// still queued to go out, and with no limit set it can wait for ever: the
+/// app hangs while quitting and the port stays stuck until the box is
+/// unplugged. So cap that wait at a second.
+fn open_port(name: &str) -> Result<Box<dyn serialport::SerialPort>, serialport::Error> {
+    let builder = serialport::new(name, 57_600).timeout(Duration::from_millis(200));
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::io::AsRawFd;
+        let p = builder.open_native()?;
+        // TIOCSDRAINWAIT, _IOW('t', 87, int): seconds close() may wait to drain.
+        const TIOCSDRAINWAIT: libc::c_ulong = 0x8004_7457;
+        let secs: libc::c_int = 1;
+        unsafe {
+            libc::ioctl(p.as_raw_fd(), TIOCSDRAINWAIT, &secs);
+        }
+        return Ok(Box::new(p));
+    }
+    #[cfg(not(target_os = "macos"))]
+    builder.open()
+}
+
+/// Let go of the box without ever blocking the output thread: throw away
+/// whatever is still queued, then close it on a thread of its own.
+fn let_go(p: Box<dyn serialport::SerialPort>) {
+    let _ = p.clear(serialport::ClearBuffer::Output);
+    std::thread::Builder::new().name("prodeck-dmx-close".into()).spawn(move || drop(p)).ok();
+}
+
 /// Find and open the box: the first Enttec that opens, or why none did.
 fn open_box() -> Opened {
     let mut err = None;
     for name in find_enttec() {
-        match serialport::new(&name, 57_600).timeout(Duration::from_millis(200)).open() {
+        match open_port(&name) {
             Ok(p) => return Ok((name, p)),
             Err(e) => {
                 let busy = matches!(e.kind(), serialport::ErrorKind::NoDevice)
@@ -475,9 +510,11 @@ fn run(state: LightingState) {
             if let Some(mut p) = port.take() {
                 for _ in 0..3 {
                     let _ = p.write_all(&enttec_packet(&frame));
-                    let _ = p.flush();
                     std::thread::sleep(Duration::from_millis(30));
                 }
+                // Give the last frame a moment to go out, then close.
+                std::thread::sleep(Duration::from_millis(60));
+                let_go(p);
             }
             let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
             e.released = true;
@@ -521,7 +558,9 @@ fn run(state: LightingState) {
         }
         if let Some(p) = port.as_mut() {
             if let Err(e) = p.write_all(&enttec_packet(&frame)) {
-                port = None;
+                if let Some(p) = port.take() {
+                    let_go(p);
+                }
                 set_status(&state, false, None, Some(format!("The DMX box stopped answering: {e}")));
             } else {
                 let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
@@ -647,6 +686,10 @@ pub struct PatchInfo {
     /// Channel numbers that jump rather than fade (wheels, gobos, macros).
     #[serde(default)]
     pub snap: Vec<u16>,
+    /// Lamps that don't dim evenly: [channel, glows from, full at, switch
+    /// only]. A lamp that stays dark below 30% has "glows from" 77.
+    #[serde(default)]
+    pub trims: Vec<(u16, u8, u8, bool)>,
 }
 
 pub fn apply_patch(e: &mut Engine, p: &PatchInfo) {
@@ -666,6 +709,26 @@ pub fn apply_patch(e: &mut Engine, p: &PatchInfo) {
             e.snap[ch as usize - 1] = true;
         }
     }
+    e.trim = [None; UNIVERSE];
+    for &(ch, from, to, switch) in &p.trims {
+        if ch >= 1 && (ch as usize) <= UNIVERSE {
+            e.trim[ch as usize - 1] = Some((from.min(to), to.max(from), switch));
+        }
+    }
+}
+
+/// A lamp's level through its trim: off stays off; anything above off
+/// starts where the lamp first glows and reaches full where it's at full.
+/// A switched circuit is on from half way, so a fade doesn't chatter it.
+pub fn trimmed(v: u8, from: u8, to: u8, switch: bool) -> u8 {
+    if v == 0 {
+        return 0;
+    }
+    if switch {
+        return if v >= 128 { 255 } else { 0 };
+    }
+    let span = to.saturating_sub(from) as u32;
+    (from as u32 + (v as u32 * span + 127) / 255).min(255) as u8
 }
 
 /// Fade the stage to a new look over `secs`, starting from exactly what the
@@ -794,7 +857,7 @@ mod tests {
     fn engine() -> Engine {
         let mut e = Engine::default();
         // ch 1 dimmer, ch 2 to 4 RGB of a fixture without a dimmer, ch 5 pan.
-        apply_patch(&mut e, &PatchInfo { defaults: { let mut d = vec![0u8; 512]; d[4] = 128; d }, intensity: vec![1, 2, 3, 4], snap: vec![] });
+        apply_patch(&mut e, &PatchInfo { defaults: { let mut d = vec![0u8; 512]; d[4] = 128; d }, intensity: vec![1, 2, 3, 4], snap: vec![], trims: vec![] });
         e
     }
 
@@ -825,6 +888,22 @@ mod tests {
         apply_playback(&mut e, "a", 0.0, None);
         apply_playback(&mut e, "a", 0.6, None);
         assert_eq!(e.compose()[4], 10, "raising a again makes it newest");
+    }
+
+    #[test]
+    fn trims_lift_lamps_that_stay_dark_and_switch_circuits_cleanly() {
+        assert_eq!(trimmed(0, 77, 230, false), 0, "off stays off");
+        assert_eq!(trimmed(1, 77, 230, false), 78, "just above off starts glowing");
+        assert_eq!(trimmed(255, 77, 230, false), 230, "full is where it's full");
+        assert_eq!(trimmed(100, 0, 255, true), 0);
+        assert_eq!(trimmed(200, 0, 255, true), 255);
+        let mut e = engine();
+        apply_patch(&mut e, &PatchInfo { defaults: vec![0; 512], intensity: vec![1], snap: vec![], trims: vec![(1, 77, 255, false)] });
+        e.programmer = [(1u16, 128u8)].into_iter().collect();
+        e.grand_master = 1.0;
+        assert_eq!(e.compose()[0], 166);
+        e.blackout = true;
+        assert_eq!(e.compose()[0], 0, "blackout is still black");
     }
 
     #[test]

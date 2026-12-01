@@ -28,9 +28,10 @@ const COLOR_ATTRS: Attr[] = ["red", "green", "blue", "white", "amber", "uv", "li
 export const hasDimmer = (m: FixtureMode) => m.channels.some((c) => c.attr === "intensity");
 
 /** Defaults for all 512 channels, and which channels the masters scale. */
-export function patchInfo(fixtures: PatchedFixture[], modeOf: ModeOf): { defaults: number[]; intensity: number[] } {
+export function patchInfo(fixtures: PatchedFixture[], modeOf: ModeOf): { defaults: number[]; intensity: number[]; trims: [number, number, number, boolean][] } {
   const defaults = new Array(512).fill(0);
   const intensity: number[] = [];
+  const trims: [number, number, number, boolean][] = [];
   for (const f of fixtures) {
     const m = modeOf(f);
     if (!m) continue;
@@ -40,10 +41,15 @@ export function patchInfo(fixtures: PatchedFixture[], modeOf: ModeOf): { default
       if (ch < 1 || ch > 512) return;
       defaults[ch - 1] = c.default ?? 0;
       // Fixtures with no dimmer: their colour channels are the brightness.
-      if (c.attr === "intensity" || (!dimmer && COLOR_ATTRS.includes(c.attr))) intensity.push(ch);
+      if (c.attr === "intensity" || (!dimmer && COLOR_ATTRS.includes(c.attr))) {
+        intensity.push(ch);
+        // Only the lamp's own dimmer is trimmed, never a colour mix.
+        const d = f.dimming;
+        if (d && c.attr === "intensity") trims.push([ch, clamp(d.from * 255), clamp(d.to * 255), !!d.switchOnly]);
+      }
     });
   }
-  return { defaults, intensity };
+  return { defaults, intensity, trims };
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)));

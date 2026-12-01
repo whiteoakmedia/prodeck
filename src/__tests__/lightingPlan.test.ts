@@ -69,3 +69,17 @@ describe("where light lands and where lights show", () => {
     expect(readShow({ quitDark: false }).quitDark).toBe(false);
   });
 });
+
+import { patchInfo } from "../lib/lighting/dmx";
+
+describe("lamps that don't dim evenly", () => {
+  it("sends the booth a trim for the lamp's dimmer only", () => {
+    const bulb = { name: "m", channels: [{ name: "Intensity", attr: "intensity" as const }] };
+    const rgb = { name: "m", channels: [{ name: "R", attr: "red" as const }, { name: "G", attr: "green" as const }, { name: "B", attr: "blue" as const }] };
+    const lamp = { ...fx("b5"), address: 5, dimming: { from: 0.3, to: 0.9, switchOnly: false } };
+    const wash = { ...fx("w"), address: 10, dimming: { from: 0.3, to: 1, switchOnly: true } };
+    const info = patchInfo([lamp, wash, { ...fx("plain"), address: 20 }], (f) => (f.id === "w" ? rgb : bulb));
+    expect(info.trims).toEqual([[5, 77, 230, false]]);
+    expect(info.intensity).toEqual([5, 10, 11, 12, 20]);
+  });
+});
