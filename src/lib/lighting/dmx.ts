@@ -16,6 +16,9 @@ export interface FixtureValues {
   /** 0 to 1 across each axis' full range. */
   pan?: number;
   tilt?: number;
+  /** An aim point by id (Show.aims): wins over pan and tilt, so re-aiming
+   *  the point moves every look that uses it. */
+  aim?: string;
   /** By channel number within the fixture (1 based): gobo, prism, zoom... */
   raw?: Record<number, number>;
 }

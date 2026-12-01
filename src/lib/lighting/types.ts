@@ -96,4 +96,20 @@ export interface PatchedFixture {
   /** Where it sits on the stage view, 0 to 1 across and down. */
   x: number;
   y: number;
+  /** How a moving light is hung (lib/lighting/aim.ts). */
+  mount?: Partial<Mount>;
+}
+
+/** How a moving light is hung, so "point it there" comes out right. */
+export interface Mount {
+  /** Under a truss (upside down) or standing on the floor. */
+  hang: "truss" | "floor";
+  /** Which way its front faces. */
+  facing: "audience" | "back";
+  /** For a light that still goes the wrong way. */
+  flipPan: boolean;
+  flipTilt: boolean;
+  /** Degrees of travel across the whole DMX range. */
+  panRange: number;
+  tiltRange: number;
 }

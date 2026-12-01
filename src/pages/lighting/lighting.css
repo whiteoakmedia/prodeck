@@ -249,3 +249,27 @@
 .lx-tempo { flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 18px; }
 .lx-tempo-btns { display: flex; align-items: center; gap: 10px; }
 .lx-tempo .lx-btn { height: 44px; min-width: 76px; font-weight: 700; }
+
+/* ------------------------------------------------------- move and aim */
+.lx-pad {
+  position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 14px; border: none; padding: 0; cursor: crosshair; touch-action: none;
+  background: radial-gradient(80% 60% at 50% 0%, #1a2330, var(--lx-ground)); box-shadow: inset 0 0 0 1px var(--lx-line-hi);
+}
+.lx-pad-dot { position: absolute; width: 18px; height: 18px; border-radius: 50%; transform: translate(-50%, -50%); background: var(--lx-ink); box-shadow: 0 0 0 6px rgba(238, 243, 250, 0.15); pointer-events: none; }
+.lx-pad-label { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--lx-faint); pointer-events: none; }
+.lx-pad-label.top { top: 6px; }
+.lx-pad-label.bottom { bottom: 6px; }
+.lx-aims { display: flex; flex-direction: column; gap: 4px; }
+.lx-aim { display: flex; align-items: center; border-radius: 10px; background: var(--lx-raised); }
+.lx-aim.on { box-shadow: inset 0 0 0 1px var(--lx-ink); }
+.lx-aim-use { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: none; background: none; color: var(--lx-ink); cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; text-align: left; }
+.lx-aim-use:disabled { opacity: 0.4; cursor: default; }
+.lx-x.small { width: 32px; height: 32px; font-size: 15px; }
+.lx-table-wrap { overflow-x: auto; }
+.lx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.lx-table th { text-align: left; font-weight: 500; color: var(--lx-muted); padding: 8px 10px; font-size: 12px; }
+.lx-table td { padding: 8px 10px; border-top: 1px solid var(--lx-line); vertical-align: middle; }
+.lx-table td .lx-strong { font-size: 14px; }
+.lx-table tr.on td { background: rgba(238, 243, 250, 0.05); }
+.lx-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-size: 13px; }
+.lx-input.tiny { width: 54px; height: 32px; padding: 0 6px; font-size: 13px; margin-left: 4px; }

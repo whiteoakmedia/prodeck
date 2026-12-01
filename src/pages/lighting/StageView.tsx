@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { kindOf, modeOf, moves, useLighting } from "../../lightingStore";
 import { lookFromFrame } from "../../lib/lighting/dmx";
 import { ROW_Y } from "../../lib/lighting/show";
+import { dmxToAim, mountOf } from "../../lib/lighting/aim";
 
 export function StageView({ mode, height = 500, children }: { mode: "run" | "pick" | "arrange"; height?: number; children?: React.ReactNode }) {
   const { show, snapshot, selected, setSelected, moveFixture, watchOutput } = useLighting();
@@ -57,8 +58,14 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
         const pos = drag?.id === f.id ? drag : f;
         const on = look.level > 0.02;
         if (!on || !(mover || kind === "par" || kind === "wash" || kind === "spot")) return null;
-        const angle = mover ? ((look.pan ?? 0.5) - 0.5) * 110 : 0;
-        const len = mover ? 140 + (1 - Math.abs((look.tilt ?? 0.5) - 0.5) * 2) * 260 : kind === "spot" ? 90 : 200;
+        // A mover's beam as the audience sees it: turned left or right by its
+        // yaw, and shorter the further it points out into the room.
+        const aim = mover ? dmxToAim(f.mount, { pan: look.pan ?? 0.5, tilt: look.tilt ?? 0.5 }) : null;
+        const up = mover && mountOf(f.mount).hang === "floor";
+        const yaw = aim ? Math.max(-70, Math.min(70, aim.yaw * 0.75)) : 0;
+        const tiltRad = aim ? (Math.min(Math.abs(aim.tilt), 120) * Math.PI) / 180 : 0;
+        const angle = mover ? (up ? 180 - yaw : yaw) : 0;
+        const len = mover ? Math.max(60, 140 + 260 * Math.max(0, Math.cos(tiltRad))) : kind === "spot" ? 90 : 200;
         return (
           <span
             key={`b${f.id}`}

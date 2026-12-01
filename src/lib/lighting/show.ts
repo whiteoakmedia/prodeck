@@ -46,6 +46,37 @@ export type HazeTime =
   | { id: string; on: boolean; kind: "weekly"; day: number; from: string; to: string }
   | { id: string; on: boolean; kind: "service"; before: number; after: number };
 
+/** A position taught once ("Pulpit"): where each light points for it. */
+export interface Aim {
+  id: string;
+  name: string;
+  /** By fixture id: DMX pan and tilt, 0 to 1. */
+  positions: Record<string, { pan: number; tilt: number }>;
+}
+
+/** A light's values with its aim point turned into pan and tilt. */
+export function resolveAim(v: FixtureValues, fixtureId: string, aims: Aim[]): FixtureValues {
+  if (!v.aim) return v;
+  const pos = aims.find((a) => a.id === v.aim)?.positions[fixtureId];
+  return pos ? { ...v, pan: pos.pan, tilt: pos.tilt } : v;
+}
+
+/** Deleting an aim point: looks that used it keep where it pointed. */
+export function bakeAim(looks: Look[], aim: Aim): Look[] {
+  return looks.map((l) => {
+    if (!Object.values(l.values).some((v) => v.aim === aim.id)) return l;
+    const values: Record<string, FixtureValues> = {};
+    for (const [id, v] of Object.entries(l.values)) {
+      if (v.aim !== aim.id) values[id] = v;
+      else {
+        const { aim: _drop, ...rest } = resolveAim(v, id, [aim]);
+        values[id] = rest;
+      }
+    }
+    return { ...l, values };
+  });
+}
+
 export interface Show {
   version: 2;
   fixtures: PatchedFixture[];
@@ -58,6 +89,8 @@ export interface Show {
   lockPin: string;
   /** Fixtures the last import moved, until someone dismisses the notice. */
   moved: { name: string; from: string; to: string }[];
+  /** Positions taught once and used by name in looks. */
+  aims: Aim[];
 }
 
 export function emptyShow(): Show {
@@ -76,6 +109,7 @@ export function emptyShow(): Show {
     },
     lockPin: "",
     moved: [],
+    aims: [],
   };
 }
 
@@ -102,6 +136,7 @@ export function readShow(raw: unknown): Show {
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;
   if (Array.isArray(r.moved)) s.moved = r.moved;
+  if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);
   return s;
 }
 

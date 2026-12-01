@@ -22,11 +22,11 @@ import {
 } from "./lib/tauri";
 import { LIBRARY, findProfile, modeOf as modeOfProfile } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, emptyShow, nextLook, readShow, type Look, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Show } from "./lib/lighting/show";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeState } from "./lib/lighting/haze";
 import { tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
-import type { FixtureKind, FixtureMode, FixtureProfile, PatchedFixture } from "./lib/lighting/types";
+import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
 import { usePco } from "./pcoStore";
 import { useProDeck } from "./store";
 import { activePresentation, currentSlideIndex } from "./lib/status";
@@ -99,6 +99,14 @@ interface LightingStore {
   deleteLook: (id: string) => void;
   moveLook: (id: string, by: -1 | 1) => void;
 
+  // Aim points and mounting
+  /** Save where these lights point now (from the programmer) as an aim point. */
+  teachAim: (name: string, ids: string[]) => Aim | null;
+  /** Re-aim an aim point to where these lights point now. */
+  reaim: (aimId: string, ids: string[]) => void;
+  deleteAim: (aimId: string) => void;
+  setMount: (ids: string[], patch: Partial<Mount>) => void;
+
   // Setup
   importList: (text: string) => ImportResult;
   moveFixture: (id: string, x: number, y: number) => void;
@@ -150,7 +158,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     for (const [id, v] of Object.entries(vals)) {
       const f = byId.get(id);
       const m = f && modeOf(f);
-      if (f && m) out.push(...channelsFor(f, m, v));
+      if (f && m) out.push(...channelsFor(f, m, resolveAim(v, id, showRef.current.aims)));
     }
     return out;
   };
@@ -407,6 +415,44 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         return { ...s, looks: ls };
       }),
 
+    teachAim: (name, ids) => {
+      const positions: Aim["positions"] = {};
+      for (const id of ids) {
+        const v = resolveAim(programmer[id] ?? {}, id, showRef.current.aims);
+        if (v.pan !== undefined && v.tilt !== undefined) positions[id] = { pan: v.pan, tilt: v.tilt };
+      }
+      if (!Object.keys(positions).length) return null;
+      const aim: Aim = { id: `aim${Date.now()}`, name: name.trim() || "Aim point", positions };
+      setShow((s) => ({ ...s, aims: [...s.aims, aim] }));
+      // The lights now use it, so a look saved from here follows it.
+      setProgrammer((p) => {
+        const n = { ...p };
+        for (const id of Object.keys(positions)) n[id] = { ...n[id], aim: aim.id };
+        return n;
+      });
+      return aim;
+    },
+    reaim: (aimId, ids) =>
+      setShow((s) => ({
+        ...s,
+        aims: s.aims.map((a) => {
+          if (a.id !== aimId) return a;
+          const positions = { ...a.positions };
+          for (const id of ids) {
+            const v = programmer[id];
+            if (v?.pan !== undefined && v.tilt !== undefined) positions[id] = { pan: v.pan, tilt: v.tilt };
+          }
+          return { ...a, positions };
+        }),
+      })),
+    deleteAim: (aimId) =>
+      setShow((s) => {
+        const aim = s.aims.find((a) => a.id === aimId);
+        return aim ? { ...s, aims: s.aims.filter((a) => a.id !== aimId), looks: bakeAim(s.looks, aim) } : s;
+      }),
+    setMount: (ids, patch) =>
+      setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), ...patch } } : f)) })),
+
     importList: (text) => {
       const result = importPatch(parsePatchList(text), (r) => r.name || r.model);
       const fixtures = result.fixtures.map((f) => {
@@ -416,7 +462,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       });
       const unknown = fixtures.filter((f) => !modeOf(f));
       const problems = [...result.problems, ...unknown.map((f) => `${f.name}: ${f.profileId} (${f.mode}) isn't in the fixture library yet, so it won't light.`)];
-      const laid = autoLayout(fixtures, kindOf, moves);
+      // A re-import keeps what it can: each light's mounting, matched by
+      // address and fixture type.
+      const old = new Map(showRef.current.fixtures.map((f) => [`${f.address}|${f.profileId}|${f.mode}`, f]));
+      const laidNew = autoLayout(fixtures, kindOf, moves);
+      const laid = laidNew.map((f) => {
+        const o = old.get(`${f.address}|${f.profileId}|${f.mode}`);
+        return o?.mount ? { ...f, mount: o.mount } : f;
+      });
       setShow((s) => ({
         ...s,
         fixtures: laid,

@@ -14,6 +14,10 @@ import { StageView } from "./lighting/StageView";
 import { CATEGORIES, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { describeHaze } from "../lib/lighting/haze";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
+import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0 } from "../lib/lighting/aim";
+import type { PatchedFixture } from "../lib/lighting/types";
+
+const mountOfFx = (f: PatchedFixture) => mountOfFx0(f.mount);
 import { usePco } from "../pcoStore";
 import { useProDeck } from "../store";
 import { activePresentation, currentSlideIndex } from "../lib/status";
@@ -304,12 +308,6 @@ const SWATCHES: [string, [number, number, number]][] = [
   ["Green", [40, 200, 80]], ["Teal", [0, 200, 190]], ["Sky", [80, 210, 255]], ["Blue", [60, 100, 255]],
   ["Deep blue", [30, 50, 200]], ["Purple", [150, 100, 255]], ["Pink", [255, 90, 180]], ["White", [255, 255, 255]],
 ];
-const MOVES: [string, (i: number, n: number) => { pan: number; tilt: number }][] = [
-  ["Straight down", () => ({ pan: 0.5, tilt: 0.5 })],
-  ["Fan out", (i, n) => ({ pan: 0.5 + (n > 1 ? (i / (n - 1) - 0.5) * 0.4 : 0), tilt: 0.42 })],
-  ["Into the room", () => ({ pan: 0.5, tilt: 0.85 })],
-  ["On the speaker", (i, n) => ({ pan: 0.5 + (n > 1 ? (0.5 - i / (n - 1)) * 0.12 : 0), tilt: 0.62 })],
-];
 
 function Build() {
   const L = useLighting();
@@ -439,25 +437,7 @@ function Build() {
           {tab === "Effect" && (
             <EffectPanel selFx={selFx} active={activeFx} setActive={setActiveFx} />
           )}
-          {tab === "Move" &&
-            (canMove ? (
-              <div className="lx-moves">
-                {MOVES.map(([n, fn]) => (
-                  <button
-                    key={n}
-                    onClick={() => {
-                      // Each mover gets its own place in the spread, left to right.
-                      const movers = selFx.filter((f) => moves(f)).sort((a, b) => a.x - b.x);
-                      movers.forEach((f, i) => L.setFor([f.id], { ...fn(i, movers.length), intensity: L.programmer[f.id]?.intensity ?? 1 }));
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="lx-muted">Pick some moving lights to point them.</p>
-            ))}
+          {tab === "Move" && (canMove ? <MovePanel selFx={selFx} /> : <p className="lx-muted">Pick some moving lights to point them.</p>)}
         </div>
 
         <div className="lx-panel">
@@ -537,6 +517,110 @@ function Build() {
         )}
       </aside>
     </div>
+  );
+}
+
+function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
+  const L = useLighting();
+  const movers = selFx.filter((f) => moves(f)).sort((a, b) => a.x - b.x);
+  const ids = movers.map((f) => f.id);
+  const [name, setName] = useState("");
+  const [msg, setMsg] = useState("");
+  const pad = useRef<HTMLButtonElement>(null);
+  const first = movers[0];
+  const fv = first ? L.programmer[first.id] : undefined;
+  const firstAim = fv?.aim ? L.show.aims.find((a) => a.id === fv.aim)?.positions[first.id] : undefined;
+  const at = first && (firstAim ?? (fv?.pan !== undefined && fv.tilt !== undefined ? { pan: fv.pan, tilt: fv.tilt } : null));
+  const ang = at ? dmxToAim(first.mount, at) : { yaw: 0, tilt: 0 };
+  // "Point by hand": across is left to right as the audience sees it, down
+  // the pad is from straight down to far into the room. Every light turns
+  // the same way on stage, however it's hung.
+  const point = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const yaw = ((e.clientX - r.left) / r.width - 0.5) * 180;
+    const tilt = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 110;
+    for (const f of movers) L.setFor([f.id], { ...visible(f), ...aimToDmx(f.mount, { yaw, tilt }), aim: undefined });
+  };
+  // Moving a light you can't see is no use: one with no colour yet comes up
+  // open white, like Find it.
+  const visible = (f: PatchedFixture) => {
+    const v = L.programmer[f.id];
+    return { intensity: v?.intensity ?? 1, ...(v?.color ? {} : { color: { r: 255, g: 255, b: 255 } }) };
+  };
+  const usedBy = (aimId: string) => ids.filter((id) => L.programmer[id]?.aim === aimId).length;
+  return (
+    <>
+      <div className="lx-moves">
+        {MOVE_PRESETS.map((p) => (
+          <button key={p.name} onClick={() => movers.forEach((f, i) => L.setFor([f.id], { ...visible(f), ...aimToDmx(f.mount, p.at(i, movers.length)), aim: undefined }))}>
+            {p.name}
+          </button>
+        ))}
+      </div>
+      <span className="lx-cap">Point by hand</span>
+      <button
+        ref={pad}
+        className="lx-pad"
+        aria-label="Drag to point the picked moving lights"
+        onPointerDown={point}
+        onPointerMove={(e) => e.buttons === 1 && point(e)}
+      >
+        <span className="lx-pad-label top">Straight down</span>
+        <span className="lx-pad-label bottom">Into the room</span>
+        <span className="lx-pad-dot" style={{ left: `${(ang.yaw / 180 + 0.5) * 100}%`, top: `${(ang.tilt / 110) * 100}%` }} />
+      </button>
+
+      <span className="lx-cap">Aim points</span>
+      {L.show.aims.length === 0 && <p className="lx-muted">Point the lights somewhere you'll use again, like the pulpit, then save it here. Looks use it by name, so re-aiming it later moves every look at once.</p>}
+      <div className="lx-aims">
+        {L.show.aims.map((a) => {
+          const n = usedBy(a.id);
+          const covers = ids.filter((id) => a.positions[id]).length;
+          return (
+            <div key={a.id} className={`lx-aim${n ? " on" : ""}`}>
+              <button className="lx-aim-use" disabled={!covers} title={covers ? "" : "None of the picked lights know this aim point"} onClick={() => L.setFor(ids.filter((id) => a.positions[id]), { aim: a.id })}>
+                {a.name}
+                <span className="lx-muted">{covers === ids.length ? `${covers} lights` : `${covers} of ${ids.length}`}</span>
+              </button>
+              <button
+                className="lx-x small"
+                title="Re-aim to where the picked lights point now"
+                aria-label={`Re-aim ${a.name}`}
+                onClick={() => {
+                  L.reaim(a.id, ids);
+                  setMsg(`${a.name} re-aimed. Every look using it follows.`);
+                }}
+              >
+                ⟳
+              </button>
+              <button
+                className="lx-x small"
+                aria-label={`Delete ${a.name}`}
+                onClick={async () => {
+                  if (await askConfirm(`Delete the aim point ${a.name}? Looks using it stay pointed where it was.`, "Delete")) L.deleteAim(a.id);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="lx-row">
+        <input className="lx-input" placeholder="Pulpit, Band, Choir" aria-label="New aim point name" value={name} onChange={(e) => setName(e.target.value)} />
+        <button
+          className="lx-btn"
+          onClick={() => {
+            const a = L.teachAim(name || "Aim point", ids);
+            setMsg(a ? `Saved ${a.name} for ${Object.keys(a.positions).length} lights.` : "Point the lights first, with a button or the pad.");
+            if (a) setName("");
+          }}
+        >
+          Save aim point
+        </button>
+      </div>
+      {msg && <p className="lx-muted">{msg}</p>}
+    </>
   );
 }
 
@@ -635,6 +719,110 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
         </div>
       )}
     </>
+  );
+}
+
+/* ----------------------------------------------------- Setup: movers */
+
+function MoversPanel() {
+  const L = useLighting();
+  const movers = L.show.fixtures.filter((f) => moves(f)).sort((a, b) => a.y - b.y || a.x - b.x);
+  const [found, setFound] = useState<string | null>(null);
+  const all = movers.map((f) => f.id);
+  // Leaving Setup takes a light being found back off the stage.
+  useEffect(() => () => L.cancelEdit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const m = (f: PatchedFixture) => mountOfFx(f);
+  const find = (f: PatchedFixture) => {
+    // Straight down, open white, full: the one that lights is this one.
+    setFound(f.id);
+    L.setFor([f.id], { ...aimToDmx(f.mount, { yaw: 0, tilt: 0 }), intensity: 1, color: { r: 255, g: 255, b: 255 }, aim: undefined });
+  };
+  return (
+    <section className="lx-panel">
+      <div className="lx-setup-head">
+        <div>
+          <div className="lx-h1">Moving lights</div>
+          <div className="lx-muted">How each one is hung, so pointing comes out right. Find it lights one straight down so you can check.</div>
+        </div>
+        <div className="lx-actions">
+          <button className="lx-btn" onClick={() => L.setMount(all, { hang: "truss", facing: "audience" })}>
+            All hanging, facing the room
+          </button>
+          {found && (
+            <button
+              className="lx-btn"
+              onClick={() => {
+                L.setFor([found], { intensity: 0 });
+                setFound(null);
+                L.cancelEdit();
+              }}
+            >
+              Done checking
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="lx-table-wrap">
+        <table className="lx-table">
+          <thead>
+            <tr>
+              <th>Light</th>
+              <th>Hung</th>
+              <th>Front faces</th>
+              <th>Flip</th>
+              <th>Range</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {movers.map((f) => (
+              <tr key={f.id} className={found === f.id ? "on" : ""}>
+                <td>
+                  <span className="lx-strong">{f.name}</span>
+                  <span className="lx-muted">{profileOf(f)?.model}</span>
+                </td>
+                <td>
+                  <span className="lx-seg-sm">
+                    {(["truss", "floor"] as const).map((h) => (
+                      <button key={h} className={m(f).hang === h ? "on" : ""} aria-pressed={m(f).hang === h} onClick={() => L.setMount([f.id], { hang: h })}>
+                        {h === "truss" ? "Under a truss" : "On the floor"}
+                      </button>
+                    ))}
+                  </span>
+                </td>
+                <td>
+                  <span className="lx-seg-sm">
+                    {(["audience", "back"] as const).map((h) => (
+                      <button key={h} className={m(f).facing === h ? "on" : ""} aria-pressed={m(f).facing === h} onClick={() => L.setMount([f.id], { facing: h })}>
+                        {h === "audience" ? "The room" : "The back"}
+                      </button>
+                    ))}
+                  </span>
+                </td>
+                <td>
+                  <label className="lx-check">
+                    <input type="checkbox" checked={m(f).flipPan} onChange={(e) => L.setMount([f.id], { flipPan: e.target.checked })} /> Pan
+                  </label>
+                  <label className="lx-check">
+                    <input type="checkbox" checked={m(f).flipTilt} onChange={(e) => L.setMount([f.id], { flipTilt: e.target.checked })} /> Tilt
+                  </label>
+                </td>
+                <td className="lx-num">
+                  <input className="lx-input tiny" aria-label={`${f.name} pan range in degrees`} value={m(f).panRange} onChange={(e) => L.setMount([f.id], { panRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 540) })} />°
+                  <input className="lx-input tiny" aria-label={`${f.name} tilt range in degrees`} value={m(f).tiltRange} onChange={(e) => L.setMount([f.id], { tiltRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 270) })} />°
+                </td>
+                <td>
+                  <button className="lx-link" onClick={() => find(f)}>
+                    Find it
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="lx-muted">Pan and tilt range: what the light's manual gives for its full movement. Most are 540° and 270°.</p>
+    </section>
   );
 }
 
@@ -739,6 +927,7 @@ function Setup() {
             </ul>
           )}
         </section>
+        {show.fixtures.some((f) => moves(f)) && <MoversPanel />}
       </div>
 
       <div className="lx-setup-side">
