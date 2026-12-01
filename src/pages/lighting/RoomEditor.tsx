@@ -10,6 +10,9 @@ import { PEOPLE, type PersonKind, type Room } from "../../lib/lighting/show";
 import { turnOf } from "../../lib/lighting/aim";
 import type { PatchedFixture } from "../../lib/lighting/types";
 import { askConfirm } from "../../lib/dialogs";
+import { IS_WEB } from "../../lib/tauri";
+import { IS_DEMO } from "../../lib/demo";
+import { lightingLightkeyProjects, lightingReadLightkey, type LightkeyFile } from "../../lib/tauri";
 
 type Snapshot = { room: Room; fixtures: Map<string, Pick<PatchedFixture, "plan" | "mount">> };
 
@@ -19,6 +22,7 @@ export function RoomEditor() {
   const [thingId, setThingId] = useState<string | null>(null);
   const [placing, setPlacing] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
+  const [projects, setProjects] = useState<LightkeyFile[] | null>(null);
   const history = useRef<Snapshot[]>([]);
   const [, bump] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -94,21 +98,35 @@ export function RoomEditor() {
     for (const f of selFx) L.setTurn([f.id], turnOf(f.mount) + by);
   };
 
-  const importLightkey = async (f: File) => {
+  const importLightkey = async (read: () => Promise<ArrayBuffer>) => {
     const anyPlaced = show.fixtures.some((x) => x.plan) || show.room.things.length > 1;
     if (anyPlaced && !(await askConfirm("Replace this room plan with the layout from Lightkey? Undo brings this one back.", "Replace the plan"))) return;
+    setProjects(null);
     try {
+      const buf = await read();
+      if (!buf || buf.byteLength === 0) throw new Error("That file came through empty.");
       commit();
-      const r = L.importLightkey(await f.arrayBuffer());
+      const r = L.importLightkey(buf);
       const parts = [`Placed ${r.placed} lights where they are in Lightkey.`];
       if (r.parked) parts.push(`${r.parked} weren't placed there yet, so they're waiting below.`);
       if (r.missing.length) parts.push(`Not in that project: ${r.missing.slice(0, 8).join(", ")}${r.missing.length > 8 ? ` and ${r.missing.length - 8} more` : ""}.`);
       setMsg(parts.join(" "));
       setThingId(null);
     } catch (e) {
-      history.current.pop();
-      setMsg(e instanceof Error ? e.message : "That file couldn't be read.");
+      setMsg(e instanceof Error ? e.message : String(e) || "That file couldn't be read.");
     }
+  };
+  // On the booth, ProDeck finds and reads Lightkey projects itself; the
+  // page's file picker can hand over an empty file.
+  const startImport = async () => {
+    if (IS_WEB || IS_DEMO) return file.current?.click();
+    try {
+      const found = await lightingLightkeyProjects();
+      if (found?.length) return setProjects(found);
+    } catch {
+      /* fall back to the picker */
+    }
+    file.current?.click();
   };
 
   const one = selFx.length === 1 ? selFx[0] : null;
@@ -185,7 +203,7 @@ export function RoomEditor() {
         <button className="lx-chip" disabled={!history.current.length} onClick={undo}>
           Undo
         </button>
-        <button className="lx-chip" onClick={() => file.current?.click()}>
+        <button className="lx-chip" onClick={() => void startImport()}>
           Import from Lightkey
         </button>
         <input
@@ -196,10 +214,32 @@ export function RoomEditor() {
           onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = "";
-            if (f) void importLightkey(f);
+            if (f) void importLightkey(() => f.arrayBuffer());
           }}
         />
       </div>
+
+      {projects && (
+        <div className="lx-projects" role="group" aria-label="Lightkey projects on this computer">
+          <span className="lx-cap">Lightkey projects on this computer</span>
+          {projects.map((p) => (
+            <button key={p.path} className="lx-project" onClick={() => void importLightkey(() => lightingReadLightkey(p.path))}>
+              <span className="lx-strong">{p.name}</span>
+              <span className="lx-muted">
+                {where(p.path)} · saved {new Date(p.modified * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+              </span>
+            </button>
+          ))}
+          <div className="lx-row">
+            <button className="lx-link" onClick={() => file.current?.click()}>
+              Choose another file
+            </button>
+            <button className="lx-link" onClick={() => setProjects(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {msg && (
         <div className="lx-notice">
@@ -311,6 +351,13 @@ export function RoomEditor() {
       )}
     </div>
   );
+}
+
+/** The folder a project is in, the way Finder names it. */
+function where(path: string): string {
+  if (path.includes("/Mobile Documents/com~apple~CloudDocs")) return "iCloud Drive";
+  const m = /\/Users\/[^/]+\/([^/]+)/.exec(path);
+  return m ? m[1] : path;
 }
 
 function facingWords(t: number): string {

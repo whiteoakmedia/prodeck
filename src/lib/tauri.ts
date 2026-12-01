@@ -1855,6 +1855,16 @@ export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
 /** What the lights do when ProDeck quits: go dark, or stay as they are. */
 export const lightingSetQuit = (dark: boolean) => invoke<void>("lighting_set_quit", { dark });
+export interface LightkeyFile {
+  path: string;
+  name: string;
+  /** Seconds since 1970. */
+  modified: number;
+}
+/** Lightkey projects on the booth computer, newest first. */
+export const lightingLightkeyProjects = () => invoke<LightkeyFile[]>("lighting_lightkey_projects");
+/** A Lightkey project's bytes, read by the booth rather than the page. */
+export const lightingReadLightkey = (path: string) => invoke<ArrayBuffer>("lighting_read_lightkey", { path });
 export const lightingState = () => invoke<LightingSnapshot>("lighting_state");
 /** Fade the stage to a look over `fadeSecs`. */
 export const lightingGo = (values: [number, number][], fadeSecs: number) => invoke<void>("lighting_go", { values, fadeSecs });

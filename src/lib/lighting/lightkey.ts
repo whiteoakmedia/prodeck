@@ -43,8 +43,8 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
   let a: ReturnType<typeof unarchive>;
   try {
     a = unarchive(parseBplist(buf));
-  } catch {
-    throw new Error("That isn't a Lightkey project ProDeck can read.");
+  } catch (e) {
+    throw new Error(`That isn't a Lightkey project ProDeck can read (${e instanceof Error ? e.message : String(e)}, ${buf.byteLength} bytes).`);
   }
   // The stage with the most on it (a project keeps an empty second one).
   const stages = a.objects.filter((o) => a.className(o as PlistValue) === "LXStage");

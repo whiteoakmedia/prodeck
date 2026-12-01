@@ -354,3 +354,7 @@
 .lx-tray-k.k-strip, .lx-tray-k.k-batten { width: 12px; height: 4px; border-radius: 2px; background: #ff5fb2; }
 .lx-tray-k.k-dimmer { background: #ffd28a; }
 .lx-seg.small button { height: 30px; padding: 0 12px; font-size: 13px; }
+.lx-projects { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: #0c1017; box-shadow: inset 0 0 0 1px var(--lx-line-hi); }
+.lx-project { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: var(--lx-panel); color: var(--lx-ink); font: inherit; text-align: left; cursor: pointer; }
+.lx-project:hover { background: var(--lx-raised); }
+.lx-projects .lx-row { justify-content: flex-start; gap: 18px; }

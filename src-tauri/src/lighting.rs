@@ -548,6 +548,75 @@ pub fn release(state: &LightingState) {
     }
 }
 
+/// A Lightkey project found on this computer.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LightkeyFile {
+    pub path: String,
+    pub name: String,
+    /// Seconds since 1970.
+    pub modified: u64,
+}
+
+/// Lightkey projects in iCloud Drive and the usual folders, newest first.
+/// Read here rather than through the page's file picker, which can hand the
+/// page an empty file from iCloud Drive.
+#[tauri::command]
+pub fn lighting_lightkey_projects() -> Vec<LightkeyFile> {
+    let Some(home) = dirs::home_dir() else { return vec![] };
+    let roots = [
+        home.join("Library/Mobile Documents/com~apple~CloudDocs"),
+        home.join("Documents"),
+        home.join("Desktop"),
+        home.join("Downloads"),
+    ];
+    let mut out = vec![];
+    for r in roots {
+        find_lightkey(&r, 3, &mut out);
+    }
+    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.dedup_by(|a, b| a.path == b.path);
+    out.truncate(20);
+    out
+}
+
+fn find_lightkey(dir: &std::path::Path, depth: u32, out: &mut Vec<LightkeyFile>) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    for e in rd.flatten().take(3000) {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') {
+            continue;
+        }
+        if name.to_lowercase().ends_with(".lightkeyproj") {
+            let modified = e
+                .metadata()
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            out.push(LightkeyFile { path: p.to_string_lossy().to_string(), name: name.trim_end_matches(".lightkeyproj").to_string(), modified });
+        } else if depth > 0 && e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+            find_lightkey(&p, depth - 1, out);
+        }
+    }
+}
+
+/// The bytes of a Lightkey project (only .lightkeyproj files, 64 MB at most).
+#[tauri::command]
+pub fn lighting_read_lightkey(path: String) -> Result<tauri::ipc::Response, String> {
+    if !path.to_lowercase().ends_with(".lightkeyproj") {
+        return Err("Only Lightkey projects can be read here.".into());
+    }
+    let meta = std::fs::metadata(&path).map_err(|e| format!("That project couldn't be opened: {e}"))?;
+    if meta.len() > 64 * 1024 * 1024 {
+        return Err("That project is too big to read.".into());
+    }
+    let bytes = std::fs::read(&path).map_err(|e| format!("That project couldn't be read: {e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
 /// What the lights do when ProDeck quits: go dark, or stay as they are.
 #[tauri::command]
 pub fn lighting_set_quit(dark: bool, state: tauri::State<'_, LightingState>) {

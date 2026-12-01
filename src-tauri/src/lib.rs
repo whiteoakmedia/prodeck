@@ -538,6 +538,8 @@ pub fn run() {
             backup::backup_export,
             backup::backup_import,
             lighting::lighting_set_quit,
+            lighting::lighting_lightkey_projects,
+            lighting::lighting_read_lightkey,
         ])
         .build(context)
         .expect("error while running tauri application")
