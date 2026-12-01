@@ -86,6 +86,10 @@ interface LightingStore {
 
   // Build
   selected: string[];
+  /** How Run and Build draw the stage: the room plan from above, or the
+   *  front picture. One choice for every screen on this computer. */
+  view: "room" | "stage";
+  setView: (v: "room" | "stage") => void;
   setSelected: (ids: string[]) => void;
   programmer: Record<string, FixtureValues>;
   setForSelected: (v: FixtureValues) => void;
@@ -135,6 +139,21 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [hazeManual, setHazeManualState] = useState<{ on: boolean; since: number } | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
+  const [view, setViewState] = useState<"room" | "stage">(() => {
+    try {
+      return localStorage.getItem("lx-view") === "stage" ? "stage" : "room";
+    } catch {
+      return "room";
+    }
+  });
+  const setView = (v: "room" | "stage") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("lx-view", v);
+    } catch {
+      /* private window */
+    }
+  };
   const [programmer, setProgrammer] = useState<Record<string, FixtureValues>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editEffects, setEditEffects] = useState<LookEffect[]>([]);
@@ -382,6 +401,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     lock: () => setUnlocked(false),
 
     selected,
+    view: show.fixtures.some((f) => f.plan) ? view : "stage",
+    setView,
     setSelected,
     programmer,
     setForSelected: (v) => setFor(selected, v),

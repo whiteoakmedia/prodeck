@@ -130,22 +130,8 @@ function Run() {
   });
 
   const placed = show.fixtures.some((f) => f.plan);
-  const [runView, setRunView] = useState<"stage" | "room">(() => {
-    try {
-      return localStorage.getItem("lx-run-on") === "stage" ? "stage" : "room";
-    } catch {
-      return "room";
-    }
-  });
-  const runOn = placed ? runView : "stage";
-  const pickRun = (v: "stage" | "room") => {
-    setRunView(v);
-    try {
-      localStorage.setItem("lx-run-on", v);
-    } catch {
-      /* private window */
-    }
-  };
+  const runOn = L.view;
+  const pickRun = L.setView;
   const overlays = (
     <>
             <div className="lx-now">
@@ -445,20 +431,8 @@ function Build() {
   const selFx = show.fixtures.filter((f) => selected.includes(f.id));
   const canMove = selFx.some((f) => moves(f));
   const groupsShown = show.groups.filter((g) => g.fixtureIds.length > 0).slice(0, 9);
-  const [pickOn, setPickOn] = useState<"stage" | "room">(() => {
-    try {
-      return localStorage.getItem("lx-pick-on") === "room" ? "room" : "stage";
-    } catch {
-      return "stage";
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem("lx-pick-on", pickOn);
-    } catch {
-      /* private window */
-    }
-  }, [pickOn]);
+  const pickOn = L.view;
+  const setPickOn = L.setView;
 
   return (
     <div className="lx-build">
