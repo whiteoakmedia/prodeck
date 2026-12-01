@@ -365,3 +365,22 @@
 .lx-run-plan { position: relative; height: 560px; display: flex; align-items: center; justify-content: center; background: #0a0d13; }
 .lx-run-plan .lx-plan-wrap { height: 100%; display: flex; align-items: center; }
 .lx-viewpick { position: absolute; top: 20px; right: 20px; z-index: 2; background: rgba(7, 9, 13, 0.72); backdrop-filter: blur(14px); }
+.lx-tabs4 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.lx-tabs4 button { font-size: 12.5px; }
+.lx-live { gap: 12px; box-shadow: inset 0 0 0 1px var(--lx-line-hi); }
+.lx-live .lx-row input[type="range"] { flex: 1; }
+.lx-swatches.compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.lx-swatches.compact button { border-radius: 9px; }
+.lx-moves.small button { height: 36px; font-size: 13px; }
+.lx-fine-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+.lx-fine-row { display: flex; align-items: center; gap: 10px; padding: 4px 6px; border-radius: 10px; background: var(--lx-ground); }
+.lx-fine-name { flex: 1; font-family: var(--mono); font-size: 12px; color: #c9d6e6; }
+.lx-fine { display: inline-flex; align-items: center; gap: 2px; }
+.lx-fine button { width: 26px; height: 26px; border: none; border-radius: 7px; background: var(--lx-raised); color: var(--lx-ink); cursor: pointer; font-size: 10px; }
+.lx-fine .lx-num { width: 52px; text-align: center; font-size: 12px; }
+.lx-beam-panel { display: flex; flex-direction: column; gap: 14px; }
+.lx-beam-row { display: flex; flex-direction: column; gap: 6px; }
+.lx-beam-row .lx-row input[type="range"] { flex: 1; }
+.lx-slots { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow-y: auto; }
+.lx-slots button { height: 28px; padding: 0 9px; border: none; border-radius: 8px; background: var(--lx-raised); color: #c9d6e6; cursor: pointer; font: inherit; font-size: 11.5px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-slots button.on { background: var(--lx-ink); color: var(--lx-ground); }

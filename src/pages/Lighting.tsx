@@ -13,7 +13,7 @@ import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore"
 import { StageView } from "./lighting/StageView";
 import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
-import { CATEGORIES, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { describeHaze } from "../lib/lighting/haze";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0 } from "../lib/lighting/aim";
@@ -187,17 +187,18 @@ function Run() {
         <div className="lx-stage-card">
           {runOn === "room" ? (
             <div className="lx-run-plan">
-              <PlanView mode="watch" maxHeight={560} />
+              <PlanView mode="pick" maxHeight={560} />
               {overlays}
             </div>
           ) : (
-            <StageView mode="run" height={560}>
+            <StageView mode="pick" height={560}>
               {overlays}
             </StageView>
           )}
         </div>
 
         <aside className="lx-rail">
+          <LivePanel />
           <div className="lx-panel lx-levels">
             <div className="lx-level-head">
               <label htmlFor="lx-all">All lights</label>
@@ -343,6 +344,67 @@ function HoldButton({ label, active, activeLabel, onDone }: { label: string; act
   );
 }
 
+/* ------------------------------------------------------------ live changes */
+
+/** Run: tap lights on the stage to change them on top of whatever look is
+ *  playing. They stay changed through GO and new looks until cleared. */
+function LivePanel() {
+  const L = useLighting();
+  const { selected, programmer } = L;
+  const changed = Object.keys(programmer).length;
+  if (!selected.length && !changed) return null;
+  const selFx = L.show.fixtures.filter((f) => selected.includes(f.id));
+  const first = selected.length ? programmer[selected[0]] : undefined;
+  const level = first?.intensity ?? 1;
+  const movers = selFx.filter((f) => moves(f)).sort((a, b) => a.x - b.x);
+  const with1 = (v: import("../lib/lighting/dmx").FixtureValues) => L.setForSelected({ intensity: first?.intensity ?? 1, ...v });
+  return (
+    <div className="lx-panel lx-live">
+      <div className="lx-row">
+        <span className="lx-strong">{selected.length ? (selected.length === 1 ? selFx[0]?.name ?? "1 light" : `${selected.length} lights`) : "Changed live"}</span>
+        <span className="lx-muted">{changed ? `${changed} changed` : "Tap a colour or move the slider"}</span>
+      </div>
+      {selected.length > 0 && (
+        <>
+          <div className="lx-swatches compact">
+            {SWATCHES.map(([n, [r, g, b]]) => {
+              const on = first?.color && first.color.r === r && first.color.g === g && first.color.b === b;
+              return <button key={n} aria-label={n} title={n} className={on ? "on" : ""} style={{ background: `rgb(${r},${g},${b})` }} onClick={() => with1({ color: { r, g, b } })} />;
+            })}
+          </div>
+          <div className="lx-row">
+            <input type="range" min={0} max={100} value={Math.round(level * 100)} aria-label="Brightness of the picked lights" onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
+            <span className="lx-num">{Math.round(level * 100)}%</span>
+          </div>
+          {movers.length > 0 && (
+            <div className="lx-moves small">
+              {MOVE_PRESETS.map((p) => (
+                <button key={p.name} onClick={() => movers.forEach((f, i) => L.setFor([f.id], { ...aimToDmx(f.mount, p.at(i, movers.length)), aim: undefined, intensity: L.programmer[f.id]?.intensity ?? 1 }))}>
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+      <div className="lx-row">
+        {selected.length > 0 ? (
+          <button className="lx-link" onClick={() => L.setSelected([])}>
+            Done
+          </button>
+        ) : (
+          <span className="lx-muted">On top of the look until cleared.</span>
+        )}
+        {changed > 0 && (
+          <button className="lx-link danger" onClick={() => L.cancelEdit()}>
+            Clear live changes
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------------- Build */
 
 const SWATCHES: [string, [number, number, number]][] = [
@@ -355,7 +417,7 @@ function Build() {
   const L = useLighting();
   const { show, selected, programmer, editingId } = L;
   const editing = show.looks.find((l) => l.id === editingId);
-  const [tab, setTab] = useState<"Colour" | "Brightness" | "Move" | "Effect">("Colour");
+  const [tab, setTab] = useState<"Colour" | "Brightness" | "Move" | "Beam" | "Effect">("Colour");
   const [activeFx, setActiveFx] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<LookCategory>("Worship");
@@ -462,7 +524,7 @@ function Build() {
           </label>
           <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
           <div className="lx-tabs4" role="tablist">
-            {(["Colour", "Brightness", "Move", "Effect"] as const).map((t) => (
+            {(["Colour", "Brightness", "Move", "Beam", "Effect"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
                 {t}
               </button>
@@ -504,6 +566,7 @@ function Build() {
             <EffectPanel selFx={selFx} active={activeFx} setActive={setActiveFx} />
           )}
           {tab === "Move" && (canMove ? <MovePanel selFx={selFx} /> : <p className="lx-muted">Pick some moving lights to point them.</p>)}
+          {tab === "Beam" && <BeamPanel selFx={selFx} />}
         </div>
 
         <div className="lx-panel">
@@ -601,11 +664,37 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
   // "Point by hand": across is left to right as the audience sees it, down
   // the pad is from straight down to far into the room. Every light turns
   // the same way on stage, however it's hung.
-  const point = (e: React.PointerEvent<HTMLButtonElement>) => {
+  // Where each light points now, in the room's angles.
+  const aimOf = (f: PatchedFixture) => {
+    const v = resolveAim(L.programmer[f.id] ?? {}, f.id, L.show.aims);
+    return v.pan !== undefined && v.tilt !== undefined ? dmxToAim(f.mount, { pan: v.pan, tilt: v.tilt }) : { yaw: 0, tilt: 0 };
+  };
+  const pointTo = (f: PatchedFixture, a: { yaw: number; tilt: number }) => L.setFor([f.id], { ...visible(f), ...aimToDmx(f.mount, { yaw: a.yaw, tilt: Math.max(-130, Math.min(130, a.tilt)) }), aim: undefined });
+  // "Keep their spread": the pad moves every light by the same amount
+  // from where it was, instead of sending them all to one spot.
+  const [spread, setSpread] = useState(false);
+  const start = useRef<{ yaw: number; tilt: number; aims: Map<string, { yaw: number; tilt: number }> } | null>(null);
+  const padAt = (e: React.PointerEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    const yaw = ((e.clientX - r.left) / r.width - 0.5) * 180;
-    const tilt = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 110;
-    for (const f of movers) L.setFor([f.id], { ...visible(f), ...aimToDmx(f.mount, { yaw, tilt }), aim: undefined });
+    return { yaw: ((e.clientX - r.left) / r.width - 0.5) * 180, tilt: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 110 };
+  };
+  const point = (e: React.PointerEvent<HTMLButtonElement>, first = false) => {
+    const p = padAt(e);
+    if (spread) {
+      if (first || !start.current) start.current = { ...p, aims: new Map(movers.map((f) => [f.id, aimOf(f)])) };
+      const s0 = start.current;
+      for (const f of movers) {
+        const a = s0.aims.get(f.id) ?? { yaw: 0, tilt: 0 };
+        pointTo(f, { yaw: a.yaw + p.yaw - s0.yaw, tilt: a.tilt + p.tilt - s0.tilt });
+      }
+      return;
+    }
+    for (const f of movers) pointTo(f, p);
+  };
+  const nudge = (f: PatchedFixture, e: React.MouseEvent, dYaw: number, dTilt: number) => {
+    const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
+    const a = aimOf(f);
+    pointTo(f, { yaw: a.yaw + dYaw * k, tilt: a.tilt + dTilt * k });
   };
   // Moving a light you can't see is no use: one with no colour yet comes up
   // open white, like Find it.
@@ -628,13 +717,54 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
         ref={pad}
         className="lx-pad"
         aria-label="Drag to point the picked moving lights"
-        onPointerDown={point}
+        onPointerDown={(e) => point(e, true)}
         onPointerMove={(e) => e.buttons === 1 && point(e)}
       >
         <span className="lx-pad-label top">Straight down</span>
         <span className="lx-pad-label bottom">Into the room</span>
         <span className="lx-pad-dot" style={{ left: `${(ang.yaw / 180 + 0.5) * 100}%`, top: `${(ang.tilt / 110) * 100}%` }} />
       </button>
+
+      {movers.length > 1 && (
+        <label className="lx-check">
+          <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} /> Keep their spread: the pad moves them all by the same amount
+        </label>
+      )}
+
+      <span className="lx-cap">Each light</span>
+      <div className="lx-fine-list">
+        {movers.map((f) => {
+          const a = aimOf(f);
+          return (
+            <div key={f.id} className="lx-fine-row">
+              <span className="lx-fine-name">{f.name}</span>
+              <span className="lx-fine">
+                <button aria-label={`${f.name} left`} onClick={(e) => nudge(f, e, -1, 0)}>
+                  ◀
+                </button>
+                <span className="lx-num" title="Across, degrees">
+                  {a.yaw.toFixed(1)}°
+                </span>
+                <button aria-label={`${f.name} right`} onClick={(e) => nudge(f, e, 1, 0)}>
+                  ▶
+                </button>
+              </span>
+              <span className="lx-fine">
+                <button aria-label={`${f.name} back toward straight down`} onClick={(e) => nudge(f, e, 0, -1)}>
+                  ▲
+                </button>
+                <span className="lx-num" title="Out into the room, degrees">
+                  {a.tilt.toFixed(1)}°
+                </span>
+                <button aria-label={`${f.name} further into the room`} onClick={(e) => nudge(f, e, 0, 1)}>
+                  ▼
+                </button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <span className="lx-muted">One degree a click. Shift moves ten, Option a tenth of a degree.</span>
 
       <span className="lx-cap">Aim points</span>
       {L.show.aims.length === 0 && <p className="lx-muted">Point the lights somewhere you'll use again, like the pulpit, then save it here. Looks use it by name, so re-aiming it later moves every look at once.</p>}
@@ -687,6 +817,72 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
       </div>
       {msg && <p className="lx-muted">{msg}</p>}
     </>
+  );
+}
+
+/** Beam: zoom, focus, iris, frost, gobos and prism, for whichever picked
+ *  lights have them. Wheels show their slots by name when every picked
+ *  light shares the same wheel. */
+const BEAM: { attr: import("../lib/lighting/types").Attr; name: string }[] = [
+  { attr: "zoom", name: "Zoom" },
+  { attr: "focus", name: "Focus" },
+  { attr: "iris", name: "Iris" },
+  { attr: "frost", name: "Frost" },
+  { attr: "gobo", name: "Gobo" },
+  { attr: "goboRotate", name: "Gobo spin" },
+  { attr: "gobo2", name: "Second gobo" },
+  { attr: "prism", name: "Prism" },
+  { attr: "prismRotate", name: "Prism spin" },
+];
+
+function BeamPanel({ selFx }: { selFx: PatchedFixture[] }) {
+  const L = useLighting();
+  if (!selFx.length) return <p className="lx-muted">Pick some lights first.</p>;
+  const idxOf = (f: PatchedFixture, attr: string) => modeOf(f)?.channels.findIndex((c) => c.attr === attr) ?? -1;
+  const rows = BEAM.map((b) => ({ ...b, fx: selFx.filter((f) => idxOf(f, b.attr) >= 0) })).filter((r) => r.fx.length > 0);
+  if (!rows.length) return <p className="lx-muted">None of the picked lights have zoom, focus, gobos or a prism.</p>;
+  const valueOf = (f: PatchedFixture, attr: string) => {
+    const i = idxOf(f, attr);
+    return L.programmer[f.id]?.raw?.[i + 1] ?? modeOf(f)?.channels[i]?.default ?? 0;
+  };
+  const setAttr = (fx: PatchedFixture[], attr: string, v: number) => {
+    for (const f of fx) L.setFor([f.id], { intensity: L.programmer[f.id]?.intensity ?? 1, raw: { [idxOf(f, attr) + 1]: Math.round(v) } });
+  };
+  return (
+    <div className="lx-beam-panel">
+      {rows.map((r) => {
+        const f0 = r.fx[0];
+        const caps = modeOf(f0)?.channels[idxOf(f0, r.attr)]?.capabilities ?? [];
+        const same = r.fx.every((f) => f.profileId === f0.profileId && f.mode === f0.mode);
+        const v = valueOf(f0, r.attr);
+        const wheel = same && caps.length > 1 && caps.length <= 40 && ["gobo", "gobo2", "prism"].includes(r.attr);
+        return (
+          <div key={r.attr} className="lx-beam-row">
+            <div className="lx-row">
+              <span className="lx-strong">{r.name}</span>
+              <span className="lx-muted">{r.fx.length === selFx.length ? "" : `${r.fx.length} of ${selFx.length} lights`}</span>
+            </div>
+            {wheel ? (
+              <div className="lx-slots">
+                {caps.map((c) => {
+                  const on = v >= c.from && v <= c.to;
+                  return (
+                    <button key={`${c.from}-${c.label}`} className={on ? "on" : ""} title={c.label} onClick={() => setAttr(r.fx, r.attr, (c.from + c.to) / 2)}>
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="lx-row">
+                <input type="range" min={0} max={255} value={v} aria-label={r.name} onChange={(e) => setAttr(r.fx, r.attr, Number(e.target.value))} />
+                <span className="lx-num">{Math.round((v / 255) * 100)}%</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
