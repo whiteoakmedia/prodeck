@@ -53,8 +53,10 @@ mod platform {
         exe.starts_with("/Applications/")
     }
 
+    /// Started by the watchdog. Apps opened from Finder also have launchd as
+    /// their parent, so the watchdog says so itself.
     pub fn under_supervisor() -> bool {
-        std::os::unix::process::parent_id() == 1
+        std::env::var_os("PRODECK_LAUNCHD").is_some()
     }
 
     fn plist_path() -> Option<PathBuf> {
@@ -78,60 +80,95 @@ mod platform {
         }
     }
 
-    /// The program the installed job points at, if any.
+    /// The .app around an executable inside one (…/ProDeck.app/Contents/MacOS/prodeck).
+    pub fn bundle_of(exe: &str) -> Option<String> {
+        let p = std::path::Path::new(exe);
+        let app = p.parent()?.parent()?.parent()?;
+        (app.extension()? == "app").then(|| app.display().to_string())
+    }
+
+    /// What the installed job starts: the app it opens (current jobs), or the
+    /// program it runs (jobs written before 0.9.133).
     pub fn installed_program() -> Option<String> {
         let txt = std::fs::read_to_string(plist_path()?).ok()?;
         let i = txt.find("<key>ProgramArguments</key>")?;
         let rest = &txt[i..];
-        let s = rest.find("<string>")? + "<string>".len();
-        let e = rest[s..].find("</string>")? + s;
-        Some(rest[s..e].to_string())
+        let end = rest.find("</array>")?;
+        let strings: Vec<&str> = rest[..end]
+            .split("<string>")
+            .skip(1)
+            .filter_map(|x| x.split("</string>").next())
+            .collect();
+        strings.last().map(|x| unescape(x))
     }
 
+    fn unescape(x: &str) -> String {
+        x.replace("&apos;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    }
+
+    fn escape(x: &str) -> String {
+        x.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
+
+    /// The flag a deliberate Quit leaves, so the watchdog lets it stay quit.
+    pub fn quit_flag() -> PathBuf {
+        crate::settings::data_dir().join(".quit-by-hand")
+    }
+
+    /// The watchdog opens ProDeck the way Finder does and waits for it, rather
+    /// than running the program inside the app. Run directly, macOS doesn't
+    /// see it as ProDeck: it can't ask for Local Network access, and a block
+    /// it records then sticks to that build, cutting ProDeck off from
+    /// ProPresenter, switchers and desks. A Quit leaves a flag and stays quit;
+    /// a crash or an update's restart doesn't, and the watchdog reopens it.
     pub fn install(exe: &str) -> Result<(), String> {
+        write_only(exe)?;
         let path = plist_path().ok_or("no home directory")?;
+        let domain = format!("gui/{}", uid());
+        let p = path.to_str().unwrap_or("");
+        let _ = launchctl(&["bootout", &domain, p]);
+        // If ProDeck is already open, the watchdog just waits on this copy.
+        launchctl(&["bootstrap", &domain, p]).or_else(|e| if e.contains("already") { Ok(()) } else { Err(e) })
+    }
+
+    /// Write the job without loading it.
+    pub fn write_only(exe: &str) -> Result<(), String> {
+        let path = plist_path().ok_or("no home directory")?;
+        let app = bundle_of(exe).ok_or("ProDeck isn't running from an app bundle")?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
+        let flag = quit_flag();
+        // $1 is the quit flag, $2 the app (see the arguments below).
+        let script = r#"F="$1"; rm -f "$F"; /usr/bin/open -W -a "$2" --env PRODECK_LAUNCHD=1 || exit 1; if [ -f "$F" ]; then rm -f "$F"; exit 0; fi; exit 1"#;
         let plist = format!(
             r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <!-- Written by ProDeck (Settings → Reliability). Starts ProDeck at login and
-       relaunches it within ~10s of any crash. A deliberate Quit stays quit. -->
+  <!-- Written by ProDeck (Settings, Reliability). Opens ProDeck at login and
+       reopens it within about 10 seconds of a crash. A deliberate Quit stays quit. -->
   <key>Label</key><string>{LABEL}</string>
   <key>ProgramArguments</key>
-  <array><string>{exe}</string></array>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>{script}</string>
+    <string>prodeck-watchdog</string>
+    <string>{flag}</string>
+    <string>{app}</string>
+  </array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>ThrottleInterval</key><integer>10</integer>
 </dict>
 </plist>
-"#
+"#,
+            script = escape(script),
+            flag = escape(&flag.display().to_string()),
+            app = escape(&app),
         );
-        std::fs::write(&path, plist).map_err(|e| e.to_string())?;
-        if !under_supervisor() {
-            let domain = format!("gui/{}", uid());
-            let p = path.to_str().unwrap_or("");
-            let _ = launchctl(&["bootout", &domain, p]);
-            launchctl(&["bootstrap", &domain, p])
-                .or_else(|e| if e.contains("already") { Ok(()) } else { Err(e) })?;
-            // RunAtLoad started a second copy; keep the one the user is looking at.
-            kill_other_instances();
-        }
-        Ok(())
-    }
-
-    fn kill_other_instances() {
-        let me = std::process::id().to_string();
-        if let Ok(out) = Command::new("/usr/bin/pgrep").args(["-x", "prodeck"]).output() {
-            for pid in String::from_utf8_lossy(&out.stdout).split_whitespace() {
-                if pid != me {
-                    let _ = Command::new("/bin/kill").args(["-TERM", pid]).output();
-                }
-            }
-        }
+        std::fs::write(&path, plist).map_err(|e| e.to_string())
     }
 
     pub fn uninstall() -> Result<(), String> {
@@ -356,6 +393,10 @@ mod platform {
 pub fn status_value(app: &AppHandle) -> Value {
     let exe = current_exe();
     let installed = platform::installed_program();
+    #[cfg(target_os = "macos")]
+    let matches = installed.is_some() && (installed.as_deref() == Some(exe.as_str()) || installed == platform::bundle_of(&exe));
+    #[cfg(not(target_os = "macos"))]
+    let matches = installed.as_deref() == Some(exe.as_str());
     let awake = app
         .try_state::<KeepAwake>()
         .map(|k| k.0.lock().unwrap_or_else(|p| p.into_inner()).is_some())
@@ -363,7 +404,7 @@ pub fn status_value(app: &AppHandle) -> Value {
     json!({
         "installed": installed.is_some(),
         "program": installed,
-        "matchesCurrent": installed.as_deref() == Some(exe.as_str()),
+        "matchesCurrent": matches,
         "underLaunchd": platform::under_supervisor(),
         "inApplications": platform::in_install_dir(&exe),
         "exe": exe,
@@ -399,6 +440,37 @@ pub fn keepalive_uninstall(app: AppHandle) -> Result<Value, String> {
     Ok(status_value(&app))
 }
 
+/// Watchdogs set up before 0.9.133 ran the program inside the app directly,
+/// which macOS doesn't treat as ProDeck for Local Network access. Rewrite
+/// them at launch. Reloaded now when it's safe (this copy wasn't started by
+/// it); otherwise the new one takes over at the next login.
+pub fn upgrade_old_watchdog() {
+    #[cfg(target_os = "macos")]
+    {
+        let Some(prog) = platform::installed_program() else { return };
+        if !prog.ends_with("/Contents/MacOS/prodeck") {
+            return;
+        }
+        let exe = current_exe();
+        if !platform::in_install_dir(&exe) {
+            return;
+        }
+        // Started by the old job itself (launchd names it in XPC_SERVICE_NAME):
+        // reloading it now would stop this copy, so only rewrite the file.
+        let by_old_job = std::env::var("XPC_SERVICE_NAME").map(|v| v == LABEL).unwrap_or(false);
+        let res = if by_old_job || platform::under_supervisor() { platform::write_only(&exe) } else { platform::install(&exe) };
+        crate::diag::log(format!("[keepalive] upgraded the watchdog to open ProDeck as an app: {res:?}"));
+    }
+}
+
+/// A deliberate Quit: tell the watchdog to leave ProDeck closed.
+pub fn note_quit_by_hand() {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = std::fs::write(platform::quit_flag(), b"quit");
+    }
+}
+
 /// Hand this process to the supervisor now, so it owns the app from here.
 #[tauri::command]
 pub fn keepalive_relaunch(app: AppHandle) -> Result<(), String> {
@@ -407,6 +479,7 @@ pub fn keepalive_relaunch(app: AppHandle) -> Result<(), String> {
     let _ = app;
     std::thread::spawn(|| {
         std::thread::sleep(std::time::Duration::from_millis(400));
+        crate::lighting::flush_port();
         std::process::exit(0);
     });
     Ok(())

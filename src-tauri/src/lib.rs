@@ -101,6 +101,7 @@ fn relaunch_after_update() -> Result<String, String> {
     if std::env::var_os("PRODECK_LAUNCHD").is_some() {
         thread::spawn(|| {
             thread::sleep(Duration::from_millis(300));
+            lighting::flush_port();
             std::process::exit(3);
         });
         return Ok("launchd".into());
@@ -122,6 +123,7 @@ fn relaunch_after_update() -> Result<String, String> {
         thread::spawn(|| {
             // Let LaunchServices start the new copy before this one goes away.
             thread::sleep(Duration::from_millis(1500));
+            lighting::flush_port();
             std::process::exit(0);
         });
         return Ok("open".into());
@@ -257,6 +259,12 @@ pub fn run() {
                     keepalive::set_keep_awake(&app.handle().clone(), true);
                 }
             }
+            // Watchdogs from before 0.9.133 started ProDeck in a way macOS
+            // doesn't credit with Local Network access; bring them up to date.
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(5));
+                keepalive::upgrade_old_watchdog();
+            });
             if let Some(port) = web_autostart {
                 let state = app.state::<web::WebState>().inner().clone();
                 web::start(app.handle().clone(), state, port);
@@ -548,6 +556,8 @@ pub fn run() {
             // keep repeating the last frame for as long as it has power.
             if let tauri::RunEvent::Exit = event {
                 lighting::release(&app.state::<lighting::LightingState>());
+                // Quit by hand: the watchdog leaves ProDeck closed.
+                keepalive::note_quit_by_hand();
             }
         });
 }

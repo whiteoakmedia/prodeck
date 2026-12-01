@@ -430,6 +430,7 @@ pub fn find_enttec() -> Vec<String> {
 /// Start the output thread once, at launch. It mixes and sends every frame,
 /// and finds (or re-finds) the box on its own.
 pub fn start(state: LightingState) {
+    guard_exit_signals();
     std::thread::Builder::new()
         .name("prodeck-dmx".into())
         .spawn(move || run(state))
@@ -454,15 +455,53 @@ fn open_port(name: &str) -> Result<Box<dyn serialport::SerialPort>, serialport::
         unsafe {
             libc::ioctl(p.as_raw_fd(), TIOCSDRAINWAIT, &secs);
         }
+        DMX_FD.store(p.as_raw_fd(), std::sync::atomic::Ordering::Relaxed);
         return Ok(Box::new(p));
     }
     #[cfg(not(target_os = "macos"))]
     builder.open()
 }
 
+/// The box's file descriptor while it's open, so a signal handler can
+/// throw away what's queued before the process closes it on the way out.
+static DMX_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+/// Throw away anything still queued for the box. Safe from a signal handler.
+pub fn flush_port() {
+    let fd = DMX_FD.load(std::sync::atomic::Ordering::Relaxed);
+    if fd >= 0 {
+        #[cfg(unix)]
+        unsafe {
+            libc::tcflush(fd, libc::TCOFLUSH);
+        }
+    }
+}
+
+#[cfg(unix)]
+extern "C" fn on_fatal_signal(sig: libc::c_int) {
+    flush_port();
+    unsafe {
+        libc::signal(sig, libc::SIG_DFL);
+        libc::raise(sig);
+    }
+}
+
+/// Stopped by the system (restart, logout, `kill`) or crashing: the process
+/// closes the box on its way out, and a close with frames still queued can
+/// hang for good. Throw them away first.
+fn guard_exit_signals() {
+    #[cfg(unix)]
+    unsafe {
+        for sig in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP, libc::SIGABRT, libc::SIGSEGV, libc::SIGBUS] {
+            libc::signal(sig, on_fatal_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
+        }
+    }
+}
+
 /// Let go of the box without ever blocking the output thread: throw away
 /// whatever is still queued, then close it on a thread of its own.
 fn let_go(p: Box<dyn serialport::SerialPort>) {
+    DMX_FD.store(-1, std::sync::atomic::Ordering::Relaxed);
     let _ = p.clear(serialport::ClearBuffer::Output);
     std::thread::Builder::new().name("prodeck-dmx-close".into()).spawn(move || drop(p)).ok();
 }
