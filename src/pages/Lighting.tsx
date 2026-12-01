@@ -1,0 +1,686 @@
+// ProDeck Lighting, made for volunteers (design: the Lighting canvas,
+// "Premium redesign", December 2026).
+//   Run    the Sunday screen: the stage, looks as big tiles, GO, all lights
+//          and area sliders, haze, hold for blackout, service over.
+//   Build  make and change looks: pick lights, colour, brightness, move,
+//          then what plays the look and its fade.
+//   Setup  the rig: import the patch list, arrange the stage, the DMX box,
+//          the hazer's schedule, the lock.
+// Build and Setup ask for the lighting PIN when one is set.
+
+import { useEffect, useRef, useState } from "react";
+import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore";
+import { StageView } from "./lighting/StageView";
+import { CATEGORIES, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { describeHaze } from "../lib/lighting/haze";
+import { usePco } from "../pcoStore";
+import { useProDeck } from "../store";
+import { activePresentation, currentSlideIndex } from "../lib/status";
+import { askConfirm } from "../lib/dialogs";
+import "./lighting/lighting.css";
+
+type Mode = "run" | "build" | "setup";
+
+export function LightingPage() {
+  const [mode, setMode] = useState<Mode>("run");
+  const { snapshot, unlocked, show } = useLighting();
+  const [asking, setAsking] = useState<Mode | null>(null);
+  const st = snapshot?.status;
+  const pick = (m: Mode) => (m !== "run" && !unlocked ? setAsking(m) : setMode(m));
+  return (
+    <div className="page lx">
+      <header className="lx-head">
+        <h1>Lighting</h1>
+        <nav className="lx-seg" aria-label="Lighting mode">
+          {(["run", "build", "setup"] as Mode[]).map((m) => (
+            <button key={m} className={mode === m ? "on" : ""} aria-current={mode === m ? "page" : undefined} onClick={() => pick(m)}>
+              {{ run: "Run", build: "Build", setup: "Setup" }[m]}
+              {m !== "run" && !unlocked && <LockIcon />}
+            </button>
+          ))}
+        </nav>
+        <div className="lx-spacer" />
+        <span className={`lx-status ${st?.connected ? "good" : "warn"}`}>
+          <span className="lx-dot" />
+          {st?.connected ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : "No DMX box"}
+        </span>
+      </header>
+      {mode === "run" && <Run />}
+      {mode === "build" && <Build />}
+      {mode === "setup" && <Setup />}
+      {asking && <PinAsk onDone={(ok) => { if (ok) setMode(asking); setAsking(null); }} />}
+    </div>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg className="lx-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-label="Locked" role="img">
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+function PinAsk({ onDone }: { onDone: (ok: boolean) => void }) {
+  const { unlock } = useLighting();
+  const [pin, setPin] = useState("");
+  const [err, setErr] = useState(false);
+  return (
+    <div className="lx-modal" role="dialog" aria-modal="true" aria-labelledby="lx-pin-title" onClick={() => onDone(false)}>
+      <form
+        className="lx-modal-card"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (unlock(pin)) onDone(true);
+          else {
+            setErr(true);
+            setPin("");
+          }
+        }}
+      >
+        <h2 id="lx-pin-title">Lighting PIN</h2>
+        <p className="lx-muted">Build and Setup change the looks for everyone. Ask whoever runs lighting for the PIN.</p>
+        <input className="lx-pin" autoFocus inputMode="numeric" aria-label="PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
+        {err && <p className="lx-err">That PIN didn't match.</p>}
+        <div className="lx-modal-btns">
+          <button type="button" className="lx-btn" onClick={() => onDone(false)}>
+            Cancel
+          </button>
+          <button className="lx-btn primary" disabled={pin.length < 4}>
+            Open
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- Run */
+
+function Run() {
+  const L = useLighting();
+  const { show, currentId } = L;
+  const [cat, setCat] = useState<LookCategory | "All">("All");
+  const cur = show.looks.find((l) => l.id === currentId);
+  const idx = show.looks.findIndex((l) => l.id === currentId);
+  const next = idx >= 0 ? show.looks[idx + 1] : show.looks[0];
+  const cats = ["All", ...CATEGORIES.filter((c) => show.looks.some((l) => l.category === c))] as (LookCategory | "All")[];
+  const shown = show.looks.filter((l) => cat === "All" || l.category === cat);
+
+  // Space bar is GO, unless typing.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.code === "Space" && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName)) {
+        e.preventDefault();
+        L.goNext();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
+
+  return (
+    <div className="lx-run">
+      <div className="lx-run-top">
+        <div className="lx-stage-card">
+          <StageView mode="run" height={560}>
+            <div className="lx-now">
+              <span className="lx-cap">Now</span>
+              <span className="lx-now-name">{L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? "House lights up" : show.looks.length ? "Nothing yet" : "No looks yet")}</span>
+            </div>
+            <button className={`lx-follow${L.follow ? "" : " paused"}`} aria-pressed={L.follow} onClick={() => L.setFollow(!L.follow)}>
+              <span className="lx-dot" />
+              {L.follow ? "Following ProPresenter and the plan · Pause" : "Paused: looks change only when you tap · Resume"}
+            </button>
+            <div className="lx-gobar">
+              <div className="lx-next">
+                <span className="lx-cap">Next</span>
+                <span>{next?.name ?? "End of the list"}</span>
+              </div>
+              <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={idx <= 0}>
+                ‹
+              </button>
+              <button className="lx-go" onClick={L.goNext} disabled={!next}>
+                GO
+              </button>
+            </div>
+          </StageView>
+        </div>
+
+        <aside className="lx-rail">
+          <div className="lx-panel lx-levels">
+            <div className="lx-level-head">
+              <label htmlFor="lx-all">All lights</label>
+              <span className="lx-big-num">{Math.round(L.allLights * 100)}%</span>
+            </div>
+            <input id="lx-all" type="range" min={0} max={100} value={Math.round(L.allLights * 100)} onChange={(e) => L.setAllLights(Number(e.target.value) / 100)} />
+            {show.areas.length > 0 && <span className="lx-cap">Areas</span>}
+            {show.areas.map((a) => (
+              <div key={a.id} className="lx-area">
+                <div className="lx-area-head">
+                  <label htmlFor={`lx-a-${a.id}`}>{a.name}</label>
+                  <span>{Math.round(a.level * 100)}%</span>
+                </div>
+                <input id={`lx-a-${a.id}`} type="range" min={0} max={100} value={Math.round(a.level * 100)} onChange={(e) => L.setAreaLevel(a.id, Number(e.target.value) / 100)} />
+              </div>
+            ))}
+          </div>
+          {L.haze.present && (
+            <div className="lx-panel lx-haze-row">
+              <div>
+                <div className="lx-strong">Haze</div>
+                <div className="lx-muted">{hazeCaption(L.haze)}</div>
+              </div>
+              <button role="switch" aria-checked={L.haze.on} aria-label="Haze" className={`lx-switch${L.haze.on ? " on" : ""}`} onClick={() => L.setHazeManual(!L.haze.on)}>
+                <span />
+              </button>
+            </div>
+          )}
+          <HoldButton label="Hold for blackout" active={L.blackout} activeLabel="Blackout. Tap a look to come back" onDone={() => L.setBlackout(true)} />
+          <button className="lx-btn wide" onClick={L.serviceOver}>
+            Service over: house up, stage off
+          </button>
+        </aside>
+      </div>
+
+      <section className="lx-looks" aria-label="Looks">
+        <div className="lx-looks-head">
+          <span className="lx-h2">Looks</span>
+          {cats.length > 2 &&
+            cats.map((c) => (
+              <button key={c} className={`lx-chip${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>
+                {c}
+              </button>
+            ))}
+          <span className="lx-muted lx-push">Tap a look to fade to it</span>
+        </div>
+        {show.looks.length === 0 ? (
+          <p className="lx-empty">No looks yet. Make your first one in Build.</p>
+        ) : (
+          <div className="lx-tiles">
+            {shown.map((l) => (
+              <button key={l.id} className={`lx-tile${l.id === currentId && !L.blackout ? " live" : ""}`} aria-pressed={l.id === currentId} onClick={() => L.go(l.id)}>
+                <span className="lx-tile-preview" style={{ background: lookPreview(l) }} />
+                <span className="lx-tile-body">
+                  <span>
+                    <span className="lx-tile-name">{l.name}</span>
+                    <span className="lx-tile-meta">{triggerText(l.trigger, l.fade)}</span>
+                  </span>
+                  {l.id === currentId && !L.blackout && <span className="lx-live-tag">Live</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function hazeCaption(h: { on: boolean; why: string; until: number | null }) {
+  if (h.why === "manual" && h.until) return `On by hand until ${new Date(h.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+  if (h.why === "schedule") return "On, by schedule";
+  return "Off";
+}
+
+/** The look's colours as a strip, for its tile. */
+function lookPreview(l: Look): string {
+  const cols = Object.values(l.values)
+    .filter((v) => v.color && (v.intensity ?? 1) > 0.05)
+    .map((v) => `rgb(${v.color!.r}, ${v.color!.g}, ${v.color!.b})`);
+  const uniq = [...new Set(cols)].slice(0, 4);
+  if (uniq.length === 0) return "linear-gradient(100deg, #2a3646, #fff1d6)";
+  if (uniq.length === 1) return uniq[0];
+  return `linear-gradient(100deg, ${uniq.join(", ")})`;
+}
+
+function triggerText(t: Trigger, fade: number) {
+  if (t.kind === "pco") return `Plan: ${t.title}`;
+  if (t.kind === "pro") return `Pro: ${t.presentation}, slide ${t.slide + 1}`;
+  return `Fade ${fade}s`;
+}
+
+function HoldButton({ label, active, activeLabel, onDone }: { label: string; active: boolean; activeLabel: string; onDone: () => void }) {
+  const [p, setP] = useState(0);
+  const t = useRef<number | null>(null);
+  const stop = () => {
+    if (t.current) clearInterval(t.current);
+    t.current = null;
+    setP(0);
+  };
+  useEffect(() => () => stop(), []);
+  return (
+    <button
+      className={`lx-hold${active ? " on" : ""}`}
+      onPointerDown={() => {
+        stop();
+        t.current = window.setInterval(() => {
+          setP((v) => {
+            if (v + 6 >= 100) {
+              stop();
+              onDone();
+              return 0;
+            }
+            return v + 6;
+          });
+        }, 40);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span className="lx-hold-fill" style={{ width: `${p}%` }} />
+      <span className="lx-hold-label">{active ? activeLabel : p > 0 ? "Keep holding" : label}</span>
+    </button>
+  );
+}
+
+/* ----------------------------------------------------------------- Build */
+
+const SWATCHES: [string, [number, number, number]][] = [
+  ["Red", [255, 30, 20]], ["Amber", [255, 130, 0]], ["Warm", [255, 175, 70]], ["Gold", [255, 210, 90]],
+  ["Green", [40, 200, 80]], ["Teal", [0, 200, 190]], ["Sky", [80, 210, 255]], ["Blue", [60, 100, 255]],
+  ["Deep blue", [30, 50, 200]], ["Purple", [150, 100, 255]], ["Pink", [255, 90, 180]], ["White", [255, 255, 255]],
+];
+const MOVES: [string, (i: number, n: number) => { pan: number; tilt: number }][] = [
+  ["Straight down", () => ({ pan: 0.5, tilt: 0.5 })],
+  ["Fan out", (i, n) => ({ pan: 0.5 + (n > 1 ? (i / (n - 1) - 0.5) * 0.4 : 0), tilt: 0.42 })],
+  ["Into the room", () => ({ pan: 0.5, tilt: 0.85 })],
+  ["On the speaker", (i, n) => ({ pan: 0.5 + (n > 1 ? (0.5 - i / (n - 1)) * 0.12 : 0), tilt: 0.62 })],
+];
+
+function Build() {
+  const L = useLighting();
+  const { show, selected, programmer, editingId } = L;
+  const editing = show.looks.find((l) => l.id === editingId);
+  const [tab, setTab] = useState<"Colour" | "Brightness" | "Move">("Colour");
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<LookCategory>("Worship");
+  const [fade, setFade] = useState(3);
+  const [trigger, setTrigger] = useState<Trigger>({ kind: "tap" });
+  const [note, setNote] = useState("");
+  const pco = usePco();
+  const { status } = useProDeck();
+  const pro = activePresentation(status).name;
+  const proSlide = currentSlideIndex(status);
+
+  // A look opened for editing fills the form; a new one starts blank.
+  useEffect(() => {
+    setName(editing?.name ?? "");
+    setCategory(editing?.category ?? "Worship");
+    setFade(editing?.fade ?? 3);
+    setTrigger(editing?.trigger ?? { kind: "tap" });
+    setNote("");
+  }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving Build takes the programmer off the stage.
+  useEffect(() => () => L.cancelEdit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const first = selected.length ? programmer[selected[0]] : undefined;
+  const level = first?.intensity ?? 0;
+  const selFx = show.fixtures.filter((f) => selected.includes(f.id));
+  const canMove = selFx.some((f) => moves(f));
+  const groupsShown = show.groups.filter((g) => g.fixtureIds.length > 0).slice(0, 9);
+
+  return (
+    <div className="lx-build">
+      <nav className="lx-looklist" aria-label="Looks">
+        <span className="lx-cap">Looks, in service order</span>
+        {show.looks.map((l, i) => (
+          <div key={l.id} className={`lx-looklist-row${l.id === editingId ? " on" : ""}`}>
+            <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
+              <span className="lx-sw" style={{ background: lookPreview(l) }} />
+              {l.name}
+            </button>
+            <span className="lx-order">
+              <button aria-label={`Move ${l.name} earlier`} disabled={i === 0} onClick={() => L.moveLook(l.id, -1)}>
+                ↑
+              </button>
+              <button aria-label={`Move ${l.name} later`} disabled={i === show.looks.length - 1} onClick={() => L.moveLook(l.id, 1)}>
+                ↓
+              </button>
+            </span>
+          </div>
+        ))}
+        <button className="lx-newlook" onClick={() => L.editLook(null)}>
+          New look
+        </button>
+      </nav>
+
+      <section className="lx-build-mid">
+        <div className="lx-pickbar">
+          <span className="lx-muted">Pick lights</span>
+          {groupsShown.map((g) => {
+            const on = g.fixtureIds.every((id) => selected.includes(id));
+            return (
+              <button key={g.id} className={`lx-chip big${on ? " on" : ""}`} aria-pressed={on} onClick={() => L.setSelected(on ? selected.filter((s) => !g.fixtureIds.includes(s)) : [...new Set([...selected, ...g.fixtureIds])])}>
+                {g.name}
+                <span className="lx-count">{g.fixtureIds.length}</span>
+              </button>
+            );
+          })}
+          <button className="lx-chip big" onClick={() => L.setSelected([])} disabled={!selected.length}>
+            None
+          </button>
+        </div>
+        <div className="lx-stage-card">
+          <StageView mode="pick" height={480} />
+        </div>
+        <span className="lx-muted">{selected.length ? `${selected.length} lights picked. Changes show on stage as you make them.` : "Pick lights with the buttons above, or tap them on the stage."}</span>
+      </section>
+
+      <aside className="lx-inspector">
+        <div className="lx-panel">
+          <label className="lx-cap" htmlFor="lx-name">
+            Look name
+          </label>
+          <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="lx-tabs4" role="tablist">
+            {(["Colour", "Brightness", "Move"] as const).map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+                {t}
+              </button>
+            ))}
+          </div>
+          {tab === "Colour" && (
+            <div className="lx-swatches">
+              {SWATCHES.map(([n, [r, g, b]]) => {
+                const on = first?.color && first.color.r === r && first.color.g === g && first.color.b === b;
+                return <button key={n} aria-label={n} title={n} disabled={!selected.length} className={on ? "on" : ""} style={{ background: `rgb(${r},${g},${b})` }} onClick={() => L.setForSelected({ color: { r, g, b }, intensity: first?.intensity ?? 1 })} />;
+              })}
+              <label className="lx-anycolour" title="Any colour">
+                <input
+                  type="color"
+                  disabled={!selected.length}
+                  aria-label="Any colour"
+                  onChange={(e) => {
+                    const h = e.target.value;
+                    L.setForSelected({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) }, intensity: first?.intensity ?? 1 });
+                  }}
+                />
+              </label>
+            </div>
+          )}
+          {tab === "Brightness" && (
+            <>
+              <span className="lx-huge">{Math.round(level * 100)}%</span>
+              <input type="range" min={0} max={100} value={Math.round(level * 100)} disabled={!selected.length} aria-label="Brightness of the picked lights" onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
+              <div className="lx-quick">
+                {[["Off", 0], ["Half", 0.5], ["80%", 0.8], ["Full", 1]].map(([n, v]) => (
+                  <button key={n} disabled={!selected.length} onClick={() => L.setForSelected({ intensity: v as number })}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {tab === "Move" &&
+            (canMove ? (
+              <div className="lx-moves">
+                {MOVES.map(([n, fn]) => (
+                  <button
+                    key={n}
+                    onClick={() => {
+                      // Each mover gets its own place in the spread, left to right.
+                      const movers = selFx.filter((f) => moves(f)).sort((a, b) => a.x - b.x);
+                      movers.forEach((f, i) => L.setFor([f.id], { ...fn(i, movers.length), intensity: L.programmer[f.id]?.intensity ?? 1 }));
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="lx-muted">Pick some moving lights to point them.</p>
+            ))}
+        </div>
+
+        <div className="lx-panel">
+          <span className="lx-cap">When it plays</span>
+          <div className="lx-row">
+            <span>Fade</span>
+            <span className="lx-stepper">
+              <button aria-label="Shorter fade" onClick={() => setFade(Math.max(0, +(fade - (fade > 2 ? 1 : 0.5)).toFixed(1)))}>
+                −
+              </button>
+              <span className="lx-num">{fade} s</span>
+              <button aria-label="Longer fade" onClick={() => setFade(+(fade + (fade >= 2 ? 1 : 0.5)).toFixed(1))}>
+                +
+              </button>
+            </span>
+          </div>
+          <div className="lx-row">
+            <label htmlFor="lx-cat">Shows under</label>
+            <select id="lx-cat" className="lx-select" value={category} onChange={(e) => setCategory(e.target.value as LookCategory)}>
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <div className="lx-row">
+            <label htmlFor="lx-trig">Plays on</label>
+            <select
+              id="lx-trig"
+              className="lx-select"
+              value={trigger.kind === "pco" ? `pco:${trigger.title}` : trigger.kind === "pro" ? "pro" : "tap"}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "tap") setTrigger({ kind: "tap" });
+                else if (v === "pro-now" && pro && proSlide !== null) setTrigger({ kind: "pro", presentation: pro, slide: proSlide });
+                else if (v.startsWith("pco:")) setTrigger({ kind: "pco", title: v.slice(4) });
+              }}
+            >
+              <option value="tap">Only when someone taps it</option>
+              {trigger.kind === "pro" && <option value="pro">Pro: {trigger.presentation}, slide {trigger.slide + 1}</option>}
+              {pro && proSlide !== null && <option value="pro-now">Pro slide showing now: {pro}, slide {proSlide + 1}</option>}
+              {pco.items
+                .filter((i) => i.type !== "header")
+                .map((i) => (
+                  <option key={i.id} value={`pco:${i.title}`}>
+                    Plan item: {i.title}
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
+
+        {note && <p className="lx-muted">{note}</p>}
+        <div className="lx-save">
+          <button className="lx-btn" onClick={() => L.cancelEdit()}>
+            {editing ? "Close" : "Cancel"}
+          </button>
+          <button
+            className="lx-btn primary"
+            disabled={!Object.keys(programmer).length}
+            onClick={() => {
+              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger });
+              if (l) setNote(`Saved ${l.name}.`);
+            }}
+          >
+            Save look
+          </button>
+        </div>
+        {editing && (
+          <button
+            className="lx-link danger"
+            onClick={async () => {
+              if (await askConfirm(`Delete the look ${editing.name}?`, "Delete")) L.deleteLook(editing.id);
+            }}
+          >
+            Delete this look
+          </button>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- Setup */
+
+function Setup() {
+  const L = useLighting();
+  const { show, snapshot } = L;
+  const st = snapshot?.status;
+  const [arrange, setArrange] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [pin, setPin] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+
+  const types = new Map<string, { model: string; maker: string; mode: string; count: number; kind: string }>();
+  for (const f of show.fixtures) {
+    const p = profileOf(f);
+    const key = `${f.profileId}|${f.mode}`;
+    const t = types.get(key) ?? { model: p?.model ?? f.profileId, maker: p?.maker ?? "", mode: f.mode, count: 0, kind: moves(f) ? "mover" : kindOf(f) };
+    t.count++;
+    types.set(key, t);
+  }
+  const used = show.fixtures.reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0);
+
+  return (
+    <div className="lx-setup">
+      <div className="lx-setup-main">
+        <section className="lx-panel">
+          <div className="lx-setup-head">
+            <div>
+              <div className="lx-h1">Your rig</div>
+              <div className="lx-muted">
+                {show.fixtures.length} lights · {used} of 512 channels used
+              </div>
+            </div>
+            <div className="lx-actions">
+              <button className={`lx-btn${arrange ? " primary" : ""}`} aria-pressed={arrange} disabled={!show.fixtures.length} onClick={() => setArrange(!arrange)}>
+                {arrange ? "Done arranging" : "Arrange on stage"}
+              </button>
+              <button className="lx-btn primary" onClick={() => file.current?.click()}>
+                Import patch list
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept=".tsv,.txt,.csv,text/tab-separated-values,text/plain"
+                hidden
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!f) return;
+                  if (show.fixtures.length && !(await askConfirm("Replace the rig with this patch list? Looks keep the lights that are still in it.", "Replace the rig"))) return;
+                  setProblems(L.importList(await f.text()).problems);
+                }}
+              />
+            </div>
+          </div>
+          {arrange ? (
+            <>
+              <p className="lx-muted">Drag each light to where it hangs. It saves as you go.</p>
+              <div className="lx-stage-card">
+                <StageView mode="arrange" height={460} />
+              </div>
+            </>
+          ) : (
+            <div className="lx-types">
+              {[...types.values()]
+                .sort((a, b) => b.count - a.count)
+                .map((t) => (
+                  <div key={t.model + t.mode} className="lx-type">
+                    <span className={`lx-type-icon k-${t.kind}`}>
+                      <span />
+                    </span>
+                    <span className="lx-type-text">
+                      <span className="lx-strong">{t.model}</span>
+                      <span className="lx-muted">
+                        {t.maker} · {t.mode}
+                      </span>
+                    </span>
+                    <span className="lx-num big">{t.count}</span>
+                  </div>
+                ))}
+              {show.fixtures.length === 0 && <p className="lx-empty">Import your patch list to bring your rig in. ProDeck reads the tab separated list lighting apps export.</p>}
+            </div>
+          )}
+          {show.moved.length > 0 && (
+            <div className="lx-notice">
+              <span>
+                {show.moved.length === 1 ? "1 light" : `${show.moved.length} lights`} moved to fit on one DMX box. Set their addresses to match:{" "}
+                {show.moved.map((m) => `${m.name} to ${m.to.replace("1.", "")}`).join(", ")}.
+              </span>
+              <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, moved: [] }))}>
+                Done
+              </button>
+            </div>
+          )}
+          {problems.length > 0 && (
+            <ul className="lx-problems">
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="lx-setup-side">
+        <section className="lx-panel">
+          <span className="lx-cap">DMX box</span>
+          <div className="lx-box">
+            <span className={`lx-dot ${st?.connected ? "good" : "warn"}`} />
+            <span>
+              <span className="lx-strong">{st?.connected ? "Enttec DMX USB Pro" : "Not connected"}</span>
+              <span className="lx-muted">{st?.connected ? "Connected · sending 40 times a second" : st?.error ?? "Plug it into this computer"}</span>
+            </span>
+          </div>
+          <span className="lx-muted">If the box is unplugged, ProDeck keeps the looks and picks it up again as soon as it's back.</span>
+        </section>
+
+        <section className="lx-panel">
+          <div className="lx-row">
+            <span className="lx-cap">Hazer schedule</span>
+          </div>
+          {show.haze.times.map((h) => (
+            <div key={h.id} className="lx-row">
+              <span>{describeHaze(h)}</span>
+              <button
+                role="switch"
+                aria-checked={h.on}
+                aria-label={describeHaze(h)}
+                className={`lx-switch small${h.on ? " on" : ""}`}
+                onClick={() => L.updateShow((s) => ({ ...s, haze: { ...s.haze, times: s.haze.times.map((x) => (x.id === h.id ? { ...x, on: !x.on } : x)) } }))}
+              >
+                <span />
+              </button>
+            </div>
+          ))}
+          <div className="lx-row">
+            <label htmlFor="lx-hl">Haze level</label>
+            <input id="lx-hl" type="range" min={5} max={100} value={Math.round(show.haze.level * 100)} onChange={(e) => L.updateShow((s) => ({ ...s, haze: { ...s.haze, level: Number(e.target.value) / 100 } }))} />
+          </div>
+          <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes.</span>
+        </section>
+
+        <section className="lx-panel">
+          <span className="lx-cap">Lock</span>
+          <span className="lx-muted">{show.lockPin ? "Build and Setup ask for the lighting PIN." : "Anyone can open Build and Setup. Set a PIN so volunteers only get Run."}</span>
+          <div className="lx-row">
+            <input className="lx-input" inputMode="numeric" placeholder="New PIN, 4 to 8 digits" aria-label="New lighting PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
+            <button
+              className="lx-btn"
+              disabled={pin.length < 4}
+              onClick={() => {
+                L.updateShow((s) => ({ ...s, lockPin: pin }));
+                setPin("");
+              }}
+            >
+              Set
+            </button>
+          </div>
+          {show.lockPin && (
+            <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, lockPin: "" }))}>
+              Remove the PIN
+            </button>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

@@ -626,6 +626,23 @@ pub fn save_dashboards(data: serde_json::Value) -> Result<(), String> {
     write_json_atomic_backed_up(dashboards_path(), json)
 }
 
+fn lighting_path() -> PathBuf {
+    config_dir().join("lighting.json")
+}
+
+/// ProDeck Lighting's show (patch, groups, looks, cues), opaque JSON owned by
+/// the Lighting screens, like dashboards.
+#[tauri::command]
+pub fn load_lighting() -> Result<serde_json::Value, String> {
+    read_json_strict(&lighting_path(), "lighting.json")
+}
+
+#[tauri::command]
+pub fn save_lighting(data: serde_json::Value) -> Result<(), String> {
+    let json = serde_json::to_string_pretty(&data).map_err(|e| e.to_string())?;
+    write_json_atomic_backed_up(lighting_path(), json)
+}
+
 fn pco_data_path() -> PathBuf {
     config_dir().join("pco.json")
 }

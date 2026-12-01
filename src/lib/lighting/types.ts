@@ -1,0 +1,99 @@
+// ProDeck Lighting: the shapes everything shares (fixture profiles, the
+// patch, looks). Profiles describe what each DMX channel of a fixture does;
+// the patch places fixtures at addresses; the engine at the booth
+// (src-tauri/src/lighting.rs) turns looks into DMX.
+
+/** What a channel controls. The programmer and the engine act on these, not
+ *  on channel numbers, so every fixture type works the same way. */
+export type Attr =
+  | "intensity"
+  | "red"
+  | "green"
+  | "blue"
+  | "white"
+  | "amber"
+  | "uv"
+  | "lime"
+  | "cyan"
+  | "magenta"
+  | "yellow"
+  | "cto"
+  | "colorWheel"
+  | "colorMacro"
+  | "pan"
+  | "panFine"
+  | "tilt"
+  | "tiltFine"
+  | "ptSpeed"
+  | "gobo"
+  | "goboRotate"
+  | "gobo2"
+  | "prism"
+  | "prismRotate"
+  | "focus"
+  | "zoom"
+  | "iris"
+  | "frost"
+  | "shutter"
+  | "strobe"
+  | "effect"
+  | "effectSpeed"
+  | "control"
+  | "haze"
+  | "fan"
+  | "fog"
+  | "other";
+
+/** One range of a channel that does one thing, from the fixture's manual
+ *  ("Open", "Strobe slow to fast", "Gobo 3"). */
+export interface Capability {
+  from: number;
+  to: number;
+  label: string;
+}
+
+export interface ChannelDef {
+  /** As the manual names it: "Red", "Pan fine", "Shutter / strobe". */
+  name: string;
+  attr: Attr;
+  /** Value when nothing sets it (0 to 255): pan and tilt centre, shutter open. */
+  default?: number;
+  /** For wheels and shutters: what each range of values does. */
+  capabilities?: Capability[];
+}
+
+export interface FixtureMode {
+  /** Exactly as the fixture's menu and the patch list name it ("AR2.S", "Mode 2"). */
+  name: string;
+  channels: ChannelDef[];
+}
+
+/** What it is, for icons, the stage view and default groups. */
+export type FixtureKind = "dimmer" | "par" | "spot" | "wash" | "beam" | "strip" | "batten" | "haze" | "fog" | "other";
+
+export interface FixtureProfile {
+  /** "maker/model" in lower case with dashes, stable forever (saved in shows). */
+  id: string;
+  maker: string;
+  model: string;
+  kind: FixtureKind;
+  modes: FixtureMode[];
+  /** Where the definition came from, for credit and updates. */
+  source?: string;
+}
+
+/** A fixture in the rig. */
+export interface PatchedFixture {
+  /** Stable id within the show. */
+  id: string;
+  /** What volunteers see: "Spot 65", "Back wash 3". */
+  name: string;
+  profileId: string;
+  mode: string;
+  universe: number;
+  /** First DMX channel, 1 to 512. */
+  address: number;
+  /** Where it sits on the stage view, 0 to 1 across and down. */
+  x: number;
+  y: number;
+}

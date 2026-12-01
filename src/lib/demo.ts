@@ -734,8 +734,67 @@ const OBJECT_CMDS: Record<string, unknown> = {
 let settingsBase: Record<string, unknown> | null = null;
 
 /** Answer one command from the sample world. Unknown reads get a benign empty. */
+// ProDeck Lighting in the demo: a small stand-in for the booth's engine
+// (lighting.rs), so the stage view lights up in a browser. No fades: looks
+// land at once.
+const demoLx = {
+  defaults: new Array(512).fill(0) as number[],
+  intensity: new Set<number>(),
+  scene: new Map<number, number>(),
+  programmer: new Map<number, number>(),
+  playbacks: new Map<string, Map<number, number>>(),
+  scale: new Map<number, number>(),
+  gm: 1,
+  blackout: false,
+  show: null as unknown,
+};
+function demoLxFrame(): number[] {
+  const f = [...demoLx.defaults];
+  const put = (m: Map<number, number>) => m.forEach((v, ch) => ch >= 1 && ch <= 512 && (f[ch - 1] = v));
+  put(demoLx.scene);
+  demoLx.playbacks.forEach(put);
+  put(demoLx.programmer);
+  for (const ch of demoLx.intensity) {
+    const k = (demoLx.blackout ? 0 : demoLx.gm) * (demoLx.scale.get(ch) ?? 1);
+    f[ch - 1] = Math.round(f[ch - 1] * k);
+  }
+  return f;
+}
+const pairs = (v: unknown) => new Map(((v as [number, number][]) ?? []).map(([c, x]) => [c, x]));
+
 export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const out = (v: unknown) => v as T;
+  switch (cmd) {
+    case "load_lighting":
+      return out(demoLx.show);
+    case "save_lighting":
+      demoLx.show = args?.data ?? null;
+      return out(null);
+    case "lighting_set_patch": {
+      const p = (args?.patch ?? {}) as { defaults?: number[]; intensity?: number[] };
+      demoLx.defaults = p.defaults ?? new Array(512).fill(0);
+      demoLx.intensity = new Set(p.intensity ?? []);
+      return out(null);
+    }
+    case "lighting_go":
+      demoLx.scene = pairs(args?.values);
+      return out(null);
+    case "lighting_set_programmer":
+      demoLx.programmer = pairs(args?.values);
+      return out(null);
+    case "lighting_set_playback":
+      if (args?.values) demoLx.playbacks.set(String(args.id), Number(args.level) > 0 ? pairs(args.values) : new Map());
+      return out(null);
+    case "lighting_set_scale":
+      demoLx.scale = pairs(args?.scale);
+      return out(null);
+    case "lighting_set_master":
+      demoLx.gm = Number(args?.grandMaster ?? 1);
+      demoLx.blackout = !!args?.blackout;
+      return out(null);
+    case "lighting_state":
+      return out({ status: { connected: true, port: "/dev/cu.usbserial-EN000000", error: null, framesSent: 0 }, frame: demoLxFrame(), grandMaster: demoLx.gm, blackout: demoLx.blackout });
+  }
 
   // Modelled reads win over every pattern below.
   switch (cmd) {

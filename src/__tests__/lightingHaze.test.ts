@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { HAZE_MANUAL_MS, describeHaze, hazeScheduled, hazeState } from "../lib/lighting/haze";
+import type { HazeTime } from "../lib/lighting/show";
+
+// Sunday 29 Nov 2026 at local times.
+const at = (h: number, m: number) => new Date(2026, 10, 29, h, m);
+const weekly: HazeTime = { id: "w", on: true, kind: "weekly", day: 0, from: "09:10", to: "12:40" };
+const service: HazeTime = { id: "s", on: true, kind: "service", before: 20, after: 15 };
+const services = [{ start: at(11, 0).getTime(), end: at(12, 5).getTime() }];
+
+describe("hazer schedule", () => {
+  it("runs inside a weekly time, not outside it or on another day", () => {
+    expect(hazeScheduled(at(9, 10), [weekly], [])).toBe(weekly);
+    expect(hazeScheduled(at(12, 40), [weekly], [])).toBeNull();
+    expect(hazeScheduled(new Date(2026, 10, 30, 10, 0), [weekly], [])).toBeNull();
+  });
+
+  it("runs from before each service until after it, and a switched off time never runs", () => {
+    expect(hazeScheduled(at(10, 40), [service], services)).toBe(service);
+    expect(hazeScheduled(at(10, 39), [service], services)).toBeNull();
+    expect(hazeScheduled(at(12, 19), [service], services)).toBe(service);
+    expect(hazeScheduled(at(10, 50), [{ ...service, on: false }], services)).toBeNull();
+  });
+
+  it("by hand: on for 45 minutes at most, off overrides the schedule", () => {
+    const since = at(8, 0).getTime();
+    expect(hazeState(at(8, 30), [], [], { on: true, since })).toEqual({ on: true, why: "manual", until: since + HAZE_MANUAL_MS });
+    expect(hazeState(at(8, 46), [], [], { on: true, since }).on).toBe(false);
+    expect(hazeState(at(10, 0), [weekly], [], { on: false, since })).toEqual({ on: false, why: "off", until: null });
+    expect(hazeState(at(10, 0), [weekly], [], null)).toEqual({ on: true, why: "schedule", until: null });
+  });
+
+  it("says when in plain words", () => {
+    expect(describeHaze(weekly)).toBe("Sundays, 9:10 AM to 12:40 PM");
+    expect(describeHaze(service)).toBe("20 minutes before each service until 15 after");
+  });
+});

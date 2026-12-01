@@ -1,0 +1,59 @@
+// When the hazer runs: its schedule (weekly times, and "before each service
+// until after it" from Planning Center's service times), or on by hand for
+// at most 45 minutes. Pure, so it's tested without a hazer.
+
+import type { HazeTime } from "./show";
+
+/** Turned on by hand, it goes off by itself after this long. */
+export const HAZE_MANUAL_MS = 45 * 60_000;
+
+const minutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map((n) => parseInt(n, 10));
+  return (h || 0) * 60 + (m || 0);
+};
+
+/** Is `now` inside one of the switched on schedule times? */
+export function hazeScheduled(now: Date, times: HazeTime[], services: { start: number; end: number }[]): HazeTime | null {
+  const t = now.getTime();
+  const mins = now.getHours() * 60 + now.getMinutes();
+  for (const h of times) {
+    if (!h.on) continue;
+    if (h.kind === "weekly") {
+      if (now.getDay() === h.day && mins >= minutes(h.from) && mins < minutes(h.to)) return h;
+    } else {
+      for (const s of services) {
+        if (t >= s.start - h.before * 60_000 && t < s.end + h.after * 60_000) return h;
+      }
+    }
+  }
+  return null;
+}
+
+/** On or off right now, and why, for the switch's caption. */
+export function hazeState(
+  now: Date,
+  times: HazeTime[],
+  services: { start: number; end: number }[],
+  manual: { on: boolean; since: number } | null,
+): { on: boolean; why: "manual" | "schedule" | "off"; until: number | null } {
+  if (manual) {
+    if (!manual.on) return { on: false, why: "off", until: null };
+    const until = manual.since + HAZE_MANUAL_MS;
+    if (now.getTime() < until) return { on: true, why: "manual", until };
+  }
+  const h = hazeScheduled(now, times, services);
+  return h ? { on: true, why: "schedule", until: null } : { on: false, why: "off", until: null };
+}
+
+const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+const clock = (hhmm: string) => {
+  const m = minutes(hhmm);
+  const h = Math.floor(m / 60);
+  return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+
+/** "Sundays, 9:10 AM to 12:40 PM" / "20 minutes before each service until 15 after". */
+export function describeHaze(h: HazeTime): string {
+  if (h.kind === "weekly") return `${DAYS[h.day]}, ${clock(h.from)} to ${clock(h.to)}`;
+  return `${h.before} minutes before each service until ${h.after} after`;
+}

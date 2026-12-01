@@ -21,6 +21,14 @@ const paths: Record<string, ReactNode> = {
       <path d="M8 21h8M12 17v4" />
     </>
   ),
+  // A stage light on a yoke, throwing a beam.
+  lighting: (
+    <>
+      <path d="M7 4h10M9 4v3M15 4v3" />
+      <rect x="7" y="7" width="10" height="6" rx="2" />
+      <path d="M9 13l-3 7M15 13l3 7M8 20h8" />
+    </>
+  ),
   grid: (
     <>
       <rect x="3" y="3" width="8" height="8" rx="1" />

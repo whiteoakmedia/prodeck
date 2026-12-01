@@ -1,6 +1,7 @@
 mod ahmap;
 mod audio;
 mod avantis;
+mod lighting;
 mod beat;
 mod rig;
 mod speech;
@@ -225,6 +226,7 @@ pub fn run() {
         .manage(playback::PlayState::default())
         .manage(dante::DanteState::default())
         .manage(Arc::new(osc::OscInner::new()) as osc::OscState)
+        .manage(lighting::new_state())
         .manage(Arc::new(pco::PcoInner::new()) as pco::PcoState)
         .manage(Arc::new(web::WebInner::new()) as web::WebState)
         .manage(Arc::new(AsyncMutex::new(tap::TapInner::new())) as tap::TapState)
@@ -237,6 +239,8 @@ pub fn run() {
         .manage(Arc::new(Mutex::new(avantis::AvantisInner::default())) as avantis::AvantisState)
         .manage(ga4::new_state())
         .setup(move |app| {
+            // ProDeck Lighting: mix and send DMX from launch, whatever the screens do.
+            lighting::start(app.state::<lighting::LightingState>().inner().clone());
             // So a Planning Center token refresh that fails in the background
             // can tell the UI to ask for a reconnect, rather than leaving the
             // plan silently empty.
@@ -323,6 +327,17 @@ pub fn run() {
             settings::update_settings,
             settings::load_dashboards,
             settings::save_dashboards,
+            settings::load_lighting,
+            settings::save_lighting,
+            lighting::lighting_set_patch,
+            lighting::lighting_set_programmer,
+            lighting::lighting_set_playback,
+            lighting::lighting_remove_playback,
+            lighting::lighting_set_master,
+            lighting::lighting_go,
+            lighting::lighting_set_scale,
+            lighting::lighting_state,
+            lighting::lighting_ports,
             settings::load_pco_data,
             settings::save_pco_data,
             settings::load_tracking,

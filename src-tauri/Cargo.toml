@@ -34,6 +34,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "str
 urlencoding = "2"
 cpal = "0.15"
 midir = "0.10"
+# ProDeck Lighting: the Enttec DMX USB Pro is a USB serial device (lighting.rs).
+serialport = { version = "4", default-features = false }
 plist = "1"
 rosc = "0.10"
 hound = "3.5"

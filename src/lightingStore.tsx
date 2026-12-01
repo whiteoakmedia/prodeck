@@ -1,0 +1,391 @@
+// ProDeck Lighting's live state on the booth screen. The booth's engine
+// (lighting.rs) mixes and fades at 40 frames a second; this store tells it
+// what: the look on stage, the area sliders, the hazer, what Build is
+// editing. It also follows the service: a look linked to a Planning Center
+// item or a ProPresenter slide plays when that item or slide goes live, and
+// nothing else moves the lights by itself. Desktop only for now.
+
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  IS_WEB as IS_WEB_CLIENT,
+  lightingGo,
+  lightingSetMaster,
+  lightingSetPatch,
+  lightingSetPlayback,
+  lightingSetProgrammer,
+  lightingSetScale,
+  lightingState,
+  loadLighting,
+  saveLighting,
+  type LightingSnapshot,
+} from "./lib/tauri";
+import { LIBRARY, findProfile, modeOf as modeOfProfile } from "./lib/lighting/library";
+import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
+import { autoAreas, autoGroups, autoLayout, emptyShow, nextLook, readShow, type Look, type Show } from "./lib/lighting/show";
+import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
+import { hazeState } from "./lib/lighting/haze";
+import type { FixtureKind, FixtureMode, FixtureProfile, PatchedFixture } from "./lib/lighting/types";
+import { usePco } from "./pcoStore";
+import { useProDeck } from "./store";
+import { activePresentation, currentSlideIndex } from "./lib/status";
+import { IS_DEMO } from "./lib/demo";
+
+// Phones and browsers don't drive the lights yet; the demo plays along.
+const IS_WEB = IS_WEB_CLIENT && !IS_DEMO;
+
+export function profileOf(f: PatchedFixture): FixtureProfile | undefined {
+  const exact = LIBRARY.find((p) => p.id === f.profileId);
+  if (exact) return exact;
+  const [maker, ...rest] = f.profileId.split("/");
+  return findProfile(maker, rest.join("/"));
+}
+export function modeOf(f: PatchedFixture): FixtureMode | undefined {
+  const p = profileOf(f);
+  return p ? modeOfProfile(p, f.mode) : undefined;
+}
+export const kindOf = (f: PatchedFixture): FixtureKind => profileOf(f)?.kind ?? "other";
+export const moves = (f: PatchedFixture) => !!modeOf(f)?.channels.some((c) => c.attr === "pan");
+
+interface LightingStore {
+  show: Show;
+  updateShow: (fn: (s: Show) => Show) => void;
+  snapshot: LightingSnapshot | null;
+  watchOutput: () => () => void;
+
+  // Run
+  currentId: string | null;
+  /** Service over left the house up. */
+  houseUp: boolean;
+  go: (lookId: string) => void;
+  goNext: () => void;
+  goBack: () => void;
+  follow: boolean;
+  setFollow: (b: boolean) => void;
+  allLights: number;
+  setAllLights: (n: number) => void;
+  setAreaLevel: (id: string, level: number) => void;
+  blackout: boolean;
+  setBlackout: (b: boolean) => void;
+  serviceOver: () => void;
+  haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
+  setHazeManual: (on: boolean) => void;
+
+  // Lock
+  unlocked: boolean;
+  unlock: (pin: string) => boolean;
+  lock: () => void;
+
+  // Build
+  selected: string[];
+  setSelected: (ids: string[]) => void;
+  programmer: Record<string, FixtureValues>;
+  setForSelected: (v: FixtureValues) => void;
+  /** Set values on these lights, whatever is picked. */
+  setFor: (ids: string[], v: FixtureValues) => void;
+  editingId: string | null;
+  /** Start editing a look (null = a new one): its values go live on stage. */
+  editLook: (id: string | null) => void;
+  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger">) => Look | null;
+  cancelEdit: () => void;
+  deleteLook: (id: string) => void;
+  moveLook: (id: string, by: -1 | 1) => void;
+
+  // Setup
+  importList: (text: string) => ImportResult;
+  moveFixture: (id: string, x: number, y: number) => void;
+}
+
+const Ctx = createContext<LightingStore | null>(null);
+
+export function LightingProvider({ children }: { children: ReactNode }) {
+  const [show, setShow] = useState<Show>(emptyShow);
+  const [loaded, setLoaded] = useState(false);
+  const [snapshot, setSnapshot] = useState<LightingSnapshot | null>(null);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [houseUp, setHouseUp] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const [allLights, setAllLights] = useState(1);
+  const [blackout, setBlackout] = useState(false);
+  const [hazeManual, setHazeManualState] = useState<{ on: boolean; since: number } | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [programmer, setProgrammer] = useState<Record<string, FixtureValues>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const showRef = useRef(show);
+  showRef.current = show;
+
+  // Load once. A file that won't read keeps the empty show in memory and is
+  // never saved over (loaded stays false), so nothing on disk is lost.
+  useEffect(() => {
+    if (IS_WEB) return;
+    loadLighting()
+      .then((raw) => {
+        setShow(readShow(raw));
+        setLoaded(true);
+      })
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => saveLighting(show).catch(() => {}), 600);
+    return () => clearTimeout(t);
+  }, [show, loaded]);
+
+  const byId = useMemo(() => new Map(show.fixtures.map((f) => [f.id, f])), [show.fixtures]);
+  const toChannels = (vals: Record<string, FixtureValues>): [number, number][] => {
+    const out: [number, number][] = [];
+    for (const [id, v] of Object.entries(vals)) {
+      const f = byId.get(id);
+      const m = f && modeOf(f);
+      if (f && m) out.push(...channelsFor(f, m, v));
+    }
+    return out;
+  };
+
+  // The engine learns the patch: defaults, what the masters scale, what snaps.
+  useEffect(() => {
+    if (IS_WEB) return;
+    const info = patchInfo(show.fixtures, modeOf);
+    const snap: number[] = [];
+    for (const f of show.fixtures) {
+      modeOf(f)?.channels.forEach((c, i) => {
+        if (["colorWheel", "colorMacro", "gobo", "gobo2", "prism", "effect", "control", "shutter", "strobe"].includes(c.attr)) snap.push(f.address + i);
+      });
+    }
+    lightingSetPatch({ ...info, snap }).catch(() => {});
+  }, [show.fixtures]);
+
+  // Area sliders: each area's intensity channels at its level.
+  useEffect(() => {
+    if (IS_WEB) return;
+    const { intensity } = patchInfo(show.fixtures, modeOf);
+    const isI = new Set(intensity);
+    const scale: [number, number][] = [];
+    for (const a of show.areas) {
+      for (const id of a.fixtureIds) {
+        const f = byId.get(id);
+        const m = f && modeOf(f);
+        if (!f || !m) continue;
+        m.channels.forEach((_, i) => isI.has(f.address + i) && scale.push([f.address + i, a.level]));
+      }
+    }
+    lightingSetScale(scale).catch(() => {});
+  }, [show.areas, show.fixtures, byId]);
+
+  useEffect(() => {
+    if (IS_WEB) return;
+    lightingSetMaster(allLights, blackout).catch(() => {});
+  }, [allLights, blackout]);
+
+  // Build: the programmer sits over the stage while editing.
+  const progFrame = useRef(0);
+  useEffect(() => {
+    if (IS_WEB) return;
+    cancelAnimationFrame(progFrame.current);
+    progFrame.current = requestAnimationFrame(() => lightingSetProgrammer(toChannels(programmer)).catch(() => {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [programmer, byId]);
+
+  // The hazer: schedule or by hand, checked every 30 seconds.
+  useEffect(() => {
+    const iv = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(iv);
+  }, []);
+  const pco = usePco();
+  const planMs = pco.items.filter((i) => i.type !== "header").reduce((n, i) => n + (i.length || 0) * 1000, 0) || 75 * 60_000;
+  const services = pco.serviceTimes.filter((t) => t.ts).map((t) => ({ start: t.ts, end: t.ts + planMs }));
+  const hazers = show.fixtures.filter((f) => kindOf(f) === "haze");
+  const hz = hazeState(new Date(), show.haze.times, services, hazeManual);
+  useEffect(() => {
+    if (IS_WEB) return;
+    const vals: Record<string, FixtureValues> = {};
+    for (const f of hazers) {
+      const m = modeOf(f);
+      if (!m) continue;
+      const raw: Record<number, number> = {};
+      m.channels.forEach((c, i) => {
+        if (c.attr === "haze" || c.attr === "fog") raw[i + 1] = hz.on ? show.haze.level * 255 : 0;
+        if (c.attr === "fan") raw[i + 1] = hz.on ? 128 : 0;
+      });
+      vals[f.id] = { raw };
+    }
+    lightingSetPlayback("haze", 1, toChannels(vals)).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hz.on, show.haze.level, hazers.map((f) => f.id).join(","), tick]);
+
+  // What's going out: ten times a second while a view shows it.
+  const [watching, setWatching] = useState(0);
+  useEffect(() => {
+    if (IS_WEB) return;
+    let alive = true;
+    const get = () => lightingState().then((s) => alive && setSnapshot(s)).catch(() => {});
+    get();
+    const iv = setInterval(get, watching > 0 ? 100 : 3000);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+    };
+  }, [watching]);
+
+  const setFor = (ids: string[], v: FixtureValues) =>
+    setProgrammer((p) => {
+      const n = { ...p };
+      for (const id of ids) n[id] = { ...n[id], ...v, raw: { ...(n[id]?.raw ?? {}), ...(v.raw ?? {}) } };
+      return n;
+    });
+
+  const go = (lookId: string) => {
+    const look = showRef.current.looks.find((l) => l.id === lookId);
+    if (!look) return;
+    setCurrentId(lookId);
+    setHouseUp(false);
+    setBlackout(false);
+    if (!IS_WEB) lightingGo(toChannels(look.values), look.fade).catch(() => {});
+  };
+
+  // Follow the service: only looks linked to this item or slide play.
+  const { status } = useProDeck();
+  const proName = activePresentation(status).name;
+  const proSlide = currentSlideIndex(status);
+  const liveTitle = pco.items.find((i) => i.id === pco.liveItemId)?.title ?? null;
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  useEffect(() => {
+    if (!followRef.current || !liveTitle) return;
+    const l = showRef.current.looks.find((x) => x.trigger.kind === "pco" && x.trigger.title.toLowerCase() === liveTitle.toLowerCase());
+    if (l) go(l.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveTitle]);
+  useEffect(() => {
+    if (!followRef.current || !proName || proSlide === null) return;
+    const l = showRef.current.looks.find((x) => x.trigger.kind === "pro" && x.trigger.presentation === proName && x.trigger.slide === proSlide);
+    if (l) go(l.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proName, proSlide]);
+
+  const store: LightingStore = {
+    show,
+    updateShow: (fn) => setShow((s) => fn(s)),
+    snapshot,
+    watchOutput: () => {
+      setWatching((n) => n + 1);
+      return () => setWatching((n) => n - 1);
+    },
+
+    currentId,
+    houseUp,
+    go,
+    goNext: () => {
+      const n = nextLook(showRef.current.looks, currentId) ?? (currentId ? null : showRef.current.looks[0]);
+      if (n) go(n.id);
+    },
+    goBack: () => {
+      const ls = showRef.current.looks;
+      const i = ls.findIndex((l) => l.id === currentId);
+      if (i > 0) go(ls[i - 1].id);
+    },
+    follow,
+    setFollow,
+    allLights,
+    setAllLights,
+    setAreaLevel: (id, level) => setShow((s) => ({ ...s, areas: s.areas.map((a) => (a.id === id ? { ...a, level } : a)) })),
+    blackout,
+    setBlackout,
+    serviceOver: () => {
+      // House up, everything else down, haze off: the room left the same way every time.
+      const house = new Set(showRef.current.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
+      const vals: Record<string, FixtureValues> = {};
+      for (const f of showRef.current.fixtures) vals[f.id] = { intensity: house.has(f.id) ? 1 : 0 };
+      setCurrentId(null);
+      setHouseUp(true);
+      setBlackout(false);
+      setHazeManualState({ on: false, since: Date.now() });
+      if (!IS_WEB) lightingGo(toChannels(vals), 3).catch(() => {});
+    },
+    haze: { ...hz, present: hazers.length > 0 },
+    setHazeManual: (on) => setHazeManualState({ on, since: Date.now() }),
+
+    unlocked: unlocked || !show.lockPin,
+    unlock: (pin) => {
+      const ok = !show.lockPin || pin === show.lockPin;
+      if (ok) setUnlocked(true);
+      return ok;
+    },
+    lock: () => setUnlocked(false),
+
+    selected,
+    setSelected,
+    programmer,
+    setForSelected: (v) => setFor(selected, v),
+    setFor,
+    editingId,
+    editLook: (id) => {
+      const look = id ? showRef.current.looks.find((l) => l.id === id) : null;
+      setEditingId(id);
+      setSelected([]);
+      setProgrammer(look ? JSON.parse(JSON.stringify(look.values)) : {});
+    },
+    saveLook: (fields) => {
+      if (Object.keys(programmer).length === 0) return null;
+      const values = JSON.parse(JSON.stringify(programmer)) as Record<string, FixtureValues>;
+      const existing = editingId ? showRef.current.looks.find((l) => l.id === editingId) : null;
+      const look: Look = existing ? { ...existing, ...fields, values } : { id: `look${Date.now()}`, ...fields, values };
+      setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
+      setEditingId(look.id);
+      return look;
+    },
+    cancelEdit: () => {
+      setEditingId(null);
+      setSelected([]);
+      setProgrammer({});
+    },
+    deleteLook: (id) => {
+      setShow((s) => ({ ...s, looks: s.looks.filter((l) => l.id !== id) }));
+      if (editingId === id) {
+        setEditingId(null);
+        setProgrammer({});
+      }
+    },
+    moveLook: (id, by) =>
+      setShow((s) => {
+        const ls = [...s.looks];
+        const i = ls.findIndex((l) => l.id === id);
+        const j = i + by;
+        if (i < 0 || j < 0 || j >= ls.length) return s;
+        [ls[i], ls[j]] = [ls[j], ls[i]];
+        return { ...s, looks: ls };
+      }),
+
+    importList: (text) => {
+      const result = importPatch(parsePatchList(text), (r) => r.name || r.model);
+      const fixtures = result.fixtures.map((f) => {
+        const [maker, ...rest] = f.profileId.split("/");
+        const p = findProfile(maker, rest.join("/"));
+        return p ? { ...f, profileId: p.id } : f;
+      });
+      const unknown = fixtures.filter((f) => !modeOf(f));
+      const problems = [...result.problems, ...unknown.map((f) => `${f.name}: ${f.profileId} (${f.mode}) isn't in the fixture library yet, so it won't light.`)];
+      const laid = autoLayout(fixtures, kindOf, moves);
+      setShow((s) => ({
+        ...s,
+        fixtures: laid,
+        groups: autoGroups(laid, kindOf, (f) => profileOf(f)?.model ?? f.profileId, moves),
+        areas: autoAreas(laid, kindOf, moves),
+        moved: result.moved,
+      }));
+      setSelected([]);
+      setProgrammer({});
+      return { ...result, fixtures: laid, problems };
+    },
+    moveFixture: (id, x, y) => setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (f.id === id ? { ...f, x, y } : f)) })),
+  };
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+}
+
+export function useLighting(): LightingStore {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useLighting outside LightingProvider");
+  return c;
+}

@@ -1826,3 +1826,36 @@ export const atemMacroContinue = () => invoke<void>("atem_macro_continue");
 /** Fade to Black, or back from it. */
 export const atemFtb = (me?: number) => invoke<void>("atem_ftb", { me: me ?? null });
 export const atemSetPreview = (source: number, me?: number) => invoke<void>("atem_set_preview", { source, me: me ?? null });
+
+// ---------------------------------------------------------------- Lighting
+// ProDeck Lighting (src-tauri/src/lighting.rs): the screens send channel
+// values; the booth mixes and sends DMX to the Enttec 40 times a second.
+export interface LightingStatus {
+  connected: boolean;
+  port: string | null;
+  error: string | null;
+  framesSent: number;
+}
+export interface LightingSnapshot {
+  status: LightingStatus;
+  /** The 512 channels going out right now. */
+  frame: number[];
+  grandMaster: number;
+  blackout: boolean;
+}
+export const loadLighting = () => invoke<unknown>("load_lighting");
+export const saveLighting = (data: unknown) => invoke<void>("save_lighting", { data });
+export const lightingSetPatch = (patch: { defaults: number[]; intensity: number[]; snap?: number[] }) =>
+  invoke<void>("lighting_set_patch", { patch });
+export const lightingSetProgrammer = (values: [number, number][]) => invoke<void>("lighting_set_programmer", { values });
+export const lightingSetPlayback = (id: string, level: number, values?: [number, number][]) =>
+  invoke<void>("lighting_set_playback", { id, level, values: values ?? null });
+export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
+export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
+  invoke<void>("lighting_set_master", { grandMaster, blackout });
+export const lightingState = () => invoke<LightingSnapshot>("lighting_state");
+/** Fade the stage to a look over `fadeSecs`. */
+export const lightingGo = (values: [number, number][], fadeSecs: number) => invoke<void>("lighting_go", { values, fadeSecs });
+/** Area sliders: [channel, 0 to 1] for each intensity channel in an area. */
+export const lightingSetScale = (scale: [number, number][]) => invoke<void>("lighting_set_scale", { scale });
+export const lightingPorts = () => invoke<string[]>("lighting_ports");

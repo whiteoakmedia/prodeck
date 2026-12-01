@@ -99,6 +99,8 @@ import { SettingsPage } from "./pages/Settings";
 import { HelpPage } from "./pages/Help";
 import { HELP_EVENT } from "./help/nav";
 import { RoutingPage } from "./pages/Routing";
+import { LightingPage } from "./pages/Lighting";
+import { LightingProvider } from "./lightingStore";
 import { FeedbackHost } from "./components/FeedbackDialog";
 import { ChopRunner } from "./chopStore";
 import { WalkInRunner } from "./musicStore";
@@ -114,6 +116,7 @@ type Page =
   | "planning"
   | "checklists"
   | "routing"
+  | "lighting"
   | "report"
   | "recording"
   | "settings"
@@ -130,6 +133,7 @@ const NAV: { id: Page; label: string; icon: string }[] = [
   { id: "planning", label: "Planning Center", icon: "calendar" },
   { id: "checklists", label: "Checklists", icon: "checklist" },
   { id: "routing", label: "Routing", icon: "grid" },
+  { id: "lighting", label: "Lighting", icon: "lighting" },
   { id: "recording", label: "Recording", icon: "mic" },
   { id: "report", label: "Analytics", icon: "report" },
   { id: "help", label: "Help", icon: "help" },
@@ -401,6 +405,7 @@ function Shell() {
         {page === "planning" && <PlanningCenter />}
         {page === "checklists" && <ChecklistsPage />}
         {page === "routing" && <RoutingPage />}
+        {page === "lighting" && <LightingPage />}
         {page === "report" && <Report />}
         {page === "recording" && <RecordingPage />}
         {page === "settings" && <SettingsPage />}
@@ -698,6 +703,7 @@ export default function App() {
                   <ChecklistProvider>
                     <AlertsProvider>
                       <RoutingProvider>
+                      <LightingProvider>
                       <ChatProvider>
                         <PagesProvider>
                          <ScheduleProvider>
@@ -717,6 +723,7 @@ export default function App() {
                          </ScheduleProvider>
                         </PagesProvider>
                       </ChatProvider>
+                      </LightingProvider>
                       </RoutingProvider>
                     </AlertsProvider>
                   </ChecklistProvider>
