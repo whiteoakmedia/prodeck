@@ -430,10 +430,35 @@ pub fn start(state: LightingState) {
         .ok();
 }
 
+type Opened = Result<(String, Box<dyn serialport::SerialPort>), String>;
+
+/// Find and open the box: the first Enttec that opens, or why none did.
+fn open_box() -> Opened {
+    let mut err = None;
+    for name in find_enttec() {
+        match serialport::new(&name, 57_600).timeout(Duration::from_millis(200)).open() {
+            Ok(p) => return Ok((name, p)),
+            Err(e) => {
+                let busy = matches!(e.kind(), serialport::ErrorKind::NoDevice)
+                    || e.to_string().to_lowercase().contains("busy")
+                    || e.to_string().to_lowercase().contains("in use");
+                err = Some(if busy {
+                    "Another app is using the DMX box. Quit other lighting apps (Lightkey, QLC+) and ProDeck takes it over by itself.".to_string()
+                } else {
+                    format!("The DMX box wouldn't open: {e}")
+                });
+            }
+        }
+    }
+    Err(err.unwrap_or_else(|| "No Enttec DMX USB Pro plugged in".into()))
+}
+
 fn run(state: LightingState) {
     let tick = Duration::from_millis(1000 / FPS);
     let mut port: Option<Box<dyn serialport::SerialPort>> = None;
     let mut last_try = Instant::now() - Duration::from_secs(10);
+    let mut opening: Option<std::sync::mpsc::Receiver<Opened>> = None;
+    let mut opening_since = Instant::now();
     loop {
         let started = Instant::now();
         let (frame, releasing) = {
@@ -459,31 +484,39 @@ fn run(state: LightingState) {
             e.status.connected = false;
             return;
         }
-        if port.is_none() && last_try.elapsed() >= Duration::from_secs(2) {
-            last_try = Instant::now();
-            let mut err = None;
-            for name in find_enttec() {
-                match serialport::new(&name, 57_600).timeout(Duration::from_millis(200)).open() {
-                    Ok(p) => {
+        // Open the box off this thread: a wedged USB serial driver can hang
+        // open() for good, and the mix (and the screens) must keep going.
+        if port.is_none() {
+            if let Some(rx) = opening.as_ref() {
+                match rx.try_recv() {
+                    Ok(Ok((name, p))) => {
                         port = Some(p);
                         set_status(&state, true, Some(name), None);
-                        err = None;
-                        break;
+                        opening = None;
                     }
-                    Err(e) => {
-                        let busy = matches!(e.kind(), serialport::ErrorKind::NoDevice)
-                            || e.to_string().to_lowercase().contains("busy")
-                            || e.to_string().to_lowercase().contains("in use");
-                        err = Some(if busy {
-                            "Another app is using the DMX box. Quit other lighting apps (Lightkey, QLC+) and ProDeck takes it over by itself.".into()
-                        } else {
-                            format!("The DMX box wouldn't open: {e}")
-                        });
+                    Ok(Err(msg)) => {
+                        set_status(&state, false, None, Some(msg));
+                        opening = None;
+                        last_try = Instant::now();
                     }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => {
+                        if opening_since.elapsed() > Duration::from_secs(3) {
+                            set_status(&state, false, None, Some("The DMX box isn't answering. Unplug it from this computer and plug it back in.".into()));
+                        }
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => opening = None,
                 }
-            }
-            if port.is_none() {
-                set_status(&state, false, None, err.or(Some("No Enttec DMX USB Pro plugged in".into())));
+            } else if last_try.elapsed() >= Duration::from_secs(2) {
+                last_try = Instant::now();
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::Builder::new()
+                    .name("prodeck-dmx-open".into())
+                    .spawn(move || {
+                        let _ = tx.send(open_box());
+                    })
+                    .ok();
+                opening = Some(rx);
+                opening_since = Instant::now();
             }
         }
         if let Some(p) = port.as_mut() {
