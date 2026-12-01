@@ -31,7 +31,7 @@ export function PlanView({
   onPlace,
   onCommit,
 }: {
-  mode: "edit" | "pick";
+  mode: "edit" | "pick" | "watch";
   maxHeight?: number;
   /** The platform, person or label picked in "edit". */
   thingId?: string | null;
@@ -81,7 +81,7 @@ export function PlanView({
   const front = stageFront(room);
 
   const down = (e: RPE<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || mode === "watch") return;
     const p = at(e);
     if (placing?.length && onPlace) {
       onPlace(p);
@@ -93,7 +93,7 @@ export function PlanView({
   };
 
   const downLight = (e: RPE, f: PatchedFixture) => {
-    if (e.button !== 0 || placing?.length) return;
+    if (e.button !== 0 || placing?.length || mode === "watch") return;
     e.stopPropagation();
     box.current?.focus();
     const add = e.shiftKey || e.metaKey;
@@ -206,9 +206,9 @@ export function PlanView({
         ref={box}
         className={`lx-plan lx-plan-${mode}${placing?.length ? " placing" : ""}`}
         style={{ aspectRatio: String(room.aspect), backgroundSize: `2.5% ${2.5 * room.aspect}%` }}
-        tabIndex={0}
+        tabIndex={mode === "watch" ? -1 : 0}
         role="group"
-        aria-label={edit ? "Room plan. Drag lights and platforms; arrow keys nudge what's picked." : "Room plan. Tap lights to pick them."}
+        aria-label={edit ? "Room plan. Drag lights and platforms; arrow keys nudge what's picked." : mode === "pick" ? "Room plan. Tap lights to pick them." : "Room plan"}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

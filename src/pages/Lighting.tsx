@@ -129,11 +129,25 @@ function Run() {
     return () => window.removeEventListener("keydown", k);
   });
 
-  return (
-    <div className="lx-run">
-      <div className="lx-run-top">
-        <div className="lx-stage-card">
-          <StageView mode="run" height={560}>
+  const placed = show.fixtures.some((f) => f.plan);
+  const [runView, setRunView] = useState<"stage" | "room">(() => {
+    try {
+      return localStorage.getItem("lx-run-on") === "stage" ? "stage" : "room";
+    } catch {
+      return "room";
+    }
+  });
+  const runOn = placed ? runView : "stage";
+  const pickRun = (v: "stage" | "room") => {
+    setRunView(v);
+    try {
+      localStorage.setItem("lx-run-on", v);
+    } catch {
+      /* private window */
+    }
+  };
+  const overlays = (
+    <>
             <div className="lx-now">
               <span className="lx-cap">Now</span>
               <span className="lx-now-name">{L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? "House lights up" : show.looks.length ? "Nothing yet" : "No looks yet")}</span>
@@ -154,7 +168,33 @@ function Run() {
                 GO
               </button>
             </div>
-          </StageView>
+      {placed && (
+        <div className="lx-seg small lx-viewpick" role="group" aria-label="Show the stage as">
+          <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => pickRun("room")}>
+            Room plan
+          </button>
+          <button className={runOn === "stage" ? "on" : ""} aria-pressed={runOn === "stage"} onClick={() => pickRun("stage")}>
+            Stage
+          </button>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="lx-run">
+      <div className="lx-run-top">
+        <div className="lx-stage-card">
+          {runOn === "room" ? (
+            <div className="lx-run-plan">
+              <PlanView mode="watch" maxHeight={560} />
+              {overlays}
+            </div>
+          ) : (
+            <StageView mode="run" height={560}>
+              {overlays}
+            </StageView>
+          )}
         </div>
 
         <aside className="lx-rail">

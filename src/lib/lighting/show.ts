@@ -231,22 +231,19 @@ export function stageBounds(room: Room): { left: number; right: number; back: nu
 }
 
 /** Where a light placed on the room plan shows on the front stage view:
- *  the same across; up high on the trusses when it hangs (further back is
- *  higher), low when it stands on the floor, and along the bottom, nearest
- *  the viewer, when it's out in the room. Unplaced lights keep their own
- *  spot. */
+ *  the same across; on the back or front truss when it hangs, the back or
+ *  front of the floor when it stands, and along the bottom when it's out
+ *  in the room. Unplaced lights keep their own spot. */
 export function frontOf(f: PatchedFixture, room: Room, onFloor: boolean): { x: number; y: number } {
   if (!f.plan) return { x: f.x, y: f.y };
   const b = stageBounds(room);
   const span = Math.max(0.2, b.right - b.left);
   const x = Math.max(0.03, Math.min(0.97, 0.06 + (0.88 * (f.plan.x - (b.left - 0.04))) / (span + 0.08)));
-  const depth = Math.max(0.05, b.front - b.back);
-  const t = Math.max(0, Math.min(1, (f.plan.y - b.back) / depth));
-  if (f.plan.y > b.front + 0.03) {
-    const out = Math.min(1, (f.plan.y - b.front) / 0.4);
-    return { x, y: onFloor ? 0.92 : 0.82 + out * 0.08 };
-  }
-  return { x, y: onFloor ? 0.6 + t * 0.18 : 0.16 + t * 0.26 };
+  // Out in the room: along the bottom, nearest the viewer.
+  if (f.plan.y > b.front + 0.03) return { x, y: 0.88 };
+  // On stage: the back or front truss, or the back or front of the floor.
+  const back = (f.plan.y - b.back) / Math.max(0.05, b.front - b.back) < 0.5;
+  return { x, y: onFloor ? ROW_Y[back ? 2 : 3] : ROW_Y[back ? 0 : 1] };
 }
 
 /** Starting groups: one per kind and one per model with more than one unit
