@@ -75,3 +75,26 @@ describe("aim points", () => {
     expect(baked.values.w1).toEqual({ intensity: 0.5 });
   });
 });
+
+import { aimToDial, dialToAim } from "../lib/lighting/aim";
+
+describe("the round Point pad", () => {
+  it("centre is straight down, down the pad is into the room, right is right, the edge is the reach", () => {
+    expect(dialToAim({ x: 0, y: 0 }, 135)).toEqual({ yaw: 0, tilt: 0 });
+    const room = dialToAim({ x: 0, y: 0.5 }, 120);
+    near(room.yaw, 0);
+    near(room.tilt, 60);
+    near(dialToAim({ x: 1, y: 0 }, 135).yaw, 90);
+    near(Math.abs(dialToAim({ x: 0, y: -1 }, 135).yaw), 180);
+    near(dialToAim({ x: 3, y: 4 }, 100).tilt, 100);
+  });
+
+  it("goes back and forth to the same spot, and a backward tilt shows on the far side", () => {
+    const p = aimToDial({ yaw: -40, tilt: 50 }, 135);
+    const a = dialToAim(p, 135);
+    near(a.yaw, -40);
+    near(a.tilt, 50);
+    const back = aimToDial({ yaw: 0, tilt: -45 }, 90);
+    near(back.y, -0.5);
+  });
+});

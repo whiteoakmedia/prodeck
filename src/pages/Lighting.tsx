@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore";
 import { StageView } from "./lighting/StageView";
+import { AimDial } from "./lighting/AimDial";
 import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
 import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
@@ -629,15 +630,6 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
   const ids = movers.map((f) => f.id);
   const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
-  const pad = useRef<HTMLButtonElement>(null);
-  const first = movers[0];
-  const fv = first ? L.programmer[first.id] : undefined;
-  const firstAim = fv?.aim ? L.show.aims.find((a) => a.id === fv.aim)?.positions[first.id] : undefined;
-  const at = first && (firstAim ?? (fv?.pan !== undefined && fv.tilt !== undefined ? { pan: fv.pan, tilt: fv.tilt } : null));
-  const ang = at ? dmxToAim(first.mount, at) : { yaw: 0, tilt: 0 };
-  // "Point by hand": across is left to right as the audience sees it, down
-  // the pad is from straight down to far into the room. Every light turns
-  // the same way on stage, however it's hung.
   // Where each light points now, in the room's angles.
   const aimOf = (f: PatchedFixture) => {
     const v = resolveAim(L.programmer[f.id] ?? {}, f.id, L.show.aims);
@@ -647,24 +639,6 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
   // "Keep their spread": the pad moves every light by the same amount
   // from where it was, instead of sending them all to one spot.
   const [spread, setSpread] = useState(false);
-  const start = useRef<{ yaw: number; tilt: number; aims: Map<string, { yaw: number; tilt: number }> } | null>(null);
-  const padAt = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { yaw: ((e.clientX - r.left) / r.width - 0.5) * 180, tilt: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 110 };
-  };
-  const point = (e: React.PointerEvent<HTMLButtonElement>, first = false) => {
-    const p = padAt(e);
-    if (spread) {
-      if (first || !start.current) start.current = { ...p, aims: new Map(movers.map((f) => [f.id, aimOf(f)])) };
-      const s0 = start.current;
-      for (const f of movers) {
-        const a = s0.aims.get(f.id) ?? { yaw: 0, tilt: 0 };
-        pointTo(f, { yaw: a.yaw + p.yaw - s0.yaw, tilt: a.tilt + p.tilt - s0.tilt });
-      }
-      return;
-    }
-    for (const f of movers) pointTo(f, p);
-  };
   const nudge = (f: PatchedFixture, e: React.MouseEvent, dYaw: number, dTilt: number) => {
     const k = e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
     const a = aimOf(f);
@@ -687,21 +661,11 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
         ))}
       </div>
       <span className="lx-cap">Point by hand</span>
-      <button
-        ref={pad}
-        className="lx-pad"
-        aria-label="Drag to point the picked moving lights"
-        onPointerDown={(e) => point(e, true)}
-        onPointerMove={(e) => e.buttons === 1 && point(e)}
-      >
-        <span className="lx-pad-label top">Straight down</span>
-        <span className="lx-pad-label bottom">Into the room</span>
-        <span className="lx-pad-dot" style={{ left: `${(ang.yaw / 180 + 0.5) * 100}%`, top: `${(ang.tilt / 110) * 100}%` }} />
-      </button>
+      <AimDial movers={movers} aimOf={aimOf} onAim={pointTo} spread={spread} />
 
       {movers.length > 1 && (
         <label className="lx-check">
-          <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} /> Keep their spread: the pad moves them all by the same amount
+          <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} /> Keep their spread: dragging moves them all by the same amount
         </label>
       )}
 

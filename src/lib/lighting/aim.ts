@@ -72,3 +72,20 @@ export const MOVE_PRESETS: { name: string; at: (i: number, n: number) => { yaw: 
   { name: "Into the room", at: (i, n) => ({ yaw: n > 1 ? (i / (n - 1) - 0.5) * 30 : 0, tilt: 75 }) },
   { name: "Cross over", at: (i, n) => ({ yaw: n > 1 ? (0.5 - i / (n - 1)) * 50 : 0, tilt: 30 }) },
 ];
+
+/** The round Point pad, laid out like the room plan: the centre is
+ *  straight down (straight up for a floor light), the direction from the
+ *  centre is where the beam goes across the room (down the pad into the
+ *  room, up the pad toward the back wall), and the distance from the
+ *  centre is how far it tilts, the edge being `reach` degrees. Pad points
+ *  run -1 to 1 across and down. */
+export function dialToAim(p: { x: number; y: number }, reach: number): { yaw: number; tilt: number } {
+  const r = Math.min(1, Math.hypot(p.x, p.y));
+  return { yaw: r < 1e-6 ? 0 : (Math.atan2(p.x, p.y) * 180) / Math.PI, tilt: r * reach };
+}
+
+export function aimToDial(a: { yaw: number; tilt: number }, reach: number): { x: number; y: number } {
+  const r = Math.min(1, Math.abs(a.tilt) / reach);
+  const yaw = ((a.tilt < 0 ? a.yaw + 180 : a.yaw) * Math.PI) / 180;
+  return { x: Math.sin(yaw) * r, y: Math.cos(yaw) * r };
+}

@@ -386,3 +386,18 @@
 .lx-slots button.on { background: var(--lx-ink); color: var(--lx-ground); }
 .lx-tabs4 { display: flex; }
 .lx-tabs4 button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; }
+.lx-dial { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.lx-dial svg { width: 100%; max-width: 300px; aspect-ratio: 1; touch-action: none; cursor: crosshair; outline: none; }
+.lx-dial svg:focus-visible { filter: drop-shadow(0 0 2px #8fb3fa); }
+.lx-dial-past { fill: rgba(245, 196, 106, 0.08); stroke: #2a3646; stroke-width: 1.2; }
+.lx-dial-face { fill: #0b0f15; stroke: #2a3646; stroke-width: 1; }
+.lx-dial-ring { fill: none; stroke: #1f2a37; stroke-width: 1; }
+.lx-dial-ring.level { stroke: #3a4a5e; stroke-dasharray: 3 3; }
+.lx-dial-cross { stroke: #161e29; stroke-width: 1; }
+.lx-dial-deg { fill: #5f7286; font-size: 8px; font-family: var(--mono); }
+.lx-dial-deg.mid { text-anchor: middle; }
+.lx-dial-side { fill: #8c9bb0; font-size: 9px; text-anchor: middle; }
+.lx-dial-dot { fill: #8c9bb0; }
+.lx-dial-dot.first { fill: var(--lx-ink); stroke: rgba(238, 243, 250, 0.2); stroke-width: 6; }
+.lx-dial-beam { stroke: rgba(238, 243, 250, 0.35); stroke-width: 2; stroke-linecap: round; }
+.lx-dial + .lx-muted, .lx-dial .lx-muted { text-align: center; }
