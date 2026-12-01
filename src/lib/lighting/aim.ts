@@ -6,8 +6,13 @@
 //
 // The angles:
 //   tilt  degrees from the light's own axis (straight down when hanging,
-//         straight up on the floor) toward the room.
-//   yaw   degrees left (negative) or right (positive) as the audience sees it.
+//         straight up on the floor) toward where it points.
+//   yaw   which way it points across the room, seen from above: 0 into the
+//         room, negative to the left and positive to the right as the room
+//         sees it, 180 to the back wall.
+//
+// Turning a light round on its pipe doesn't change which way its pan turns;
+// hanging it upside down does.
 
 import type { Mount } from "./types";
 
@@ -17,16 +22,27 @@ export function mountOf(m: Partial<Mount> | undefined): Mount {
   return { ...DEFAULT_MOUNT, ...(m ?? {}) };
 }
 
-/** Which way pan and tilt go for this mounting, and where "facing the room" is. */
+/** Which way the light's front faces, in yaw degrees. */
+export function turnOf(m: Partial<Mount> | undefined): number {
+  const mm = mountOf(m);
+  return wrapDeg(mm.turn ?? (mm.facing === "back" ? 180 : 0));
+}
+
+/** Degrees into -180 (exclusive) to 180. */
+export function wrapDeg(deg: number): number {
+  const x = ((deg % 360) + 360) % 360;
+  return x > 180 ? x - 360 : x;
+}
+
+/** Pan direction, and the DMX pan that points the way the room faces. */
 function axes(m: Mount) {
-  // Hanging upside down mirrors left and right; facing the back wall
-  // mirrors them again and turns the light half way round.
   let panSign = m.hang === "truss" ? 1 : -1;
-  if (m.facing === "back") panSign = -panSign;
   if (m.flipPan) panSign = -panSign;
-  const panCentre = 0.5 + (m.facing === "back" ? 180 / m.panRange : 0);
-  const tiltSign = m.flipTilt ? -1 : 1;
-  return { panSign, panCentre, tiltSign };
+  let centre = 0.5 - (panSign * turnOf(m)) / m.panRange;
+  // Out of range after turning round: go the other way round instead.
+  while (centre > 1) centre -= 360 / m.panRange;
+  while (centre < 0) centre += 360 / m.panRange;
+  return { panSign, centre, tiltSign: m.flipTilt ? -1 : 1 };
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -34,24 +50,18 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** Angles to DMX pan and tilt (0 to 1 across each axis' range). */
 export function aimToDmx(mount: Partial<Mount> | undefined, a: { yaw: number; tilt: number }): { pan: number; tilt: number } {
   const m = mountOf(mount);
-  const { panSign, panCentre, tiltSign } = axes(m);
-  let centre = panCentre;
-  // Out of range after turning round: go the other way round instead.
-  if (centre > 1) centre -= 360 / m.panRange;
+  const { panSign, centre, tiltSign } = axes(m);
   return {
     pan: clamp01(centre + (panSign * a.yaw) / m.panRange),
     tilt: clamp01(0.5 + (tiltSign * a.tilt) / m.tiltRange),
   };
 }
 
-/** DMX pan and tilt back to angles, for the stage view. */
+/** DMX pan and tilt back to angles, for the stage view and the room plan. */
 export function dmxToAim(mount: Partial<Mount> | undefined, d: { pan: number; tilt: number }): { yaw: number; tilt: number } {
   const m = mountOf(mount);
-  const { panSign, panCentre, tiltSign } = axes(m);
-  let centre = panCentre;
-  if (centre > 1) centre -= 360 / m.panRange;
-  let yaw = ((d.pan - centre) * m.panRange) / panSign;
-  yaw = ((((yaw + 180) % 360) + 360) % 360) - 180;
+  const { panSign, centre, tiltSign } = axes(m);
+  const yaw = wrapDeg((d.pan - centre) * m.panRange * panSign);
   return { yaw, tilt: ((d.tilt - 0.5) * m.tiltRange) / tiltSign };
 }
 

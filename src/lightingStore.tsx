@@ -10,6 +10,7 @@ import {
   IS_WEB as IS_WEB_CLIENT,
   lightingGo,
   lightingSetMaster,
+  lightingSetQuit,
   lightingSetPatch,
   lightingSetPlayback,
   lightingSetProgrammer,
@@ -22,7 +23,9 @@ import {
 } from "./lib/tauri";
 import { LIBRARY, findProfile, modeOf as modeOfProfile } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
+import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
+import { wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeState } from "./lib/lighting/haze";
 import { tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
@@ -109,7 +112,13 @@ interface LightingStore {
 
   // Setup
   importList: (text: string) => ImportResult;
-  moveFixture: (id: string, x: number, y: number) => void;
+  /** Place lights on the room plan (null takes them off it). */
+  setPlan: (positions: Record<string, { x: number; y: number } | null>) => void;
+  /** Which way these lights' fronts face, in degrees (0 the room). */
+  setTurn: (ids: string[], turn: number) => void;
+  updateRoom: (fn: (r: Room) => Room) => void;
+  /** Bring the room layout across from a Lightkey project file. */
+  importLightkey: (file: ArrayBuffer) => { placed: number; parked: number; missing: string[] };
 }
 
 const Ctx = createContext<LightingStore | null>(null);
@@ -197,6 +206,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (IS_WEB) return;
     lightingSetMaster(allLights, blackout).catch(() => {});
   }, [allLights, blackout]);
+
+  useEffect(() => {
+    if (IS_WEB) return;
+    lightingSetQuit(show.quitDark).catch(() => {});
+  }, [show.quitDark]);
 
   // Build: the programmer sits over the stage while editing.
   const progFrame = useRef(0);
@@ -462,13 +476,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       });
       const unknown = fixtures.filter((f) => !modeOf(f));
       const problems = [...result.problems, ...unknown.map((f) => `${f.name}: ${f.profileId} (${f.mode}) isn't in the fixture library yet, so it won't light.`)];
-      // A re-import keeps what it can: each light's mounting, matched by
+      // A re-import keeps what it can: each light's mounting and its spot on
+      // the room plan, matched by
       // address and fixture type.
       const old = new Map(showRef.current.fixtures.map((f) => [`${f.address}|${f.profileId}|${f.mode}`, f]));
       const laidNew = autoLayout(fixtures, kindOf, moves);
       const laid = laidNew.map((f) => {
         const o = old.get(`${f.address}|${f.profileId}|${f.mode}`);
-        return o?.mount ? { ...f, mount: o.mount } : f;
+        return o ? { ...f, ...(o.mount ? { mount: o.mount } : {}), ...(o.plan ? { plan: o.plan } : {}) } : f;
       });
       setShow((s) => ({
         ...s,
@@ -481,7 +496,31 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setProgrammer({});
       return { ...result, fixtures: laid, problems };
     },
-    moveFixture: (id, x, y) => setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (f.id === id ? { ...f, x, y } : f)) })),
+    setPlan: (positions) =>
+      setShow((s) => ({
+        ...s,
+        fixtures: s.fixtures.map((f) => {
+          if (!(f.id in positions)) return f;
+          const p = positions[f.id];
+          if (p) return { ...f, plan: p };
+          const { plan: _off, ...rest } = f;
+          return rest;
+        }),
+      })),
+    setTurn: (ids, turn) => {
+      const t = wrapDeg(Math.round(turn));
+      setShow((s) => ({
+        ...s,
+        fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), turn: t, facing: Math.abs(t) > 90 ? "back" : "audience" } } : f)),
+      }));
+    },
+    updateRoom: (fn) => setShow((s) => ({ ...s, room: fn(s.room) })),
+    importLightkey: (file) => {
+      const layout = readLightkeyLayout(file);
+      const r = applyLightkey(showRef.current.fixtures, layout, moves);
+      setShow((s) => ({ ...s, fixtures: r.fixtures, room: layout.room }));
+      return { placed: r.placed, parked: r.parked, missing: r.missing };
+    },
   };
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>;

@@ -4,13 +4,15 @@
 //          and area sliders, haze, hold for blackout, service over.
 //   Build  make and change looks: pick lights, colour, brightness, move,
 //          then what plays the look and its fade.
-//   Setup  the rig: import the patch list, arrange the stage, the DMX box,
+//   Setup  the rig: import the patch list, the room plan, the DMX box,
 //          the hazer's schedule, the lock.
 // Build and Setup ask for the lighting PIN when one is set.
 
 import { useEffect, useRef, useState } from "react";
 import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore";
 import { StageView } from "./lighting/StageView";
+import { PlanView } from "./lighting/PlanView";
+import { RoomEditor } from "./lighting/RoomEditor";
 import { CATEGORIES, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { describeHaze } from "../lib/lighting/haze";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
@@ -341,6 +343,20 @@ function Build() {
   const selFx = show.fixtures.filter((f) => selected.includes(f.id));
   const canMove = selFx.some((f) => moves(f));
   const groupsShown = show.groups.filter((g) => g.fixtureIds.length > 0).slice(0, 9);
+  const [pickOn, setPickOn] = useState<"stage" | "room">(() => {
+    try {
+      return localStorage.getItem("lx-pick-on") === "room" ? "room" : "stage";
+    } catch {
+      return "stage";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("lx-pick-on", pickOn);
+    } catch {
+      /* private window */
+    }
+  }, [pickOn]);
 
   return (
     <div className="lx-build">
@@ -383,10 +399,20 @@ function Build() {
             None
           </button>
         </div>
-        <div className="lx-stage-card">
-          <StageView mode="pick" height={480} />
+        <div className="lx-stage-card">{pickOn === "room" ? <PlanView mode="pick" maxHeight={480} /> : <StageView mode="pick" height={480} />}</div>
+        <div className="lx-row">
+          <span className="lx-muted">{selected.length ? `${selected.length} lights picked. Changes show on stage as you make them.` : pickOn === "room" ? "Tap lights on the plan, or drag across the floor to pick several." : "Pick lights with the buttons above, or tap them on the stage."}</span>
+          {show.fixtures.some((f) => f.plan) && (
+            <div className="lx-seg small" role="group" aria-label="Pick lights on">
+              <button className={pickOn === "stage" ? "on" : ""} aria-pressed={pickOn === "stage"} onClick={() => setPickOn("stage")}>
+                Stage
+              </button>
+              <button className={pickOn === "room" ? "on" : ""} aria-pressed={pickOn === "room"} onClick={() => setPickOn("room")}>
+                Room plan
+              </button>
+            </div>
+          )}
         </div>
-        <span className="lx-muted">{selected.length ? `${selected.length} lights picked. Changes show on stage as you make them.` : "Pick lights with the buttons above, or tap them on the stage."}</span>
       </section>
 
       <aside className="lx-inspector">
@@ -832,7 +858,6 @@ function Setup() {
   const L = useLighting();
   const { show, snapshot } = L;
   const st = snapshot?.status;
-  const [arrange, setArrange] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
   const [pin, setPin] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -848,6 +873,18 @@ function Setup() {
   const used = show.fixtures.reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0);
 
   return (
+    <div className="lx-setup-wrap">
+      {show.fixtures.length > 0 && (
+        <section className="lx-panel lx-room-panel">
+          <div>
+            <div className="lx-h1">Room plan</div>
+            <div className="lx-muted">
+              {show.fixtures.filter((f) => f.plan).length} of {show.fixtures.length} lights placed · the stage view and Build follow this plan
+            </div>
+          </div>
+          <RoomEditor />
+        </section>
+      )}
     <div className="lx-setup">
       <div className="lx-setup-main">
         <section className="lx-panel">
@@ -859,9 +896,6 @@ function Setup() {
               </div>
             </div>
             <div className="lx-actions">
-              <button className={`lx-btn${arrange ? " primary" : ""}`} aria-pressed={arrange} disabled={!show.fixtures.length} onClick={() => setArrange(!arrange)}>
-                {arrange ? "Done arranging" : "Arrange on stage"}
-              </button>
               <button className="lx-btn primary" onClick={() => file.current?.click()}>
                 Import patch list
               </button>
@@ -880,14 +914,7 @@ function Setup() {
               />
             </div>
           </div>
-          {arrange ? (
-            <>
-              <p className="lx-muted">Drag each light to where it hangs. It saves as you go.</p>
-              <div className="lx-stage-card">
-                <StageView mode="arrange" height={460} />
-              </div>
-            </>
-          ) : (
+          {
             <div className="lx-types">
               {[...types.values()]
                 .sort((a, b) => b.count - a.count)
@@ -907,7 +934,7 @@ function Setup() {
                 ))}
               {show.fixtures.length === 0 && <p className="lx-empty">Import your patch list to bring your rig in. ProDeck reads the tab separated list lighting apps export.</p>}
             </div>
-          )}
+          }
           {show.moved.length > 0 && (
             <div className="lx-notice">
               <span>
@@ -941,6 +968,15 @@ function Setup() {
             </span>
           </div>
           <span className="lx-muted">If the box is unplugged, ProDeck keeps the looks and picks it up again as soon as it's back.</span>
+          <div className="lx-row">
+            <span>
+              <span className="lx-strong">Lights go dark when ProDeck quits</span>
+              <span className="lx-muted">{show.quitDark ? "Quitting turns every light off and lets go of the box. Moving lights stay where they point." : "Quitting leaves the lights as they are until another app takes the box."}</span>
+            </span>
+            <button role="switch" aria-checked={show.quitDark} aria-label="Lights go dark when ProDeck quits" className={`lx-switch small${show.quitDark ? " on" : ""}`} onClick={() => L.updateShow((s) => ({ ...s, quitDark: !s.quitDark }))}>
+              <span />
+            </button>
+          </div>
         </section>
 
         <section className="lx-panel">
@@ -991,6 +1027,7 @@ function Setup() {
           )}
         </section>
       </div>
+    </div>
     </div>
   );
 }

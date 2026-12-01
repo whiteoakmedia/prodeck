@@ -123,6 +123,14 @@ pub struct Engine {
     seq: u64,
     frame: [u8; UNIVERSE],
     status: OutStatus,
+    /// Set when ProDeck quits: the output thread sends one last frame and
+    /// lets go of the box. The Enttec repeats whatever it was sent last for
+    /// as long as it has power, so without this the rig stays frozen.
+    release: bool,
+    released: bool,
+    /// What that last frame is: dark (every intensity at zero, positions
+    /// held so moving lights don't swing) or the lights as they are.
+    quit_dark: bool,
 }
 
 #[derive(Clone, Serialize, Default)]
@@ -150,6 +158,9 @@ impl Default for Engine {
             seq: 0,
             frame: [0; UNIVERSE],
             status: OutStatus::default(),
+            release: false,
+            released: false,
+            quit_dark: true,
         }
     }
 }
@@ -425,12 +436,29 @@ fn run(state: LightingState) {
     let mut last_try = Instant::now() - Duration::from_secs(10);
     loop {
         let started = Instant::now();
-        let frame = {
+        let (frame, releasing) = {
             let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+            if e.release && e.quit_dark {
+                e.blackout = true;
+            }
             let f = e.compose();
             e.frame = f;
-            f
+            (f, e.release)
         };
+        if releasing {
+            // Say it a few times: the box only keeps the last one it heard.
+            if let Some(mut p) = port.take() {
+                for _ in 0..3 {
+                    let _ = p.write_all(&enttec_packet(&frame));
+                    let _ = p.flush();
+                    std::thread::sleep(Duration::from_millis(30));
+                }
+            }
+            let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+            e.released = true;
+            e.status.connected = false;
+            return;
+        }
         if port.is_none() && last_try.elapsed() >= Duration::from_secs(2) {
             last_try = Instant::now();
             let mut err = None;
@@ -472,6 +500,25 @@ fn run(state: LightingState) {
             std::thread::sleep(tick - spent);
         }
     }
+}
+
+/// ProDeck is quitting: send the last frame and close the box, waiting a
+/// moment for the output thread to do it.
+pub fn release(state: &LightingState) {
+    state.lock().unwrap_or_else(|p| p.into_inner()).release = true;
+    let until = Instant::now() + Duration::from_millis(600);
+    while Instant::now() < until {
+        if state.lock().unwrap_or_else(|p| p.into_inner()).released {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// What the lights do when ProDeck quits: go dark, or stay as they are.
+#[tauri::command]
+pub fn lighting_set_quit(dark: bool, state: tauri::State<'_, LightingState>) {
+    state.lock().unwrap_or_else(|p| p.into_inner()).quit_dark = dark;
 }
 
 fn set_status(state: &LightingState, connected: bool, port: Option<String>, error: Option<String>) {

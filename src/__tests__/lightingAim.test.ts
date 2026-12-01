@@ -18,13 +18,26 @@ describe("pointing moving lights", () => {
 
   it("a light facing the back is turned half way round, and flips fix the odd one", () => {
     const back = aimToDmx({ facing: "back" }, { yaw: 0, tilt: 0 });
-    near(back.pan, 0.5 + 180 / 540);
+    near(Math.abs(back.pan - 0.5), 180 / 540);
     const flipped = aimToDmx({ flipTilt: true }, { yaw: 0, tilt: 27 });
     near(flipped.tilt, 0.4);
   });
 
+  it("turning a light round doesn't change which way its pan goes", () => {
+    // 30 degrees to the right as the room sees it is 30 more pan either way.
+    const front = aimToDmx({}, { yaw: 30, tilt: 20 }).pan - aimToDmx({}, { yaw: 0, tilt: 20 }).pan;
+    const back = aimToDmx({ facing: "back" }, { yaw: 30, tilt: 20 }).pan - aimToDmx({ facing: "back" }, { yaw: 0, tilt: 20 }).pan;
+    near(front, back);
+  });
+
+  it("a light turned to face the right side pans a quarter turn to face the room", () => {
+    near(aimToDmx({ turn: 90 }, { yaw: 0, tilt: 0 }).pan, 0.5 - 90 / 540);
+    near(aimToDmx({ turn: 90 }, { yaw: 90, tilt: 0 }).pan, 0.5);
+    near(dmxToAim({ turn: 90 }, { pan: 0.5, tilt: 0.5 }).yaw, 90);
+  });
+
   it("reads DMX back to the same angles, whatever the mounting", () => {
-    for (const mount of [{}, { hang: "floor" as const }, { facing: "back" as const }, { flipPan: true, panRange: 630 }]) {
+    for (const mount of [{}, { hang: "floor" as const }, { facing: "back" as const }, { flipPan: true, panRange: 630 }, { turn: -120, hang: "floor" as const }]) {
       const a = { yaw: -35, tilt: 40 };
       const back = dmxToAim(mount, aimToDmx(mount, a));
       near(back.yaw, a.yaw);

@@ -77,6 +77,38 @@ export function bakeAim(looks: Look[], aim: Aim): Look[] {
   });
 }
 
+/** Who stands on the stage, for the room plan. */
+export type PersonKind = "drums" | "keys" | "guitar" | "bass" | "singer" | "speaker";
+export const PEOPLE: { kind: PersonKind; name: string }[] = [
+  { kind: "singer", name: "Singer" },
+  { kind: "guitar", name: "Guitar" },
+  { kind: "bass", name: "Bass" },
+  { kind: "keys", name: "Keys" },
+  { kind: "drums", name: "Drums" },
+  { kind: "speaker", name: "Pulpit" },
+];
+
+/** Something drawn on the room plan that isn't a light. Positions are in
+ *  the plan's 0 to 1 space; `w` and `h` likewise. */
+export type RoomThing =
+  | { id: string; kind: "platform"; x: number; y: number; w: number; h: number; name: string }
+  | { id: string; kind: "person"; x: number; y: number; who: PersonKind; name: string }
+  | { id: string; kind: "label"; x: number; y: number; text: string };
+
+/** The room seen from above, the stage at the top and the seats below. */
+export interface Room {
+  /** Width over depth. */
+  aspect: number;
+  things: RoomThing[];
+}
+
+export function emptyRoom(): Room {
+  return {
+    aspect: 1.7,
+    things: [{ id: "stage", kind: "platform", x: 0.18, y: 0.12, w: 0.64, h: 0.34, name: "Stage" }],
+  };
+}
+
 export interface Show {
   version: 2;
   fixtures: PatchedFixture[];
@@ -91,6 +123,10 @@ export interface Show {
   moved: { name: string; from: string; to: string }[];
   /** Positions taught once and used by name in looks. */
   aims: Aim[];
+  /** The room plan Setup lays the lights out on. */
+  room: Room;
+  /** Quitting ProDeck takes the lights dark (true) or leaves them as they are. */
+  quitDark: boolean;
 }
 
 export function emptyShow(): Show {
@@ -110,6 +146,8 @@ export function emptyShow(): Show {
     lockPin: "",
     moved: [],
     aims: [],
+    room: emptyRoom(),
+    quitDark: true,
   };
 }
 
@@ -137,6 +175,9 @@ export function readShow(raw: unknown): Show {
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;
   if (Array.isArray(r.moved)) s.moved = r.moved;
   if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);
+  if (typeof r.quitDark === "boolean") s.quitDark = r.quitDark;
+  if (r.room && typeof r.room.aspect === "number" && Array.isArray(r.room.things))
+    s.room = { aspect: Math.max(0.5, Math.min(4, r.room.aspect)), things: r.room.things.filter((t) => t && t.id && typeof t.x === "number") };
   return s;
 }
 
@@ -176,6 +217,37 @@ export function autoLayout(fixtures: PatchedFixture[], kindOf: (f: PatchedFixtur
 const KIND_GROUP: Partial<Record<FixtureKind, string>> = {
   spot: "Spots", beam: "Beams", wash: "Moving washes", par: "Pars", strip: "Strips", batten: "Strips", dimmer: "House", haze: "Haze and fog", fog: "Haze and fog",
 };
+
+/** The stage's edges on the plan: the platforms' extent, or a guess. */
+export function stageBounds(room: Room): { left: number; right: number; back: number; front: number } {
+  const ps = room.things.filter((t): t is Extract<RoomThing, { kind: "platform" }> => t.kind === "platform");
+  if (!ps.length) return { left: 0.15, right: 0.85, back: 0.1, front: 0.5 };
+  return {
+    left: Math.min(...ps.map((p) => p.x)),
+    right: Math.max(...ps.map((p) => p.x + p.w)),
+    back: Math.min(...ps.map((p) => p.y)),
+    front: Math.max(...ps.map((p) => p.y + p.h)),
+  };
+}
+
+/** Where a light placed on the room plan shows on the front stage view:
+ *  the same across; up high on the trusses when it hangs (further back is
+ *  higher), low when it stands on the floor, and along the bottom, nearest
+ *  the viewer, when it's out in the room. Unplaced lights keep their own
+ *  spot. */
+export function frontOf(f: PatchedFixture, room: Room, onFloor: boolean): { x: number; y: number } {
+  if (!f.plan) return { x: f.x, y: f.y };
+  const b = stageBounds(room);
+  const span = Math.max(0.2, b.right - b.left);
+  const x = Math.max(0.03, Math.min(0.97, 0.06 + (0.88 * (f.plan.x - (b.left - 0.04))) / (span + 0.08)));
+  const depth = Math.max(0.05, b.front - b.back);
+  const t = Math.max(0, Math.min(1, (f.plan.y - b.back) / depth));
+  if (f.plan.y > b.front + 0.03) {
+    const out = Math.min(1, (f.plan.y - b.front) / 0.4);
+    return { x, y: onFloor ? 0.92 : 0.82 + out * 0.08 };
+  }
+  return { x, y: onFloor ? 0.6 + t * 0.18 : 0.16 + t * 0.26 };
+}
 
 /** Starting groups: one per kind and one per model with more than one unit
  *  ("Rogue R1 Spot"), so a whole set of lights is one tap. */

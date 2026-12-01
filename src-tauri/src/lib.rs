@@ -537,7 +537,15 @@ pub fn run() {
             keepalive::keep_awake_set,
             backup::backup_export,
             backup::backup_import,
+            lighting::lighting_set_quit,
         ])
-        .run(context)
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            // Quitting lets go of the lights; the DMX box would otherwise
+            // keep repeating the last frame for as long as it has power.
+            if let tauri::RunEvent::Exit = event {
+                lighting::release(&app.state::<lighting::LightingState>());
+            }
+        });
 }

@@ -1,0 +1,323 @@
+// Setup's room plan: lay the lights out where they really hang, draw the
+// stage and risers, put the band and the pulpit where they stand. Lightkey
+// projects bring their layout across in one go. Everything undoes.
+
+import { useEffect, useRef, useState } from "react";
+import { kindOf, moves, profileOf, useLighting } from "../../lightingStore";
+import { PlanView, onFloor } from "./PlanView";
+import { lineUp, mirrorPositions, newThing, spaceEvenly, stageFront, type Pos } from "../../lib/lighting/plan";
+import { PEOPLE, type PersonKind, type Room } from "../../lib/lighting/show";
+import { turnOf } from "../../lib/lighting/aim";
+import type { PatchedFixture } from "../../lib/lighting/types";
+import { askConfirm } from "../../lib/dialogs";
+
+type Snapshot = { room: Room; fixtures: Map<string, Pick<PatchedFixture, "plan" | "mount">> };
+
+export function RoomEditor() {
+  const L = useLighting();
+  const { show, selected, setSelected } = L;
+  const [thingId, setThingId] = useState<string | null>(null);
+  const [placing, setPlacing] = useState<string[]>([]);
+  const [msg, setMsg] = useState("");
+  const history = useRef<Snapshot[]>([]);
+  const [, bump] = useState(0);
+  const file = useRef<HTMLInputElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+
+  // Picking lights here shouldn't leave the last Build session's lights on.
+  useEffect(() => () => setSelected([]), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const commit = () => {
+    history.current = [...history.current.slice(-49), { room: show.room, fixtures: new Map(show.fixtures.map((f) => [f.id, { plan: f.plan, mount: f.mount }])) }];
+    bump((n) => n + 1);
+  };
+  const undo = () => {
+    const last = history.current.pop();
+    bump((n) => n + 1);
+    if (!last) return;
+    L.updateShow((s) => ({
+      ...s,
+      room: last.room,
+      fixtures: s.fixtures.map((f) => {
+        const o = last.fixtures.get(f.id);
+        if (!o) return f;
+        const { plan: _p, mount: _m, ...rest } = f;
+        return { ...rest, ...(o.plan ? { plan: o.plan } : {}), ...(o.mount ? { mount: o.mount } : {}) };
+      }),
+    }));
+  };
+
+  const selFx = show.fixtures.filter((f) => selected.includes(f.id) && f.plan);
+  const unplaced = show.fixtures.filter((f) => !f.plan).sort((a, b) => a.address - b.address);
+  const thing = show.room.things.find((t) => t.id === thingId) ?? null;
+  const apply = (positions: Record<string, Pos | null>) => {
+    if (!Object.keys(positions).length) return;
+    commit();
+    L.setPlan(positions);
+  };
+  const addThing = (t: ReturnType<typeof newThing>) => {
+    commit();
+    L.updateRoom((r) => ({ ...r, things: t.kind === "platform" ? [t, ...r.things] : [...r.things, t] }));
+    setThingId(t.id);
+    setSelected([]);
+  };
+  const updateThing = (patch: Record<string, unknown>) => {
+    if (!thing) return;
+    L.updateRoom((r) => ({ ...r, things: r.things.map((t) => (t.id === thing.id ? ({ ...t, ...patch } as typeof t) : t)) }));
+  };
+
+  const place = (at: Pos) => {
+    const fs = show.fixtures.filter((f) => placing.includes(f.id)).sort((a, b) => a.address - b.address);
+    const gap = 0.032;
+    const positions: Record<string, Pos> = {};
+    fs.forEach((f, i) => {
+      const per = Math.max(1, Math.floor((0.98 - at.x) / gap));
+      positions[f.id] = { x: Math.min(0.99, at.x + (i % per) * gap), y: Math.min(0.99, at.y + Math.floor(i / per) * 0.05) };
+    });
+    apply(positions);
+    setPlacing([]);
+  };
+  const placeAll = () => {
+    const y = Math.min(0.92, stageFront(show.room) + 0.08);
+    const positions: Record<string, Pos> = {};
+    const per = 24;
+    unplaced.forEach((f, i) => {
+      const row = Math.floor(i / per), inRow = Math.min(per, unplaced.length - row * per);
+      positions[f.id] = { x: 0.5 + ((i % per) - (inRow - 1) / 2) * 0.036, y: Math.min(0.98, y + row * 0.06) };
+    });
+    apply(positions);
+  };
+
+  const turn = (by: number) => {
+    if (!selFx.length) return;
+    commit();
+    for (const f of selFx) L.setTurn([f.id], turnOf(f.mount) + by);
+  };
+
+  const importLightkey = async (f: File) => {
+    const anyPlaced = show.fixtures.some((x) => x.plan) || show.room.things.length > 1;
+    if (anyPlaced && !(await askConfirm("Replace this room plan with the layout from Lightkey? Undo brings this one back.", "Replace the plan"))) return;
+    try {
+      commit();
+      const r = L.importLightkey(await f.arrayBuffer());
+      const parts = [`Placed ${r.placed} lights where they are in Lightkey.`];
+      if (r.parked) parts.push(`${r.parked} weren't placed there yet, so they're waiting below.`);
+      if (r.missing.length) parts.push(`Not in that project: ${r.missing.slice(0, 8).join(", ")}${r.missing.length > 8 ? ` and ${r.missing.length - 8} more` : ""}.`);
+      setMsg(parts.join(" "));
+      setThingId(null);
+    } catch (e) {
+      history.current.pop();
+      setMsg(e instanceof Error ? e.message : "That file couldn't be read.");
+    }
+  };
+
+  const one = selFx.length === 1 ? selFx[0] : null;
+
+  return (
+    <div
+      className="lx-room"
+      ref={editor}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+          e.preventDefault();
+          undo();
+        } else if ((e.key === "Delete" || e.key === "Backspace") && (e.target as HTMLElement).tagName !== "INPUT") {
+          if (thing) {
+            commit();
+            L.updateRoom((r) => ({ ...r, things: r.things.filter((t) => t.id !== thing.id) }));
+            setThingId(null);
+          } else if (selFx.length) apply(Object.fromEntries(selFx.map((f) => [f.id, null])));
+        }
+      }}
+    >
+      <div className="lx-room-bar">
+        <div className="lx-room-group" role="group" aria-label="Add to the room">
+          <span className="lx-cap">Add</span>
+          <button className="lx-chip" onClick={() => addThing(newThing("platform", show.room))}>
+            Platform
+          </button>
+          <select
+            className="lx-chip lx-chip-select"
+            aria-label="Add a person"
+            value=""
+            onChange={(e) => {
+              const p = PEOPLE.find((x) => x.kind === e.target.value);
+              if (p) addThing(newThing("person", show.room, { who: p.kind }));
+            }}
+          >
+            <option value="" disabled>
+              Person
+            </option>
+            {PEOPLE.map((p) => (
+              <option key={p.kind} value={p.kind}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <button className="lx-chip" onClick={() => addThing(newThing("label", show.room))}>
+            Label
+          </button>
+        </div>
+
+        <div className="lx-room-group" role="group" aria-label="Arrange the picked lights">
+          <span className="lx-cap">{selFx.length ? `${selFx.length} picked` : "Pick lights to arrange"}</span>
+          <button className="lx-chip" disabled={selFx.length < 2} onClick={() => apply(lineUp(selFx, true))}>
+            Line up across
+          </button>
+          <button className="lx-chip" disabled={selFx.length < 2} onClick={() => apply(lineUp(selFx, false))}>
+            Line up down
+          </button>
+          <button className="lx-chip" disabled={selFx.length < 3} onClick={() => apply(spaceEvenly(selFx))}>
+            Space evenly
+          </button>
+          <button className="lx-chip" disabled={!selFx.length} onClick={() => apply(mirrorPositions(selFx))}>
+            Mirror
+          </button>
+          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights left" onClick={() => turn(-45)}>
+            Turn ⟲
+          </button>
+          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights right" onClick={() => turn(45)}>
+            Turn ⟳
+          </button>
+        </div>
+
+        <span className="lx-spacer" />
+        <button className="lx-chip" disabled={!history.current.length} onClick={undo}>
+          Undo
+        </button>
+        <button className="lx-chip" onClick={() => file.current?.click()}>
+          Import from Lightkey
+        </button>
+        <input
+          ref={file}
+          type="file"
+          accept=".lightkeyproj"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (f) void importLightkey(f);
+          }}
+        />
+      </div>
+
+      {msg && (
+        <div className="lx-notice">
+          <span>{msg}</span>
+          <button className="lx-link" onClick={() => setMsg("")}>
+            Done
+          </button>
+        </div>
+      )}
+
+      <div className="lx-stage-card lx-room-card">
+        <PlanView mode="edit" maxHeight={640} thingId={thingId} onThing={setThingId} placing={placing} onPlace={place} onCommit={commit} />
+      </div>
+
+      <div className="lx-room-foot">
+        {thing ? (
+          <div className="lx-room-inspect">
+            <span className="lx-cap">{thing.kind === "platform" ? "Platform" : thing.kind === "person" ? "Person" : "Label"}</span>
+            {thing.kind === "person" && (
+              <select className="lx-select" aria-label="Who stands here" value={thing.who} onChange={(e) => updateThing({ who: e.target.value as PersonKind })}>
+                {PEOPLE.map((p) => (
+                  <option key={p.kind} value={p.kind}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <input
+              className="lx-input"
+              aria-label={thing.kind === "label" ? "Label text" : "Name"}
+              placeholder={thing.kind === "person" ? "Name, if you like" : "Name"}
+              value={thing.kind === "label" ? thing.text : thing.name}
+              onFocus={commit}
+              onChange={(e) => updateThing(thing.kind === "label" ? { text: e.target.value } : { name: e.target.value })}
+            />
+            <span className="lx-muted">{thing.kind === "platform" ? "Drag to move it, the corner to size it." : "Drag to move it."}</span>
+            <span className="lx-spacer" />
+            <button
+              className="lx-link danger"
+              onClick={() => {
+                commit();
+                L.updateRoom((r) => ({ ...r, things: r.things.filter((t) => t.id !== thing.id) }));
+                setThingId(null);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ) : one ? (
+          <div className="lx-room-inspect">
+            <span className="lx-strong">{one.name}</span>
+            <span className="lx-muted">
+              {profileOf(one)?.model ?? one.profileId} · channel {one.address}
+            </span>
+            <select
+              className="lx-select"
+              aria-label={`How ${one.name} is hung`}
+              value={onFloor(one) ? "floor" : "truss"}
+              onChange={(e) => {
+                commit();
+                L.setMount([one.id], { hang: e.target.value as "truss" | "floor" });
+              }}
+            >
+              <option value="truss">Hanging</option>
+              <option value="floor">On the floor</option>
+            </select>
+            {moves(one) && <span className="lx-muted">Faces {facingWords(turnOf(one.mount))}</span>}
+            <span className="lx-spacer" />
+            <button className="lx-link" onClick={() => apply({ [one.id]: null })}>
+              Take it off the plan
+            </button>
+          </div>
+        ) : (
+          <p className="lx-muted">
+            Drag lights where they hang. Drag across empty floor to pick several, then line them up or space them out. Arrow keys nudge, Shift nudges further, Option drags freely, Command Z undoes.
+          </p>
+        )}
+      </div>
+
+      {unplaced.length > 0 && (
+        <section className="lx-tray" aria-label="Lights not on the plan yet">
+          <div className="lx-row">
+            <span className="lx-cap">
+              Not on the plan yet · {unplaced.length}
+            </span>
+            <span className="lx-muted">{placing.length ? `Now click the plan where ${placing.length === 1 ? "it goes" : "they go"}.` : "Pick some, then click the plan where they go."}</span>
+            <span className="lx-spacer" />
+            {placing.length > 0 && (
+              <button className="lx-link" onClick={() => setPlacing([])}>
+                Cancel
+              </button>
+            )}
+            <button className="lx-chip" onClick={placeAll}>
+              Put them all in front of the stage
+            </button>
+          </div>
+          <div className="lx-tray-chips">
+            {unplaced.map((f) => {
+              const on = placing.includes(f.id);
+              return (
+                <button key={f.id} className={`lx-tray-chip${on ? " on" : ""}`} aria-pressed={on} title={`${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`} onClick={() => setPlacing(on ? placing.filter((x) => x !== f.id) : [...placing, f.id])}>
+                  <span className={`lx-tray-k k-${moves(f) ? "mover" : kindOf(f)}`} />
+                  {f.name}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function facingWords(t: number): string {
+  const a = Math.abs(t);
+  if (a <= 22) return "the room";
+  if (a >= 158) return "the back wall";
+  const side = t > 0 ? "right" : "left";
+  if (a >= 68 && a <= 112) return `the ${side} side`;
+  return a < 90 ? `the room and ${side}` : `the back and ${side}`;
+}

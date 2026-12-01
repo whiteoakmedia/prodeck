@@ -273,3 +273,84 @@
 .lx-table tr.on td { background: rgba(238, 243, 250, 0.05); }
 .lx-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; font-size: 13px; }
 .lx-input.tiny { width: 54px; height: 32px; padding: 0 6px; font-size: 13px; margin-left: 4px; }
+
+/* ---------------------------------------------------------- room plan
+   The room from above (PlanView.tsx, RoomEditor.tsx): a dark floor with a
+   fine grid, raised platforms, light landing where it really lands. */
+.lx-setup-wrap { display: flex; flex-direction: column; gap: 20px; }
+.lx-room-panel { gap: 16px; }
+.lx-room { display: flex; flex-direction: column; gap: 12px; }
+.lx-room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.lx-room-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lx-room-group .lx-cap { margin-right: 4px; }
+.lx-chip:disabled { opacity: 0.35; }
+.lx-chip-select { appearance: none; padding-right: 14px; box-shadow: none; }
+.lx-room-card { background: var(--lx-ground); display: flex; justify-content: center; }
+.lx-plan-wrap { width: 100%; margin: 0 auto; }
+.lx-plan {
+  position: relative; width: 100%; overflow: hidden; user-select: none; touch-action: none; outline: none;
+  background-color: #0a0d13;
+  background-image:
+    linear-gradient(to right, rgba(140, 155, 176, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(140, 155, 176, 0.06) 1px, transparent 1px);
+}
+.lx-plan:focus-visible { box-shadow: inset 0 0 0 2px #8fb3fa; }
+.lx-plan-edit { cursor: crosshair; }
+.lx-plan.placing { cursor: copy; }
+.lx-plan-room { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-family: var(--mono); font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: #2b3747; pointer-events: none; }
+
+.lx-plat {
+  position: absolute; border-radius: 8px;
+  background: linear-gradient(180deg, #1b2431, #151c27);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px #243042, 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.lx-plan-edit .lx-plat { cursor: move; }
+.lx-plat.sel { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1.5px #8fb3fa, 0 10px 30px rgba(0, 0, 0, 0.45); }
+.lx-plat-name { position: absolute; left: 10px; top: 7px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #4f6177; pointer-events: none; }
+.lx-plat-size { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; border-radius: 4px; background: #8fb3fa; cursor: nwse-resize; box-shadow: 0 0 0 3px var(--lx-ground); }
+
+.lx-plan-light { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+
+.lx-thing { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 8px; padding: 2px; }
+.lx-plan-edit .lx-thing { cursor: move; }
+.lx-thing.sel { box-shadow: 0 0 0 1.5px #8fb3fa; }
+.lx-person { width: 26px; height: 26px; fill: #5b6d84; }
+.lx-person .lx-person-cut { stroke: #0a0d13; stroke-width: 1.2; fill: none; }
+.lx-person .lx-person-neck { stroke: #5b6d84; stroke-width: 2.4; stroke-linecap: round; fill: none; }
+.lx-thing-name { font-size: 10px; color: var(--lx-faint); white-space: nowrap; }
+.lx-thing-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #6c7f96; white-space: nowrap; padding: 2px 4px; }
+
+.lx-pfx-wrap { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; z-index: 1; pointer-events: none; }
+.lx-pfx {
+  position: relative; pointer-events: auto; width: 14px; height: 14px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  background: #1c2533; box-shadow: inset 0 0 0 1px #344256;
+  display: flex; align-items: center; justify-content: center;
+}
+.lx-plan-edit .lx-pfx { cursor: grab; }
+.lx-pfx .lx-lens { width: 64%; height: 64%; border-radius: inherit; background: var(--glow); opacity: calc(0.3 + var(--lvl) * 0.7); box-shadow: 0 0 calc(3px + var(--lvl) * 12px) var(--glow); }
+.lx-pfx.lx-pk-mover { width: 18px; height: 18px; border-radius: 5px; transform: rotate(var(--turn)); }
+.lx-pfx-front { position: absolute; left: 50%; bottom: -5px; width: 0; height: 0; transform: translateX(-50%); border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid #8c9bb0; }
+.lx-pfx.lx-pk-strip, .lx-pfx.lx-pk-batten { width: 30px; height: 7px; border-radius: 3px; }
+.lx-pfx.lx-pk-dimmer { width: 10px; height: 10px; }
+.lx-pfx.lx-pk-spot { width: 13px; height: 16px; border-radius: 5px 5px 7px 7px; }
+.lx-pfx.lx-pk-haze, .lx-pfx.lx-pk-fog { width: 18px; height: 12px; border-radius: 4px; }
+.lx-pfx.sel { box-shadow: inset 0 0 0 1px #344256, 0 0 0 2px var(--lx-ink), 0 0 0 5px rgba(238, 243, 250, 0.16); }
+.lx-pfx-name { font-family: var(--mono); font-size: 8.5px; color: #55677d; white-space: nowrap; }
+.lx-lasso { position: absolute; border-radius: 4px; background: rgba(143, 179, 250, 0.08); box-shadow: inset 0 0 0 1px rgba(143, 179, 250, 0.6); pointer-events: none; }
+
+.lx-room-foot { min-height: 44px; display: flex; align-items: center; }
+.lx-room-inspect { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: 100%; }
+.lx-room-inspect .lx-input { max-width: 260px; }
+.lx-tray { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #0c1017; box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-tray .lx-row { justify-content: flex-start; flex-wrap: wrap; }
+.lx-tray-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lx-tray-chip {
+  height: 30px; padding: 0 10px; border-radius: 999px; border: none; cursor: pointer; font: inherit; font-family: var(--mono); font-size: 12px;
+  display: inline-flex; align-items: center; gap: 7px; background: var(--lx-panel); color: #c9d6e6; box-shadow: inset 0 0 0 1px var(--lx-line);
+}
+.lx-tray-chip.on { background: var(--lx-ink); color: var(--lx-ground); }
+.lx-tray-k { width: 8px; height: 8px; border-radius: 50%; background: #f5c46a; }
+.lx-tray-k.k-mover { border-radius: 2px; background: #fff; }
+.lx-tray-k.k-strip, .lx-tray-k.k-batten { width: 12px; height: 4px; border-radius: 2px; background: #ff5fb2; }
+.lx-tray-k.k-dimmer { background: #ffd28a; }
+.lx-seg.small button { height: 30px; padding: 0 12px; font-size: 13px; }

@@ -98,6 +98,10 @@ export interface PatchedFixture {
   y: number;
   /** How a moving light is hung (lib/lighting/aim.ts). */
   mount?: Partial<Mount>;
+  /** Where it is in the room, seen from above (Setup's room plan), 0 to 1
+   *  across (left to right as the room sees it) and down (back wall to the
+   *  back of the room). Missing: not placed yet. */
+  plan?: { x: number; y: number };
 }
 
 /** How a moving light is hung, so "point it there" comes out right. */
@@ -106,6 +110,10 @@ export interface Mount {
   hang: "truss" | "floor";
   /** Which way its front faces. */
   facing: "audience" | "back";
+  /** The same, in degrees, set by turning it on the room plan: 0 faces the
+   *  room, 90 the right side as the room sees it, 180 the back. Wins over
+   *  `facing` when set. */
+  turn?: number;
   /** For a light that still goes the wrong way. */
   flipPan: boolean;
   flipTilt: boolean;

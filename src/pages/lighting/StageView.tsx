@@ -1,22 +1,22 @@
 // The stage, drawn from what's actually going out to the lights: moving
 // heads throw beams the way they're panned and tilted, pars wash down, the
-// haze and the floor pick up the colour. Tap to pick lights (Build), drag to
-// place them (Setup), or just watch (Run).
+// haze and the floor pick up the colour. Tap to pick lights (Build) or just
+// watch (Run). Where each light sits comes from Setup's room plan.
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect } from "react";
 import { kindOf, modeOf, moves, useLighting } from "../../lightingStore";
 import { lookFromFrame } from "../../lib/lighting/dmx";
-import { ROW_Y } from "../../lib/lighting/show";
+import { ROW_Y, frontOf } from "../../lib/lighting/show";
+import { onFloor } from "./PlanView";
 import { dmxToAim, mountOf } from "../../lib/lighting/aim";
 
-export function StageView({ mode, height = 500, children }: { mode: "run" | "pick" | "arrange"; height?: number; children?: React.ReactNode }) {
-  const { show, snapshot, selected, setSelected, moveFixture, watchOutput } = useLighting();
+export function StageView({ mode, height = 500, children }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode }) {
+  const { show, snapshot, selected, setSelected, watchOutput } = useLighting();
   useEffect(() => watchOutput(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const box = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: string; x: number; y: number } | null>(null);
   const frame = snapshot?.frame ?? [];
 
-  const looks = show.fixtures.map((f) => ({ f, look: lookFromFrame(f, modeOf(f), frame), kind: kindOf(f), mover: moves(f) }));
+  // Lights placed on Setup's room plan show where they really hang.
+  const looks = show.fixtures.map((f) => ({ f, pos: frontOf(f, show.room, onFloor(f)), look: lookFromFrame(f, modeOf(f), frame), kind: kindOf(f), mover: moves(f) }));
   // The room's haze: the average colour of what's lit, weighted by level.
   let r = 0, g = 0, b = 0, w = 0;
   for (const { look } of looks) {
@@ -27,25 +27,8 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
   const ambient = w > 0 ? `rgba(${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)}, ${Math.min(0.5, 0.08 + w / 60)})` : "transparent";
   const floor = w > 0 ? `rgba(${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)}, ${Math.min(0.45, 0.05 + w / 80)})` : "transparent";
 
-  const pointAt = (e: ReactPointerEvent) => {
-    const rc = box.current!.getBoundingClientRect();
-    return { x: Math.max(0.02, Math.min(0.98, (e.clientX - rc.left) / rc.width)), y: Math.max(0.04, Math.min(0.96, (e.clientY - rc.top) / rc.height)) };
-  };
-
   return (
-    <div
-      ref={box}
-      className={`lx-stage lx-stage-${mode}`}
-      style={{ height }}
-      onPointerMove={(e) => drag && setDrag({ id: drag.id, ...pointAt(e) })}
-      onPointerUp={() => {
-        if (drag) moveFixture(drag.id, drag.x, drag.y);
-        setDrag(null);
-      }}
-      onPointerLeave={() => setDrag(null)}
-      role="group"
-      aria-label="Stage"
-    >
+    <div className={`lx-stage lx-stage-${mode}`} style={{ height }} role="group" aria-label="Stage">
       <div className="lx-haze" style={{ background: `radial-gradient(60% 55% at 50% 40%, ${ambient}, transparent 72%)` }} aria-hidden />
       <div className="lx-floor" aria-hidden />
       <div className="lx-floor-glow" style={{ background: `radial-gradient(55% 80% at 50% 0%, ${floor}, transparent 75%)` }} aria-hidden />
@@ -54,8 +37,7 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
       ))}
       {show.fixtures.length === 0 && <p className="lx-stage-empty">Import your patch list in Setup to see your stage here.</p>}
 
-      {looks.map(({ f, look, kind, mover }) => {
-        const pos = drag?.id === f.id ? drag : f;
+      {looks.map(({ f, pos, look, kind, mover }) => {
         const on = look.level > 0.02;
         if (!on || !(mover || kind === "par" || kind === "wash" || kind === "spot")) return null;
         // A mover's beam as the audience sees it: turned left or right by its
@@ -83,8 +65,7 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
         );
       })}
 
-      {looks.map(({ f, look, kind, mover }) => {
-        const pos = drag?.id === f.id ? drag : f;
+      {looks.map(({ f, pos, look, kind, mover }) => {
         const on = look.level > 0.02;
         const sel = selected.includes(f.id);
         return (
@@ -95,12 +76,6 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
               aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ", off"}`}
               title={`${f.name} · channel ${f.address}`}
               tabIndex={mode === "run" ? -1 : 0}
-              onPointerDown={(e) => {
-                if (mode === "arrange") {
-                  e.preventDefault();
-                  setDrag({ id: f.id, ...pointAt(e) });
-                }
-              }}
               onClick={() => mode === "pick" && setSelected(sel ? selected.filter((s) => s !== f.id) : [...selected, f.id])}
               style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level) }}
             >

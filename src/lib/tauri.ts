@@ -1853,6 +1853,8 @@ export const lightingSetPlayback = (id: string, level: number, values?: [number,
 export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
 export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
+/** What the lights do when ProDeck quits: go dark, or stay as they are. */
+export const lightingSetQuit = (dark: boolean) => invoke<void>("lighting_set_quit", { dark });
 export const lightingState = () => invoke<LightingSnapshot>("lighting_state");
 /** Fade the stage to a look over `fadeSecs`. */
 export const lightingGo = (values: [number, number][], fadeSecs: number) => invoke<void>("lighting_go", { values, fadeSecs });

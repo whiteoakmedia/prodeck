@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { inBox, lineUp, mirrorPositions, poolOf, snap, spaceEvenly, stageFront } from "../lib/lighting/plan";
+import { emptyRoom, frontOf, readShow, stageBounds, type Room } from "../lib/lighting/show";
+import type { PatchedFixture } from "../lib/lighting/types";
+
+const fx = (id: string, plan?: { x: number; y: number }): PatchedFixture => ({ id, name: id, profileId: "p", mode: "m", universe: 1, address: 1, x: 0.5, y: 0.5, ...(plan ? { plan } : {}) });
+const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-9);
+
+describe("arranging lights on the room plan", () => {
+  const row = [fx("a", { x: 0.1, y: 0.3 }), fx("b", { x: 0.5, y: 0.34 }), fx("c", { x: 0.2, y: 0.32 }), fx("off")];
+
+  it("lines lights up across at their average, leaving unplaced ones alone", () => {
+    const out = lineUp(row, true);
+    expect(Object.keys(out).sort()).toEqual(["a", "b", "c"]);
+    for (const p of Object.values(out)) near(p.y, 0.32);
+    expect(out.a.x).toBe(0.1);
+  });
+
+  it("spaces lights evenly between the outside two, in order", () => {
+    const out = spaceEvenly(row);
+    near(out.a.x, 0.1);
+    near(out.c.x, 0.3);
+    near(out.b.x, 0.5);
+  });
+
+  it("mirrors left to right about the middle", () => {
+    near(mirrorPositions(row).a.x, 0.9);
+  });
+
+  it("picks lights inside a dragged box, whichever way it was dragged", () => {
+    expect(inBox(row, { x: 0.25, y: 0.4 }, { x: 0.05, y: 0.2 }).sort()).toEqual(["a", "c"]);
+  });
+
+  it("snaps to a square grid", () => {
+    const p = snap({ x: 0.123, y: 0.5 }, 100, 2);
+    near(p.x, 0.12);
+    near(p.y, 0.5);
+  });
+});
+
+describe("where light lands and where lights show", () => {
+  it("a hanging light pointing straight down lands under itself, tilted lands out toward the room", () => {
+    expect(poolOf({ x: 0.5, y: 0.2 }, 1.6, { yaw: 0, tilt: 0 }, false).reach).toBe(0);
+    const out = poolOf({ x: 0.5, y: 0.2 }, 1.6, { yaw: 0, tilt: 45 }, false);
+    near(out.x, 0.5);
+    expect(out.y).toBeGreaterThan(0.2);
+    const right = poolOf({ x: 0.5, y: 0.2 }, 1.6, { yaw: 90, tilt: 45 }, false);
+    expect(right.x).toBeGreaterThan(0.5);
+    near(right.y, 0.2);
+  });
+
+  it("puts placed lights on the stage view: hanging up high, standing low, out front along the bottom", () => {
+    const room: Room = { aspect: 1.6, things: [{ id: "s", kind: "platform", x: 0.2, y: 0.1, w: 0.6, h: 0.4, name: "Stage" }] };
+    expect(stageBounds(room)).toEqual({ left: 0.2, right: 0.8, back: 0.1, front: 0.5 });
+    expect(stageFront(room)).toBe(0.5);
+    const hung = frontOf(fx("h", { x: 0.5, y: 0.1 }), room, false);
+    const floor = frontOf(fx("f", { x: 0.5, y: 0.1 }), room, true);
+    const house = frontOf(fx("o", { x: 0.5, y: 0.8 }), room, false);
+    near(hung.x, 0.5);
+    expect(hung.y).toBeLessThan(floor.y);
+    expect(house.y).toBeGreaterThan(0.8);
+    expect(frontOf(fx("u"), room, false)).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it("an older show without a room gets one, and lights go dark on quit unless told otherwise", () => {
+    const s = readShow({ fixtures: [] });
+    expect(s.room).toEqual(emptyRoom());
+    expect(s.quitDark).toBe(true);
+    expect(readShow({ quitDark: false }).quitDark).toBe(false);
+  });
+});
