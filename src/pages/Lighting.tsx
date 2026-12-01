@@ -13,6 +13,7 @@ import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore"
 import { StageView } from "./lighting/StageView";
 import { CATEGORIES, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { describeHaze } from "../lib/lighting/haze";
+import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { usePco } from "../pcoStore";
 import { useProDeck } from "../store";
 import { activePresentation, currentSlideIndex } from "../lib/status";
@@ -179,6 +180,24 @@ function Run() {
               </button>
             </div>
           )}
+          <div className="lx-panel lx-tempo">
+            <div>
+              <div className="lx-strong">
+                Tempo <span className="lx-num">{L.tempo.bpm}</span>
+              </div>
+              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
+            </div>
+            <div className="lx-tempo-btns">
+              {L.tempo.from === "tap" && (
+                <button className="lx-link" onClick={L.clearTap}>
+                  Use the song's
+                </button>
+              )}
+              <button className="lx-btn" onClick={L.tap}>
+                Tap
+              </button>
+            </div>
+          </div>
           <HoldButton label="Hold for blackout" active={L.blackout} activeLabel="Blackout. Tap a look to come back" onDone={() => L.setBlackout(true)} />
           <button className="lx-btn wide" onClick={L.serviceOver}>
             Service over: house up, stage off
@@ -296,7 +315,8 @@ function Build() {
   const L = useLighting();
   const { show, selected, programmer, editingId } = L;
   const editing = show.looks.find((l) => l.id === editingId);
-  const [tab, setTab] = useState<"Colour" | "Brightness" | "Move">("Colour");
+  const [tab, setTab] = useState<"Colour" | "Brightness" | "Move" | "Effect">("Colour");
+  const [activeFx, setActiveFx] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<LookCategory>("Worship");
   const [fade, setFade] = useState(3);
@@ -378,7 +398,7 @@ function Build() {
           </label>
           <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
           <div className="lx-tabs4" role="tablist">
-            {(["Colour", "Brightness", "Move"] as const).map((t) => (
+            {(["Colour", "Brightness", "Move", "Effect"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
                 {t}
               </button>
@@ -415,6 +435,9 @@ function Build() {
                 ))}
               </div>
             </>
+          )}
+          {tab === "Effect" && (
+            <EffectPanel selFx={selFx} active={activeFx} setActive={setActiveFx} />
           )}
           {tab === "Move" &&
             (canMove ? (
@@ -493,7 +516,7 @@ function Build() {
           </button>
           <button
             className="lx-btn primary"
-            disabled={!Object.keys(programmer).length}
+            disabled={!Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
               const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger });
               if (l) setNote(`Saved ${l.name}.`);
@@ -514,6 +537,104 @@ function Build() {
         )}
       </aside>
     </div>
+  );
+}
+
+function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/lighting/types").PatchedFixture[]; active: string | null; setActive: (id: string | null) => void }) {
+  const L = useLighting();
+  const fx = L.editEffects;
+  const anyMover = selFx.some((f) => moves(f));
+  const anyRgb = selFx.some((f) => modeOf(f)?.channels.some((c) => c.attr === "red"));
+  const cur = fx.find((e) => e.id === active) ?? fx[fx.length - 1];
+  const names = Object.fromEntries(EFFECTS.map((e) => [e.kind, e.name]));
+  const update = (id: string, patch: Partial<LookEffect>) => L.setEditEffects(fx.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  return (
+    <>
+      <div className="lx-fx-grid">
+        {EFFECTS.map((e) => {
+          const ok = selFx.length > 0 && (!e.moving || anyMover) && (!e.colour || anyRgb);
+          return (
+            <button
+              key={e.kind}
+              disabled={!ok}
+              title={e.what}
+              onClick={() => {
+                const ids = selFx.filter((f) => (!e.moving || moves(f)) && (!e.colour || modeOf(f)?.channels.some((c) => c.attr === "red"))).map((f) => f.id);
+                // Same lights again: change that effect rather than stack another.
+                const same = fx.find((x) => x.fixtureIds.length === ids.length && x.fixtureIds.every((id) => ids.includes(id)));
+                const next = same ? { ...newEffect(e.kind, ids), id: same.id, bpm: same.bpm } : newEffect(e.kind, ids);
+                L.setEditEffects(same ? fx.map((x) => (x.id === same.id ? next : x)) : [...fx, next]);
+                setActive(next.id);
+              }}
+            >
+              <span className="lx-strong">{e.name}</span>
+              <span className="lx-muted">{e.what}</span>
+            </button>
+          );
+        })}
+      </div>
+      {!selFx.length && <p className="lx-muted">Pick lights first, then an effect for them.</p>}
+      {fx.length > 0 && (
+        <div className="lx-fx-list">
+          <span className="lx-cap">Effects in this look</span>
+          {fx.map((e) => (
+            <div key={e.id} className={`lx-fx-row${cur?.id === e.id ? " on" : ""}`}>
+              <button className="lx-fx-pick" onClick={() => setActive(e.id)}>
+                {names[e.kind]} <span className="lx-muted">· {e.fixtureIds.length} lights</span>
+              </button>
+              <button className="lx-x" aria-label={`Remove ${names[e.kind]}`} onClick={() => L.setEditEffects(fx.filter((x) => x.id !== e.id))}>
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {cur && (
+        <div className="lx-fx-settings">
+          <div className="lx-row">
+            <span>Speed</span>
+            <span className="lx-seg-sm">
+              <button className={cur.bpm === null ? "on" : ""} aria-pressed={cur.bpm === null} onClick={() => update(cur.id, { bpm: null })}>
+                Song tempo
+              </button>
+              <button className={cur.bpm !== null ? "on" : ""} aria-pressed={cur.bpm !== null} onClick={() => update(cur.id, { bpm: cur.bpm ?? L.tempo.bpm })}>
+                Set
+              </button>
+            </span>
+          </div>
+          {cur.bpm !== null && (
+            <div className="lx-slider">
+              <label htmlFor="lx-bpm">
+                Beats a minute <span className="lx-num">{cur.bpm}</span>
+              </label>
+              <input id="lx-bpm" type="range" min={30} max={200} value={cur.bpm} onChange={(e) => update(cur.id, { bpm: Number(e.target.value) })} />
+            </div>
+          )}
+          <div className="lx-row">
+            <label htmlFor="lx-beats">One cycle takes</label>
+            <select id="lx-beats" className="lx-select" value={cur.beats} onChange={(e) => update(cur.id, { beats: Number(e.target.value) })}>
+              {[1, 2, 4, 8, 16, 32].map((b) => (
+                <option key={b} value={b}>
+                  {b === 1 ? "1 beat" : `${b} beats`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="lx-slider">
+            <label htmlFor="lx-size">
+              How strong <span className="lx-num">{Math.round(cur.size * 100)}%</span>
+            </label>
+            <input id="lx-size" type="range" min={0} max={100} value={Math.round(cur.size * 100)} onChange={(e) => update(cur.id, { size: Number(e.target.value) / 100 })} />
+          </div>
+          <div className="lx-slider">
+            <label htmlFor="lx-spread">
+              {cur.spread < 0.05 ? "All together" : "Spread across the lights"} <span className="lx-num">{Math.round(cur.spread * 100)}%</span>
+            </label>
+            <input id="lx-spread" type="range" min={0} max={100} value={Math.round(cur.spread * 100)} onChange={(e) => update(cur.id, { spread: Number(e.target.value) / 100 })} />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

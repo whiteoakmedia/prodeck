@@ -14,6 +14,7 @@ import {
   lightingSetPlayback,
   lightingSetProgrammer,
   lightingSetScale,
+  lightingSetEffects,
   lightingState,
   loadLighting,
   saveLighting,
@@ -24,6 +25,7 @@ import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
 import { autoAreas, autoGroups, autoLayout, emptyShow, nextLook, readShow, type Look, type Show } from "./lib/lighting/show";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeState } from "./lib/lighting/haze";
+import { tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, PatchedFixture } from "./lib/lighting/types";
 import { usePco } from "./pcoStore";
 import { useProDeck } from "./store";
@@ -68,6 +70,10 @@ interface LightingStore {
   setBlackout: (b: boolean) => void;
   serviceOver: () => void;
   haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
+  /** Beats a minute effects follow: tapped, else the live song's, else 72. */
+  tempo: { bpm: number; from: "tap" | "song" | "default" };
+  tap: () => void;
+  clearTap: () => void;
   setHazeManual: (on: boolean) => void;
 
   // Lock
@@ -86,6 +92,9 @@ interface LightingStore {
   /** Start editing a look (null = a new one): its values go live on stage. */
   editLook: (id: string | null) => void;
   saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger">) => Look | null;
+  /** Effects in the look being built, running live on stage. */
+  editEffects: LookEffect[];
+  setEditEffects: (fx: LookEffect[]) => void;
   cancelEdit: () => void;
   deleteLook: (id: string) => void;
   moveLook: (id: string, by: -1 | 1) => void;
@@ -111,6 +120,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [programmer, setProgrammer] = useState<Record<string, FixtureValues>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editEffects, setEditEffects] = useState<LookEffect[]>([]);
+  const [taps, setTaps] = useState<number[]>([]);
+  const [tapBpm, setTapBpm] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const showRef = useRef(show);
   showRef.current = show;
@@ -228,6 +240,25 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     };
   }, [watching]);
 
+  // Tempo for effects: tapped beats the song; the song beats the default.
+  const songBpm = pco.items.find((i) => i.id === pco.liveItemId)?.bpm;
+  const tempo = tapBpm ? { bpm: tapBpm, from: "tap" as const } : songBpm ? { bpm: songBpm, from: "song" as const } : { bpm: 72, from: "default" as const };
+  const sendLookEffects = (look: Look | null | undefined) => {
+    if (IS_WEB) return;
+    lightingSetEffects("look:", look ? toEngine(look.effects, byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
+  };
+  // A new tempo reaches the running look's effects.
+  useEffect(() => {
+    sendLookEffects(showRef.current.looks.find((l) => l.id === currentId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tempo.bpm]);
+  // Build's effects preview live on stage.
+  useEffect(() => {
+    if (IS_WEB) return;
+    lightingSetEffects("edit:", toEngine(editEffects, byId, modeOf, tempo.bpm, "edit:")).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editEffects, byId, tempo.bpm]);
+
   const setFor = (ids: string[], v: FixtureValues) =>
     setProgrammer((p) => {
       const n = { ...p };
@@ -242,6 +273,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setHouseUp(false);
     setBlackout(false);
     if (!IS_WEB) lightingGo(toChannels(look.values), look.fade).catch(() => {});
+    sendLookEffects(look);
   };
 
   // Follow the service: only looks linked to this item or slide play.
@@ -302,9 +334,22 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setBlackout(false);
       setHazeManualState({ on: false, since: Date.now() });
       if (!IS_WEB) lightingGo(toChannels(vals), 3).catch(() => {});
+      sendLookEffects(null);
     },
     haze: { ...hz, present: hazers.length > 0 },
     setHazeManual: (on) => setHazeManualState({ on, since: Date.now() }),
+    tempo,
+    tap: () => {
+      const now = Date.now();
+      const next = [...taps.filter((t) => now - t < 8000), now].slice(-6);
+      setTaps(next);
+      const bpm = tapTempo(next);
+      if (bpm && bpm >= 40 && bpm <= 220) setTapBpm(bpm);
+    },
+    clearTap: () => {
+      setTaps([]);
+      setTapBpm(null);
+    },
 
     unlocked: unlocked || !show.lockPin,
     unlock: (pin) => {
@@ -325,12 +370,16 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setEditingId(id);
       setSelected([]);
       setProgrammer(look ? JSON.parse(JSON.stringify(look.values)) : {});
+      setEditEffects(look ? look.effects.map((e) => ({ ...e })) : []);
     },
+    editEffects,
+    setEditEffects,
     saveLook: (fields) => {
-      if (Object.keys(programmer).length === 0) return null;
+      if (Object.keys(programmer).length === 0 && editEffects.length === 0) return null;
       const values = JSON.parse(JSON.stringify(programmer)) as Record<string, FixtureValues>;
       const existing = editingId ? showRef.current.looks.find((l) => l.id === editingId) : null;
-      const look: Look = existing ? { ...existing, ...fields, values } : { id: `look${Date.now()}`, ...fields, values };
+      const effects = editEffects.map((e) => ({ ...e }));
+      const look: Look = existing ? { ...existing, ...fields, values, effects } : { id: `look${Date.now()}`, ...fields, values, effects };
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
       setEditingId(look.id);
       return look;
@@ -339,6 +388,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setEditingId(null);
       setSelected([]);
       setProgrammer({});
+      setEditEffects([]);
     },
     deleteLook: (id) => {
       setShow((s) => ({ ...s, looks: s.looks.filter((l) => l.id !== id) }));

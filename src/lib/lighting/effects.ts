@@ -1,0 +1,126 @@
+// Effects: what a volunteer picks (Pulse on these lights, at the song's
+// tempo) turned into what the booth's engine runs (lighting.rs
+// apply_effect): each light's brightness, colour and position channels, in
+// order across the stage so a chase runs left to right. Pure, so it's tested
+// without a rig.
+
+import type { FixtureMode, PatchedFixture } from "./types";
+import { hasDimmer } from "./dmx";
+
+export type EffectKind = "pulse" | "chase" | "rainbow" | "sweep" | "circle" | "flicker" | "strobe";
+
+export const EFFECTS: { kind: EffectKind; name: string; what: string; moving?: boolean; colour?: boolean }[] = [
+  { kind: "pulse", name: "Pulse", what: "Brightness breathes" },
+  { kind: "chase", name: "Chase", what: "One after another" },
+  { kind: "rainbow", name: "Rainbow", what: "Colour travels across", colour: true },
+  { kind: "sweep", name: "Sweep", what: "Movers swing side to side", moving: true },
+  { kind: "circle", name: "Circle", what: "Movers trace a circle", moving: true },
+  { kind: "flicker", name: "Flicker", what: "Like candles" },
+  { kind: "strobe", name: "Strobe", what: "Flashes, 3 a second at most" },
+];
+
+/** An effect saved in a look. */
+export interface LookEffect {
+  id: string;
+  kind: EffectKind;
+  fixtureIds: string[];
+  /** null: follow the song's tempo (or tap tempo). */
+  bpm: number | null;
+  /** Beats for one cycle. */
+  beats: number;
+  /** 0 to 1. */
+  size: number;
+  /** 0 (together) to 1 (spread across the cycle). */
+  spread: number;
+}
+
+/** Starting settings that look right for each effect. */
+export function newEffect(kind: EffectKind, fixtureIds: string[]): LookEffect {
+  const d: Record<EffectKind, [number, number, number]> = {
+    // beats, size, spread
+    pulse: [4, 0.7, 0.5],
+    chase: [4, 1, 1],
+    rainbow: [16, 1, 0.6],
+    sweep: [8, 0.6, 0.35],
+    circle: [8, 0.6, 0.5],
+    flicker: [1, 0.6, 0],
+    strobe: [1, 1, 0],
+  };
+  const [beats, size, spread] = d[kind];
+  return { id: `fx${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, kind, fixtureIds, bpm: null, beats, size, spread };
+}
+
+export interface EngineMember {
+  dim: number[];
+  rgb: [number, number, number] | null;
+  pan: [number, number | null] | null;
+  tilt: [number, number | null] | null;
+}
+
+export interface EngineEffect {
+  id: string;
+  kind: EffectKind;
+  bpm: number;
+  beats: number;
+  size: number;
+  spread: number;
+  members: EngineMember[];
+}
+
+/** One light's channels for the engine. */
+export function memberOf(f: PatchedFixture, m: FixtureMode): EngineMember {
+  const at = (a: string) => {
+    const i = m.channels.findIndex((c) => c.attr === a);
+    return i >= 0 ? f.address + i : null;
+  };
+  const dimmer = hasDimmer(m);
+  const colourAttrs = ["red", "green", "blue", "white", "amber", "uv", "lime"];
+  const dim = dimmer
+    ? m.channels.flatMap((c, i) => (c.attr === "intensity" ? [f.address + i] : []))
+    : m.channels.flatMap((c, i) => (colourAttrs.includes(c.attr) ? [f.address + i] : []));
+  const r = at("red"), g = at("green"), b = at("blue");
+  const pan = at("pan"), tilt = at("tilt");
+  return {
+    dim,
+    rgb: r && g && b ? [r, g, b] : null,
+    pan: pan ? [pan, at("panFine")] : null,
+    tilt: tilt ? [tilt, at("tiltFine")] : null,
+  };
+}
+
+/** A look's effects for the engine, `prefix` naming the set ("look:", "edit:"). */
+export function toEngine(
+  effects: LookEffect[],
+  fixtures: Map<string, PatchedFixture>,
+  modeOf: (f: PatchedFixture) => FixtureMode | undefined,
+  tempo: number,
+  prefix: string,
+): EngineEffect[] {
+  return effects.flatMap((e) => {
+    const members = e.fixtureIds
+      .map((id) => fixtures.get(id))
+      .filter((f): f is PatchedFixture => !!f)
+      .sort((a, b) => a.x - b.x || a.address - b.address)
+      .flatMap((f) => {
+        const m = modeOf(f);
+        return m ? [memberOf(f, m)] : [];
+      });
+    if (!members.length) return [];
+    return [{ id: `${prefix}${e.id}`, kind: e.kind, bpm: e.bpm ?? tempo, beats: e.beats, size: e.size, spread: e.spread, members }];
+  });
+}
+
+/** Tap tempo: beats a minute from the last few taps, or null until there
+ *  are enough. A gap over 2 seconds starts again. */
+export function tapTempo(taps: number[]): number | null {
+  const recent: number[] = [];
+  for (let i = taps.length - 1; i > 0; i--) {
+    const gap = taps[i] - taps[i - 1];
+    if (gap > 2000) break;
+    recent.push(gap);
+    if (recent.length === 4) break;
+  }
+  if (recent.length < 2) return null;
+  const avg = recent.reduce((a, b) => a + b, 0) / recent.length;
+  return Math.round(60000 / avg);
+}

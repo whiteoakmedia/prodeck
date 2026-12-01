@@ -5,6 +5,7 @@
 
 import type { FixtureKind, PatchedFixture } from "./types";
 import type { FixtureValues } from "./dmx";
+import type { LookEffect } from "./effects";
 
 export interface Group {
   id: string;
@@ -36,6 +37,8 @@ export interface Look {
   fade: number;
   trigger: Trigger;
   values: Record<string, FixtureValues>;
+  /** Effects that run while this look is on stage. */
+  effects: LookEffect[];
 }
 
 /** A time the hazer runs. */
@@ -94,6 +97,7 @@ export function readShow(raw: unknown): Show {
         fade: typeof l.fade === "number" ? l.fade : 3,
         trigger: l.trigger ?? { kind: "tap" },
         values: l.values!,
+        effects: Array.isArray(l.effects) ? l.effects : [],
       }));
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;

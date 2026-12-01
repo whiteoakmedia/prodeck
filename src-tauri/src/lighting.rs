@@ -43,6 +43,69 @@ struct Scene {
     secs: f32,
 }
 
+/// What an effect does to its lights.
+#[derive(Clone, Copy, Deserialize, PartialEq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum EffectKind {
+    /// Brightness breathes up and down.
+    Pulse,
+    /// Each light in turn, one after another.
+    Chase,
+    /// Colour travels round the wheel.
+    Rainbow,
+    /// Moving lights swing side to side.
+    Sweep,
+    /// Moving lights trace a circle.
+    Circle,
+    /// Uneven, like candles or fire.
+    Flicker,
+    /// Flashes, never faster than STROBE_MAX_HZ.
+    Strobe,
+}
+
+/// Strobes never flash faster than this, whatever the speed asks for.
+pub const STROBE_MAX_HZ: f32 = 3.0;
+
+/// One light in an effect, by its channels (absolute, 1 to 512).
+#[derive(Clone, Deserialize, Default, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Member {
+    /// Brightness: the dimmer, or a dimmerless fixture's colour channels.
+    #[serde(default)]
+    pub dim: Vec<u16>,
+    /// Red, green, blue.
+    #[serde(default)]
+    pub rgb: Option<[u16; 3]>,
+    /// Coarse and optional fine.
+    #[serde(default)]
+    pub pan: Option<(u16, Option<u16>)>,
+    #[serde(default)]
+    pub tilt: Option<(u16, Option<u16>)>,
+}
+
+#[derive(Clone, Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectSpec {
+    pub id: String,
+    pub kind: EffectKind,
+    /// Beats a minute.
+    pub bpm: f32,
+    /// Beats for one whole cycle.
+    pub beats: f32,
+    /// How strong, 0 to 1.
+    pub size: f32,
+    /// How far apart the lights are in the cycle, 0 (together) to 1 (spread
+    /// over the whole cycle).
+    pub spread: f32,
+    pub members: Vec<Member>,
+}
+
+#[derive(Clone)]
+struct Running {
+    spec: EffectSpec,
+    started: Instant,
+}
+
 pub struct Engine {
     defaults: [u8; UNIVERSE],
     intensity: [bool; UNIVERSE],
@@ -52,6 +115,7 @@ pub struct Engine {
     /// Area sliders: how much of each intensity channel gets through (0 to 1).
     scale: [f32; UNIVERSE],
     scene: Scene,
+    effects: Vec<Running>,
     programmer: HashMap<u16, u8>,
     playbacks: HashMap<String, Playback>,
     grand_master: f32,
@@ -78,6 +142,7 @@ impl Default for Engine {
             snap: [false; UNIVERSE],
             scale: [1.0; UNIVERSE],
             scene: Scene::default(),
+            effects: Vec::new(),
             programmer: HashMap::new(),
             playbacks: HashMap::new(),
             grand_master: 1.0,
@@ -175,6 +240,9 @@ impl Engine {
                 out[i - 1] = v;
             }
         }
+        for r in &self.effects {
+            apply_effect(&mut out, &r.spec, now.duration_since(r.started).as_secs_f32());
+        }
         let gm = if self.blackout { 0.0 } else { self.grand_master.clamp(0.0, 1.0) };
         for i in 0..UNIVERSE {
             if self.intensity[i] {
@@ -185,6 +253,110 @@ impl Engine {
             }
         }
         out
+    }
+}
+
+/// A repeatable 0..1 noise for flicker, from the light and the moment.
+fn noise(i: usize, step: u64) -> f32 {
+    let mut x = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ step.wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    x ^= x >> 33;
+    (x % 10_000) as f32 / 10_000.0
+}
+
+fn hue_rgb(h: f32) -> [f32; 3] {
+    let h = (h.rem_euclid(1.0)) * 6.0;
+    let x = 1.0 - ((h % 2.0) - 1.0).abs();
+    match h as u32 {
+        0 => [1.0, x, 0.0],
+        1 => [x, 1.0, 0.0],
+        2 => [0.0, 1.0, x],
+        3 => [0.0, x, 1.0],
+        4 => [x, 0.0, 1.0],
+        _ => [1.0, 0.0, x],
+    }
+}
+
+fn get16(out: &[u8; UNIVERSE], ch: (u16, Option<u16>)) -> f32 {
+    let c = out[ch.0 as usize - 1] as f32 * 256.0;
+    let f = ch.1.map(|x| out[x as usize - 1] as f32).unwrap_or(0.0);
+    (c + f) / 65535.0
+}
+
+fn set16(out: &mut [u8; UNIVERSE], ch: (u16, Option<u16>), v: f32) {
+    let x = (v.clamp(0.0, 1.0) * 65535.0).round() as u32;
+    out[ch.0 as usize - 1] = (x >> 8) as u8;
+    if let Some(f) = ch.1 {
+        out[f as usize - 1] = (x & 0xFF) as u8;
+    }
+}
+
+fn valid(ch: u16) -> bool {
+    ch >= 1 && (ch as usize) <= UNIVERSE
+}
+
+/// Change `out` by one effect, `t` seconds after it started. It works on top
+/// of the look: a pulse dims what the look lit, a sweep swings around where
+/// the look points.
+pub fn apply_effect(out: &mut [u8; UNIVERSE], e: &EffectSpec, t: f32) {
+    let n = e.members.len().max(1) as f32;
+    let cycle_secs = (60.0 / e.bpm.max(1.0)) * e.beats.max(0.25);
+    let base = t / cycle_secs;
+    let size = e.size.clamp(0.0, 1.0);
+    for (i, m) in e.members.iter().enumerate() {
+        let phase = (base + (i as f32 / n) * e.spread.clamp(0.0, 1.0)).rem_euclid(1.0);
+        let dim_by = |out: &mut [u8; UNIVERSE], k: f32| {
+            for &ch in &m.dim {
+                if valid(ch) {
+                    let v = out[ch as usize - 1] as f32 * k.clamp(0.0, 1.0);
+                    out[ch as usize - 1] = v.round() as u8;
+                }
+            }
+        };
+        match e.kind {
+            EffectKind::Pulse => dim_by(out, 1.0 - size * (0.5 + 0.5 * (std::f32::consts::TAU * phase).cos())),
+            EffectKind::Chase => {
+                // On for a slice of the cycle as wide as one light's share.
+                let width = (1.0 / n).max(0.12);
+                dim_by(out, if phase < width { 1.0 } else { 1.0 - size });
+            }
+            EffectKind::Flicker => {
+                let step = (t * 12.0) as u64;
+                dim_by(out, 1.0 - size * noise(i, step) * 0.85);
+            }
+            EffectKind::Strobe => {
+                // Never faster than the cap: slow the cycle down if needed.
+                let hz = (1.0 / cycle_secs).min(STROBE_MAX_HZ);
+                let p = (t * hz + (i as f32 / n) * e.spread).rem_euclid(1.0);
+                dim_by(out, if p < 0.2 { 1.0 } else { 1.0 - size });
+            }
+            EffectKind::Rainbow => {
+                if let Some([r, g, b]) = m.rgb {
+                    if valid(r) && valid(g) && valid(b) {
+                        let peak = out[r as usize - 1].max(out[g as usize - 1]).max(out[b as usize - 1]) as f32;
+                        let peak = if peak > 0.0 { peak } else { 255.0 * size };
+                        let c = hue_rgb(phase);
+                        for (k, ch) in [r, g, b].into_iter().enumerate() {
+                            out[ch as usize - 1] = (c[k] * peak).round() as u8;
+                        }
+                    }
+                }
+            }
+            EffectKind::Sweep | EffectKind::Circle => {
+                let a = std::f32::consts::TAU * phase;
+                if let Some(pan) = m.pan.filter(|p| valid(p.0) && p.1.map(valid).unwrap_or(true)) {
+                    let centre = get16(out, pan);
+                    set16(out, pan, centre + size * 0.25 * a.sin());
+                }
+                if e.kind == EffectKind::Circle {
+                    if let Some(tilt) = m.tilt.filter(|p| valid(p.0) && p.1.map(valid).unwrap_or(true)) {
+                        let centre = get16(out, tilt);
+                        set16(out, tilt, centre + size * 0.15 * a.cos());
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -406,6 +578,27 @@ pub fn lighting_set_scale(scale: Vec<(u16, f32)>, state: tauri::State<'_, Lighti
     }
 }
 
+/// Start or change effects. Effects whose id starts with `group` and isn't
+/// listed stop, so a look swaps its whole set at once ("look:" for the look
+/// on stage, "edit:" for Build's preview). Kept ones keep their timing.
+pub fn apply_effects(e: &mut Engine, group: &str, specs: Vec<EffectSpec>, now: Instant) {
+    let keep: std::collections::HashSet<String> = specs.iter().map(|s| s.id.clone()).collect();
+    e.effects.retain(|r| !r.spec.id.starts_with(group) || keep.contains(&r.spec.id));
+    for spec in specs {
+        if let Some(r) = e.effects.iter_mut().find(|r| r.spec.id == spec.id) {
+            r.spec = spec;
+        } else {
+            e.effects.push(Running { spec, started: now });
+        }
+    }
+}
+
+#[tauri::command]
+pub fn lighting_set_effects(group: String, effects: Vec<EffectSpec>, state: tauri::State<'_, LightingState>) {
+    let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+    apply_effects(&mut e, &group, effects, Instant::now());
+}
+
 #[tauri::command]
 pub fn lighting_remove_playback(id: String, state: tauri::State<'_, LightingState>) {
     let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
@@ -533,6 +726,87 @@ mod tests {
         e.scale[4] = 0.0; // pan isn't intensity: untouched
         let f = e.compose();
         assert_eq!((f[0], f[4]), (100, 40));
+    }
+
+    fn spec(kind: EffectKind, members: Vec<Member>) -> EffectSpec {
+        EffectSpec { id: "look:x".into(), kind, bpm: 60.0, beats: 4.0, size: 1.0, spread: 0.0, members }
+    }
+
+    #[test]
+    fn pulse_breathes_from_dark_to_the_looks_level() {
+        let mut out = [0u8; UNIVERSE];
+        out[0] = 200;
+        let e = spec(EffectKind::Pulse, vec![Member { dim: vec![1], ..Default::default() }]);
+        let mut a = out;
+        apply_effect(&mut a, &e, 0.0);
+        assert_eq!(a[0], 0, "dark at the start of the cycle");
+        let mut b = out;
+        apply_effect(&mut b, &e, 2.0);
+        assert_eq!(b[0], 200, "the look's full level halfway through a 4 second cycle");
+    }
+
+    #[test]
+    fn chase_lights_one_at_a_time_when_spread() {
+        let mut out = [0u8; UNIVERSE];
+        out[0] = 255;
+        out[1] = 255;
+        let mut e = spec(EffectKind::Chase, vec![Member { dim: vec![1], ..Default::default() }, Member { dim: vec![2], ..Default::default() }]);
+        e.spread = 1.0;
+        apply_effect(&mut out, &e, 0.1);
+        assert_eq!((out[0], out[1]), (255, 0));
+    }
+
+    #[test]
+    fn strobe_is_capped_at_three_flashes_a_second() {
+        let mut e = spec(EffectKind::Strobe, vec![Member { dim: vec![1], ..Default::default() }]);
+        e.bpm = 600.0;
+        e.beats = 0.25; // asks for 40 flashes a second
+        let flashes = (0..1000)
+            .map(|ms| {
+                let mut out = [0u8; UNIVERSE];
+                out[0] = 255;
+                apply_effect(&mut out, &e, ms as f32 / 1000.0);
+                out[0] > 0
+            })
+            .collect::<Vec<_>>()
+            .windows(2)
+            .filter(|w| !w[0] && w[1])
+            .count();
+        assert!(flashes <= 3, "{flashes} flashes in a second");
+    }
+
+    #[test]
+    fn sweep_swings_around_where_the_look_points() {
+        let mut out = [0u8; UNIVERSE];
+        out[9] = 128; // pan coarse at centre, fine at 0
+        let e = spec(EffectKind::Sweep, vec![Member { pan: Some((10, Some(11))), ..Default::default() }]);
+        let mut q = out;
+        apply_effect(&mut q, &e, 1.0); // a quarter cycle: the furthest right
+        assert!(q[9] > 180, "swung right: {}", q[9]);
+        let mut h = out;
+        apply_effect(&mut h, &e, 2.0);
+        assert!((127..=128).contains(&h[9]), "back through the middle: {}", h[9]);
+    }
+
+    #[test]
+    fn rainbow_keeps_the_looks_brightness() {
+        let mut out = [0u8; UNIVERSE];
+        out[0] = 100;
+        let e = spec(EffectKind::Rainbow, vec![Member { rgb: Some([1, 2, 3]), ..Default::default() }]);
+        apply_effect(&mut out, &e, 0.0);
+        assert_eq!((out[0], out[1], out[2]), (100, 0, 0), "red at the start, no brighter than the look");
+    }
+
+    #[test]
+    fn a_looks_effects_swap_as_a_set() {
+        let mut e = Engine::default();
+        let t0 = Instant::now();
+        let mk = |id: &str| EffectSpec { id: id.into(), ..spec(EffectKind::Pulse, vec![]) };
+        apply_effects(&mut e, "look:", vec![mk("look:a"), mk("look:b")], t0);
+        apply_effects(&mut e, "edit:", vec![mk("edit:z")], t0);
+        apply_effects(&mut e, "look:", vec![mk("look:b")], t0);
+        let ids: Vec<_> = e.effects.iter().map(|r| r.spec.id.clone()).collect();
+        assert_eq!(ids, vec!["look:b", "edit:z"]);
     }
 
     #[test]

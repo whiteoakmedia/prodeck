@@ -1856,6 +1856,9 @@ export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
 export const lightingState = () => invoke<LightingSnapshot>("lighting_state");
 /** Fade the stage to a look over `fadeSecs`. */
 export const lightingGo = (values: [number, number][], fadeSecs: number) => invoke<void>("lighting_go", { values, fadeSecs });
+/** Start, change or stop a set of effects ("look:" on stage, "edit:" in Build). */
+export const lightingSetEffects = (group: string, effects: import("./lighting/effects").EngineEffect[]) =>
+  invoke<void>("lighting_set_effects", { group, effects });
 /** Area sliders: [channel, 0 to 1] for each intensity channel in an area. */
 export const lightingSetScale = (scale: [number, number][]) => invoke<void>("lighting_set_scale", { scale });
 export const lightingPorts = () => invoke<string[]>("lighting_ports");

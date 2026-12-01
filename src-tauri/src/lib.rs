@@ -336,6 +336,7 @@ pub fn run() {
             lighting::lighting_set_master,
             lighting::lighting_go,
             lighting::lighting_set_scale,
+            lighting::lighting_set_effects,
             lighting::lighting_state,
             lighting::lighting_ports,
             settings::load_pco_data,

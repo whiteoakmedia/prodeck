@@ -747,13 +747,49 @@ const demoLx = {
   gm: 1,
   blackout: false,
   show: null as unknown,
+  effects: new Map<string, { started: number; spec: import("./lighting/effects").EngineEffect }>(),
 };
+// The engine's effects (lighting.rs apply_effect), close enough to watch.
+function demoLxEffects(f: number[], now: number) {
+  for (const { started, spec: e } of demoLx.effects.values()) {
+    const t = (now - started) / 1000;
+    const n = Math.max(1, e.members.length);
+    const cycle = (60 / Math.max(1, e.bpm)) * Math.max(0.25, e.beats);
+    e.members.forEach((m, i) => {
+      const phase = (((t / cycle + (i / n) * e.spread) % 1) + 1) % 1;
+      const dim = (k: number) => m.dim.forEach((ch) => (f[ch - 1] = Math.round(f[ch - 1] * Math.max(0, Math.min(1, k)))));
+      switch (e.kind) {
+        case "pulse": return dim(1 - e.size * (0.5 + 0.5 * Math.cos(2 * Math.PI * phase)));
+        case "chase": return dim(phase < Math.max(1 / n, 0.12) ? 1 : 1 - e.size);
+        case "flicker": return dim(1 - e.size * 0.85 * ((Math.sin(i * 12.9898 + Math.floor(t * 12) * 78.233) * 43758.5453) % 1 + 1) % 1);
+        case "strobe": {
+          const hz = Math.min(1 / cycle, 3);
+          return dim(((t * hz + (i / n) * e.spread) % 1) < 0.2 ? 1 : 1 - e.size);
+        }
+        case "rainbow": {
+          if (!m.rgb) return;
+          const peak = Math.max(f[m.rgb[0] - 1], f[m.rgb[1] - 1], f[m.rgb[2] - 1]) || 255 * e.size;
+          const h = phase * 6, x = 1 - Math.abs((h % 2) - 1);
+          const c = h < 1 ? [1, x, 0] : h < 2 ? [x, 1, 0] : h < 3 ? [0, 1, x] : h < 4 ? [0, x, 1] : h < 5 ? [x, 0, 1] : [1, 0, x];
+          m.rgb.forEach((ch, k) => (f[ch - 1] = Math.round(c[k] * peak)));
+          return;
+        }
+        default: {
+          const a = 2 * Math.PI * phase;
+          if (m.pan) f[m.pan[0] - 1] = Math.max(0, Math.min(255, Math.round(f[m.pan[0] - 1] + e.size * 0.25 * 255 * Math.sin(a))));
+          if (e.kind === "circle" && m.tilt) f[m.tilt[0] - 1] = Math.max(0, Math.min(255, Math.round(f[m.tilt[0] - 1] + e.size * 0.15 * 255 * Math.cos(a))));
+        }
+      }
+    });
+  }
+}
 function demoLxFrame(): number[] {
   const f = [...demoLx.defaults];
   const put = (m: Map<number, number>) => m.forEach((v, ch) => ch >= 1 && ch <= 512 && (f[ch - 1] = v));
   put(demoLx.scene);
   demoLx.playbacks.forEach(put);
   put(demoLx.programmer);
+  demoLxEffects(f, Date.now());
   for (const ch of demoLx.intensity) {
     const k = (demoLx.blackout ? 0 : demoLx.gm) * (demoLx.scale.get(ch) ?? 1);
     f[ch - 1] = Math.round(f[ch - 1] * k);
@@ -785,6 +821,13 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
     case "lighting_set_playback":
       if (args?.values) demoLx.playbacks.set(String(args.id), Number(args.level) > 0 ? pairs(args.values) : new Map());
       return out(null);
+    case "lighting_set_effects": {
+      const group = String(args?.group ?? "");
+      const specs = (args?.effects ?? []) as import("./lighting/effects").EngineEffect[];
+      for (const id of [...demoLx.effects.keys()]) if (id.startsWith(group) && !specs.some((x) => x.id === id)) demoLx.effects.delete(id);
+      for (const spec of specs) demoLx.effects.set(spec.id, { started: demoLx.effects.get(spec.id)?.started ?? Date.now(), spec });
+      return out(null);
+    }
     case "lighting_set_scale":
       demoLx.scale = pairs(args?.scale);
       return out(null);
