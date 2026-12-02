@@ -472,3 +472,5 @@
 .lx-welcome-steps li { gap: 10px; align-items: flex-start; }
 .lx-welcome-steps .lx-btn { margin-top: auto; }
 .lx-welcome-n { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--lx-raised); font-weight: 700; font-size: 14px; }
+.lx-midi { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; }
+.lx-deck { display: block; white-space: pre; overflow-x: auto; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); font-family: var(--mono); font-size: 12px; color: #c9d6e6; }

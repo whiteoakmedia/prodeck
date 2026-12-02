@@ -19,7 +19,7 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, COMMON_GROUPS, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, COMMON_GROUPS, describeMidi, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, type Json } from "../lib/tauri";
 import { applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
@@ -453,6 +453,62 @@ function LivePanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------- MIDI and decks */
+
+/** Learn a MIDI note: press Learn, then a key or pad. */
+function MidiLearnRow({ target, current, onClear }: { target: string | null; current: MidiKey | undefined; onClear: () => void }) {
+  const L = useLighting();
+  if (!target) return <span className="lx-muted">Save the look first</span>;
+  const learning = L.midiLearn === target;
+  return (
+    <span className="lx-midi">
+      <span className={current ? "" : "lx-muted"}>{learning ? "Press a key or pad now" : current ? describeMidi(current) : "None"}</span>
+      {learning ? (
+        <button className="lx-link" onClick={() => L.setMidiLearn(null)}>
+          Cancel
+        </button>
+      ) : (
+        <button className="lx-chip" onClick={() => L.setMidiLearn(target)}>
+          Learn
+        </button>
+      )}
+      {current && !learning && (
+        <button className="lx-link danger" onClick={onClear}>
+          Clear
+        </button>
+      )}
+      {current && [48, 50, 52].includes(current.note) && <span className="lx-muted">This note also moves ProPresenter.</span>}
+    </span>
+  );
+}
+
+/** Setup, Connections: MIDI keys for GO and friends, and the Stream Deck URLs. */
+function ControlsPanel() {
+  const L = useLighting();
+  const rows: { id: "go" | "back" | "blackout" | "house"; name: string }[] = [
+    { id: "go", name: "GO" },
+    { id: "back", name: "Back one look" },
+    { id: "blackout", name: "Blackout on and off" },
+    { id: "house", name: "Service over (house up)" },
+  ];
+  const deck = ["lighting-go", "lighting-back", "lighting-look?n=3", "lighting-look?text=Sermon", "lighting-blackout", "lighting-house", "lighting-haze-on", "lighting-haze-off", "lighting-stop-effects"];
+  return (
+    <section className="lx-panel">
+      <span className="lx-cap">MIDI and Stream Deck</span>
+      <span className="lx-muted">Pick the MIDI input in Settings, Control Inputs. Then learn a note for each button. Looks learn their own note in Build.</span>
+      {rows.map((r) => (
+        <div key={r.id} className="lx-row">
+          <span>{r.name}</span>
+          <MidiLearnRow target={r.id} current={L.show.midi[r.id]} onClear={() => L.updateShow((s) => ({ ...s, midi: (({ [r.id]: _x, ...rest }) => rest)(s.midi) }))} />
+        </div>
+      ))}
+      <span className="lx-strong">Stream Deck, through Companion</span>
+      <span className="lx-muted">Point a button at these on the booth (admin password), like the other deck keys. deck-state includes what's on stage for button feedback.</span>
+      <code className="lx-deck">{deck.map((d) => `/api/deck/${d}`).join("\n")}</code>
+    </section>
   );
 }
 
@@ -1045,6 +1101,10 @@ function Build() {
                 </label>
               )}
             </span>
+          </div>
+          <div className="lx-row">
+            <span>MIDI note</span>
+            <MidiLearnRow target={editingId ? `look:${editingId}` : null} current={editing?.midi} onClear={() => editingId && L.updateShow((sh) => ({ ...sh, looks: sh.looks.map((l) => (l.id === editingId ? (({ midi: _m, ...rest }) => rest)(l) : l)) }))} />
           </div>
         </div>
 
@@ -1717,6 +1777,7 @@ function Setup() {
       {part === "connect" && (
         <div className="lx-setup-narrow">
           <OutputsPanel />
+          <ControlsPanel />
         <section className="lx-panel">
           <div className="lx-row">
             <span>

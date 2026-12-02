@@ -957,6 +957,20 @@ async fn handle_conn(
             ))
         };
         let result: Result<Value, String> = match action {
+            // Lighting keys: the Lighting page does the work (it owns the
+            // looks); these just ask. lighting-look takes &n=<number in the
+            // list> or &text=<look name>.
+            a if a.starts_with("lighting-") => {
+                let what = a.trim_start_matches("lighting-");
+                if !["go", "back", "look", "blackout", "blackout-on", "blackout-off", "house", "haze-on", "haze-off", "stop-effects", "follow-on", "follow-off"].contains(&what) {
+                    Err(format!("unknown lighting key: {what}"))
+                } else if what == "look" && n == 0 && text.is_empty() {
+                    Err("add &n=<look number> or &text=<look name>".into())
+                } else {
+                    let _ = app.emit("lighting:deck", json!({ "action": what, "n": n, "text": text }));
+                    Ok(json!({ "queued": what }))
+                }
+            }
             "pp-next" => dispatch(&app, "pp_trigger_next", &json!({}), Tier::Admin, None).await,
             "pp-prev" => dispatch(&app, "pp_trigger_previous", &json!({}), Tier::Admin, None).await,
             "pp-clear-slide" => dispatch(&app, "pp_clear_layer", &json!({"layer":"slide"}), Tier::Admin, None).await,
@@ -1319,7 +1333,9 @@ async fn handle_conn(
                 };
                 let automix = app.state::<crate::follow::AutomixDeck>().0.lock().unwrap_or_else(|p| p.into_inner()).clone();
                 let recording = crate::multitrack::deck_state(&app);
+                let lighting = crate::lighting::deck_state();
                 Ok(json!({
+                    "lighting": lighting,
                     "automix": automix,
                     "recording": recording,
                     "songKey": song_key,

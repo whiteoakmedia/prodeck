@@ -13,6 +13,8 @@ import {
   lightingSetQuit,
   lightingSetOutputs,
   lightingSetSolo,
+  lightingSetDeckState,
+  on,
   lightingSetPatch,
   lightingSetPlayback,
   lightingRemovePlayback,
@@ -26,7 +28,7 @@ import {
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, sameMidi, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -133,6 +135,10 @@ interface LightingStore {
   loadDraft: (values: Record<string, FixtureValues>, effects: LookEffect[]) => void;
   /** Add finished looks to the end of the list (drafted from the plan). */
   addLooks: (looks: Look[]) => void;
+  /** Waiting for a MIDI note to learn: "go", "back", "blackout", "house" or
+   *  "look:<id>". The next note pressed is saved for it. */
+  midiLearn: string | null;
+  setMidiLearn: (target: string | null) => void;
   /** A copy of a look, right after it, opened for editing. */
   duplicateLook: (id: string) => void;
   buildMode: "live" | "preview";
@@ -556,6 +562,78 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proName, proSlide, liveGroup]);
 
+  // Stream Deck (through Companion's /api/deck/lighting-* URLs) and MIDI
+  // notes. Both act like a volunteer pressing the same button on Run.
+  const [midiLearn, setMidiLearn] = useState<string | null>(null);
+  const actRef = useRef<(what: string, n?: number, text?: string) => void>(() => {});
+  actRef.current = (what, n = 0, text = "") => {
+    const looks = showRef.current.looks;
+    if (what === "go") {
+      const nx = nextLook(looks, currentId) ?? (currentId ? null : looks[0]);
+      if (nx) go(nx.id);
+    } else if (what === "back") {
+      const i = looks.findIndex((l) => l.id === currentId);
+      if (i > 0) go(looks[i - 1].id);
+    } else if (what === "look") {
+      const l = n > 0 ? looks[n - 1] : looks.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
+      if (l) go(l.id);
+    } else if (what === "blackout") setBlackout((b) => !b);
+    else if (what === "blackout-on") setBlackout(true);
+    else if (what === "blackout-off") setBlackout(false);
+    else if (what === "house") houseUpNow(3);
+    else if (what === "haze-on") setHazeManualState({ on: true, since: Date.now() });
+    else if (what === "haze-off") setHazeManualState({ on: false, since: Date.now() });
+    else if (what === "stop-effects") setEffectsStopped(true);
+    else if (what === "follow-on") setFollow(true);
+    else if (what === "follow-off") setFollow(false);
+  };
+  const learnRef = useRef(midiLearn);
+  learnRef.current = midiLearn;
+  useEffect(() => {
+    if (IS_WEB) return;
+    const offs = [
+      on<{ action: string; n: number; text: string }>("lighting:deck", (d) => actRef.current(d.action, d.n, d.text)),
+      on<{ kind: string; channel: number; data1: number }>("midi:message", (m) => {
+        if (m.kind !== "note_on") return;
+        const key: MidiKey = { channel: m.channel, note: m.data1 };
+        const learning = learnRef.current;
+        if (learning) {
+          setMidiLearn(null);
+          setShow((s) =>
+            learning.startsWith("look:")
+              ? { ...s, looks: s.looks.map((l) => (l.id === learning.slice(5) ? { ...l, midi: key } : l)) }
+              : { ...s, midi: { ...s.midi, [learning]: key } },
+          );
+          return;
+        }
+        const sm = showRef.current.midi;
+        if (sameMidi(sm.go, key)) return actRef.current("go");
+        if (sameMidi(sm.back, key)) return actRef.current("back");
+        if (sameMidi(sm.blackout, key)) return actRef.current("blackout");
+        if (sameMidi(sm.house, key)) return actRef.current("house");
+        const l = showRef.current.looks.find((x) => sameMidi(x.midi, key));
+        if (l) go(l.id, "auto");
+      }),
+    ];
+    return () => offs.forEach((u) => u.then((fn) => fn()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // What Stream Deck keys show: the look on stage, blackout, haze.
+  useEffect(() => {
+    if (IS_WEB) return;
+    const look = show.looks.find((l) => l.id === currentId);
+    const idx = show.looks.findIndex((l) => l.id === currentId);
+    lightingSetDeckState({
+      look: look?.name ?? (houseUp ? "House up" : ""),
+      number: idx >= 0 ? idx + 1 : 0,
+      next: (nextLook(show.looks, currentId) ?? (currentId ? null : show.looks[0]))?.name ?? "",
+      blackout,
+      haze: hz.on,
+      follow,
+      looks: show.looks.map((l) => l.name),
+    }).catch(() => {});
+  }, [currentId, houseUp, blackout, hz.on, follow, show.looks]);
+
   const store: LightingStore = {
     show,
     updateShow: (fn) => setShow((s) => fn(s)),
@@ -644,6 +722,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         ),
       ),
     editingId,
+    midiLearn,
+    setMidiLearn,
     loadDraft: (values, effects) => {
       setSelected([]);
       setProgrammer(JSON.parse(JSON.stringify(values)));

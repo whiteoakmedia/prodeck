@@ -1294,6 +1294,24 @@ If nothing comes out:
     related: ["lighting-start"],
   },
   {
+    id: "lighting-controls",
+    group: "Lighting",
+    title: "Lighting from a Stream Deck or MIDI",
+    aliases: ["stream deck lights", "companion lighting", "midi lights", "midi note look", "propresenter midi lighting", "button for blackout"],
+    body: `**MIDI:** pick the MIDI input in **Settings, Control Inputs**. Then:
+- **Setup, Connections, MIDI and Stream Deck:** press **Learn** next to GO, Back, Blackout or Service over, then the key or pad.
+- **Build:** each look has its own **MIDI note**. Learn it the same way. ProPresenter can send that note from a slide to play the look.
+
+**Stream Deck (Companion):** point a button at these on the booth, with the admin password like the other deck keys:
+- \`/api/deck/lighting-go\`, \`/api/deck/lighting-back\`
+- \`/api/deck/lighting-look?n=3\` (the third look) or \`?text=Sermon\`
+- \`/api/deck/lighting-blackout\` (toggle), \`/api/deck/lighting-house\`
+- \`/api/deck/lighting-haze-on\`, \`/api/deck/lighting-haze-off\`, \`/api/deck/lighting-stop-effects\`
+
+\`/api/deck/deck-state\` includes \`lighting\`: the look on stage, its number, the next look, blackout and haze, for button feedback.`,
+    related: ["lighting-run", "lighting-build"],
+  },
+  {
     id: "lighting-trouble",
     group: "Lighting",
     title: "Lighting troubleshooting",

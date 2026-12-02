@@ -819,6 +819,19 @@ pub fn lighting_read_lightkey(path: String) -> Result<tauri::ipc::Response, Stri
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// What the Lighting page last said is on stage, for Stream Deck feedback
+/// (web.rs deck-state).
+static DECK: std::sync::Mutex<Option<serde_json::Value>> = std::sync::Mutex::new(None);
+
+pub fn deck_state() -> serde_json::Value {
+    DECK.lock().unwrap_or_else(|p| p.into_inner()).clone().unwrap_or(serde_json::Value::Null)
+}
+
+#[tauri::command]
+pub fn lighting_set_deck_state(state: serde_json::Value) {
+    *DECK.lock().unwrap_or_else(|p| p.into_inner()) = Some(state);
+}
+
 /// Save the lighting setup to a file on the Desktop and show it in Finder.
 #[tauri::command]
 pub fn lighting_export(app: tauri::AppHandle, text: String) -> Result<String, String> {

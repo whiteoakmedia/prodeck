@@ -1256,6 +1256,10 @@ function demoPlayStatus() {
   };
 }
 
+// Development only: lets a browser test send the demo an event (a MIDI
+// note, a deck key) the way the booth would. Never in a shipped build.
+if (import.meta.env.DEV && typeof window !== "undefined") (window as unknown as { __demoEmit?: typeof emit }).__demoEmit = (e, p) => emit(e, p);
+
 function emit(event: string, payload: unknown) {
   const set = handlers.get(event);
   if (!set) return;

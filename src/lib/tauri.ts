@@ -1874,6 +1874,8 @@ export const lightingSetPlayback = (id: string, level: number, values?: [number,
 export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
 export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
+/** What's on stage, for Stream Deck key feedback (deck-state's "lighting"). */
+export const lightingSetDeckState = (state: Json) => invoke<void>("lighting_set_deck_state", { state });
 /** Save the lighting setup to the Desktop; returns where it went. */
 export const lightingExport = (text: string) => invoke<string>("lighting_export", { text });
 /** Build's Live mode: only the look being built goes out, from black. */

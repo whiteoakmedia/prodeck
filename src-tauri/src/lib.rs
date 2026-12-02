@@ -550,6 +550,7 @@ pub fn run() {
             lighting::lighting_set_outputs,
             lighting::lighting_set_solo,
             lighting::lighting_export,
+            lighting::lighting_set_deck_state,
             lighting::lighting_lightkey_projects,
             lighting::lighting_read_lightkey,
         ])

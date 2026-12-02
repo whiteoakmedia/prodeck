@@ -58,7 +58,20 @@ export interface Look {
   /** Play another look by itself after this many seconds: the next one in
    *  the list (lookId null) or a chosen one. For walk-in and countdowns. */
   then?: { after: number; lookId: string | null };
+  /** A MIDI note that plays this look (learned in Build). */
+  midi?: MidiKey;
 }
+
+/** A MIDI note, as learned: its channel (1 to 16) and note number. */
+export interface MidiKey {
+  channel: number;
+  note: number;
+}
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+/** "C3 on channel 1" (middle C is C3, as most lighting and DAW apps show it). */
+export const describeMidi = (k: MidiKey) => `${NOTE_NAMES[k.note % 12]}${Math.floor(k.note / 12) - 2} on channel ${k.channel}`;
+export const sameMidi = (a: MidiKey | undefined, b: MidiKey) => !!a && a.channel === b.channel && a.note === b.note;
 
 /** A time the hazer runs. */
 export type HazeTime =
@@ -148,6 +161,8 @@ export interface Show {
   quitDark: boolean;
   /** Fixture profiles this show brought in from the fixture libraries. */
   profiles: FixtureProfile[];
+  /** MIDI notes for GO, Back, Blackout and House up (learned in Setup). */
+  midi: { go?: MidiKey; back?: MidiKey; blackout?: MidiKey; house?: MidiKey };
   /** Where the universe goes: the USB box, network outputs, or both. */
   output: { usb: boolean; net: NetOutput[] };
   /** The hazer, levels, looks and all off on a timetable (schedule.ts).
@@ -175,6 +190,7 @@ export function emptyShow(): Show {
     room: emptyRoom(),
     quitDark: true,
     profiles: [],
+    midi: {},
     output: { usb: true, net: [] },
     schedule: [],
   };
@@ -200,6 +216,7 @@ export function readShow(raw: unknown): Show {
         values: l.values!,
         effects: Array.isArray(l.effects) ? l.effects : [],
         ...(l.then && typeof l.then.after === "number" ? { then: { after: Math.max(1, l.then.after), lookId: l.then.lookId ?? null } } : {}),
+        ...(l.midi && typeof l.midi.note === "number" ? { midi: l.midi } : {}),
       }));
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
   s.schedule = Array.isArray(r.schedule) ? r.schedule.filter((x) => x && x.id && x.what && x.when) : fromHazeTimes(s.haze.times);
@@ -207,6 +224,7 @@ export function readShow(raw: unknown): Show {
   if (Array.isArray(r.moved)) s.moved = r.moved;
   if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);
   if (typeof r.quitDark === "boolean") s.quitDark = r.quitDark;
+  if (r.midi && typeof r.midi === "object") s.midi = r.midi;
   if (r.output && typeof r.output === "object")
     s.output = {
       usb: r.output.usb !== false,
