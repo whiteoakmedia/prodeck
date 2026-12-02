@@ -466,3 +466,9 @@
 .lx-describe textarea, .lx-plandraft textarea { resize: vertical; min-height: 60px; padding: 10px; font: inherit; font-size: 14px; height: auto; }
 .lx-modal-card.lx-plandraft { max-width: 620px; }
 .lx-plandraft-items { margin: 0; padding-left: 22px; max-height: 260px; overflow-y: auto; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
+.lx-welcome { display: flex; flex-direction: column; gap: 18px; max-width: 1100px; }
+.lx-welcome .lx-muted { font-size: 15px; max-width: 70ch; }
+.lx-welcome-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.lx-welcome-steps li { gap: 10px; align-items: flex-start; }
+.lx-welcome-steps .lx-btn { margin-top: auto; }
+.lx-welcome-n { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--lx-raised); font-weight: 700; font-size: 14px; }

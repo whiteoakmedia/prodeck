@@ -64,7 +64,19 @@ export function LightingPage() {
           {outputLive(st) ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : show.output.net.length ? "Not reaching the lights" : "No DMX box"}
         </span>
       </header>
-      {mode === "run" && <Run />}
+      {mode === "run" && !show.fixtures.length && (
+        <LightingWelcome
+          go={(part) => {
+            try {
+              localStorage.setItem("lx-setup-part", part);
+            } catch {
+              /* private window */
+            }
+            pick("setup");
+          }}
+        />
+      )}
+      {mode === "run" && show.fixtures.length > 0 && <Run />}
       {mode === "build" && <Build />}
       {mode === "setup" && <Setup />}
       {asking && <PinAsk onDone={(ok) => { if (ok) setMode(asking); setAsking(null); }} />}
@@ -441,6 +453,40 @@ function LivePanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/* --------------------------------------------------------------- Welcome */
+
+/** A church with no lights yet: three steps instead of an empty stage. */
+function LightingWelcome({ go }: { go: (part: "lights" | "connect" | "room") => void }) {
+  const steps: { part: "lights" | "connect" | "room"; title: string; what: string; button: string }[] = [
+    { part: "lights", title: "Add your lights", what: "Search about 2,400 lights by maker and model, or import the patch list your lighting app exports.", button: "Add lights" },
+    { part: "connect", title: "Connect them", what: "Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights on the network.", button: "Connections" },
+    { part: "room", title: "Lay out the room", what: "Put each light where it hangs, so the stage on screen looks like your room. Lightkey layouts come straight across.", button: "Room plan" },
+  ];
+  return (
+    <section className="lx-welcome">
+      <div>
+        <div className="lx-h1">Lighting, for volunteers</div>
+        <p className="lx-muted">Looks anyone can run, a schedule for the house lights and hazer, and a stage that follows ProPresenter and the plan. Three steps to get going:</p>
+      </div>
+      <ol className="lx-welcome-steps">
+        {steps.map((st, i) => (
+          <li key={st.part} className="lx-panel">
+            <span className="lx-welcome-n">{i + 1}</span>
+            <span className="lx-strong">{st.title}</span>
+            <span className="lx-muted">{st.what}</span>
+            <button className={`lx-btn${i === 0 ? " primary" : ""}`} onClick={() => go(st.part)}>
+              {st.button}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button className="lx-link" onClick={() => openHelp("lighting-start")}>
+        How lighting works in ProDeck
+      </button>
+    </section>
   );
 }
 
