@@ -121,11 +121,23 @@ pub fn connect_midi(
         .ok_or_else(|| "MIDI port not found".to_string())?;
 
     let app2 = app.clone();
+    // Clock and timecode from a backing-track rig become a few updates a
+    // second (midisync.rs) instead of a message per tick.
+    let mut sync = crate::midisync::SyncReader::default();
     let conn = midi_in
         .connect(
             &port,
             "prodeck-in",
-            move |_stamp, message, _| {
+            move |stamp, message, _| {
+                if crate::midisync::is_system(message) {
+                    match sync.feed(stamp, message) {
+                        Some(crate::midisync::SyncEvent::Tempo(bpm)) => app2.emit("midi:tempo", bpm).ok(),
+                        Some(crate::midisync::SyncEvent::Transport(on)) => app2.emit("midi:transport", on).ok(),
+                        Some(crate::midisync::SyncEvent::Timecode(t)) => app2.emit("midi:timecode", t).ok(),
+                        None => None,
+                    };
+                    return;
+                }
                 let status = message.first().copied().unwrap_or(0);
                 let kind = match status & 0xF0 {
                     0x90 if message.get(2).copied().unwrap_or(0) > 0 => "note_on",

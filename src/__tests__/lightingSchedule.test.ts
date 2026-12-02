@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeWhen, firedBetween, fromHazeTimes, nextStart, runningNow, type ScheduleItem } from "../lib/lighting/schedule";
+import { allServices, describeWhen, firedBetween, fromHazeTimes, nextStart, runningNow, serviceOfDay, type ScheduleItem } from "../lib/lighting/schedule";
 
 // Sunday 1 December 2030, local time.
 const at = (h: number, m = 0, day = 1) => new Date(2030, 11, day, h, m).getTime();
@@ -50,5 +50,33 @@ describe("the lighting schedule", () => {
     expect(describeWhen(around)).toBe("20 minutes before each service, until 15 after it ends");
     expect(describeWhen({ ...house, when: { kind: "weekly", days: [1, 2, 3, 4, 5], from: "18:00", to: "21:00" } })).toBe("Weekdays, 6:00 PM to 9:00 PM");
     expect(describeWhen(walkIn)).toBe("15 minutes before each service");
+  });
+});
+
+describe("several services a day", () => {
+  const sunday = new Date(2026, 11, 6, 0, 0, 0).getTime(); // a Sunday
+  const at = (h: number, m = 0) => sunday + (h * 60 + m) * 60_000;
+  const weekly = [{ id: "a", days: [0], at: "09:00", minutes: 75 }, { id: "b", days: [0], at: "11:00", minutes: 75 }];
+
+  it("adds the church's own times where Planning Center has none", () => {
+    const fromPlan = [{ start: at(9, 15), end: at(10, 30) }];
+    const s = allServices(fromPlan, weekly, at(8));
+    const today = s.filter((x) => x.start >= sunday && x.start < sunday + 86_400_000);
+    // Planning Center's 9:15 stands in for the 9:00; 11:00 is added.
+    expect(today.map((x) => x.start)).toEqual([at(9, 15), at(11)]);
+    expect(today[1].end).toBe(at(12, 15));
+    // Next Sunday comes from the weekly times alone.
+    expect(s.some((x) => x.start === at(9) + 7 * 86_400_000)).toBe(true);
+  });
+
+  it("runs an entry around only the services picked", () => {
+    const services = allServices([], weekly, at(8));
+    const haze: ScheduleItem = { id: "h", on: true, what: { kind: "haze" }, when: { kind: "service", before: 20, after: 10, which: [2] } };
+    expect(serviceOfDay(services, services.find((x) => x.start === at(11))!)).toBe(2);
+    expect(runningNow(haze, services, at(8, 50))).toBeNull();
+    expect(runningNow(haze, services, at(10, 45))).toEqual({ start: at(10, 40), end: at(12, 25) });
+    expect(describeWhen(haze)).toBe("20 minutes before the second service each day, until 10 after it ends");
+    const every: ScheduleItem = { ...haze, when: { kind: "service", before: 20, after: 10 } };
+    expect(runningNow(every, services, at(8, 50))).not.toBeNull();
   });
 });

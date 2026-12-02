@@ -5,9 +5,10 @@
 
 import type { FixtureKind, FixtureProfile, PatchedFixture } from "./types";
 import type { NetOutput } from "../tauri";
-import { fromHazeTimes, type ScheduleItem } from "./schedule";
+import { fromHazeTimes, type ScheduleItem, type WeeklyService } from "./schedule";
 import type { FixtureValues } from "./dmx";
 import type { LookEffect } from "./effects";
+import type { Theme } from "./themes";
 
 export interface Group {
   id: string;
@@ -89,7 +90,9 @@ export interface Cue {
   lookId: string;
   fade?: number;
 }
-export type CueClock = "look" | "media" | "audio";
+/** What a sequence's times count: from the look starting, ProPresenter's
+ *  video or audio, or MIDI timecode from a backing-track rig. */
+export type CueClock = "look" | "media" | "audio" | "timecode";
 
 /** Which cue should be playing at `t` seconds: the last one whose time has
  *  come, or -1 before the first. Cues needn't be in order. */
@@ -120,13 +123,35 @@ export function followMedia(
   return { media, stoppedSince, end: stoppedSince !== null && now - stoppedSince > 30_000 };
 }
 
-/** "1:05" or "65" or "1:05.5" to seconds; null when it isn't a time. */
+/** "1:05", "65", "1:05.5" or "1:02:05" (timecode hours) to seconds; null
+ *  when it isn't a time. */
 export function readTime(s: string): number | null {
-  const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(s);
+  const m = /^\s*(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(s);
   if (!m) return null;
-  return (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
+  const [h, mm] = m[2] !== undefined ? [Number(m[1]), Number(m[2])] : [0, m[1] ? Number(m[1]) : 0];
+  return h * 3600 + mm * 60 + Number(m[3]);
 }
-export const showTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60 < 10 ? "0" : "") + (Math.round((t % 60) * 10) / 10)}`;
+export const showTime = (t: number) => {
+  const sec = (t % 60 < 10 ? "0" : "") + Math.round((t % 60) * 10) / 10;
+  if (t < 3600) return `${Math.floor(t / 60)}:${sec}`;
+  const mins = Math.floor(t / 60) % 60;
+  return `${Math.floor(t / 3600)}:${mins < 10 ? "0" : ""}${mins}:${sec}`;
+};
+
+/** A timecode sequence's span: from its first cue to a little after its
+ *  last, when a running timecode starts it by itself. */
+export function timecodeLook(looks: Look[], t: number): Look | null {
+  for (const l of looks) {
+    if (l.cueClock !== "timecode" || !l.cues?.length) continue;
+    const ats = l.cues.map((c) => c.at);
+    if (t >= Math.min(...ats) - 2 && t <= Math.max(...ats) + 10) return l;
+  }
+  return null;
+}
+
+/** The front light's lights (the area or group named that), which keep
+ *  faces lit. */
+export const frontLights = (show: Pick<Show, "areas" | "groups">) => [...show.areas, ...show.groups].find((g) => g.id === "front" || g.name.trim().toLowerCase() === "front light")?.fixtureIds ?? [];
 
 /** A section of a song: plays on its slides, not in the GO order. */
 export const isSection = (l: Look) => !!l.song && !!l.section;
@@ -290,6 +315,10 @@ export interface Show {
   /** The hazer, levels, looks and all off on a timetable (schedule.ts).
    *  Replaces haze.times, which older shows are read from. */
   schedule: ScheduleItem[];
+  /** Colour themes this church made (themes.ts has the seasons). */
+  themes: Theme[];
+  /** The church's own weekly service times, besides Planning Center's. */
+  serviceTimes: WeeklyService[];
 }
 
 export function emptyShow(): Show {
@@ -315,6 +344,8 @@ export function emptyShow(): Show {
     midi: {},
     output: { usb: true, net: [] },
     schedule: [],
+    themes: [],
+    serviceTimes: [],
   };
 }
 
@@ -341,7 +372,7 @@ export function readShow(raw: unknown): Show {
         ...(Array.isArray(l.cues) && l.cues.length
           ? { cues: l.cues.filter((c) => c && typeof c.at === "number" && typeof c.lookId === "string").map((c) => ({ at: Math.max(0, c.at), lookId: c.lookId, ...(typeof c.fade === "number" ? { fade: Math.max(0, Math.min(30, c.fade)) } : {}) })) }
           : {}),
-        ...(l.cueClock === "media" || l.cueClock === "audio" ? { cueClock: l.cueClock } : {}),
+        ...(l.cueClock === "media" || l.cueClock === "audio" || l.cueClock === "timecode" ? { cueClock: l.cueClock } : {}),
         ...(l.midi && typeof l.midi.note === "number" ? { midi: l.midi } : {}),
         ...(typeof l.song === "string" && l.song ? { song: l.song } : {}),
         ...(typeof l.section === "string" && l.section ? { section: l.section } : {}),
@@ -369,6 +400,8 @@ export function readShow(raw: unknown): Show {
       usb: r.output.usb !== false,
       net: Array.isArray(r.output.net) ? r.output.net.filter((o) => o && o.id && (o.kind === "artnet" || o.kind === "sacn")) : [],
     };
+  if (Array.isArray(r.serviceTimes)) s.serviceTimes = r.serviceTimes.filter((w) => w && w.id && Array.isArray(w.days) && typeof w.at === "string" && typeof w.minutes === "number");
+  if (Array.isArray(r.themes)) s.themes = r.themes.filter((t) => t && t.id && t.name && Array.isArray(t.colours) && t.colours.length);
   if (Array.isArray(r.profiles)) s.profiles = r.profiles.filter((p) => p && p.id && Array.isArray(p.modes));
   if (r.room && typeof r.room.aspect === "number" && Array.isArray(r.room.things))
     s.room = { aspect: Math.max(0.5, Math.min(4, r.room.aspect)), things: r.room.things.filter((t) => t && t.id && typeof t.x === "number") };

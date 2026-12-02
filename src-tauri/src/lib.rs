@@ -31,6 +31,7 @@ mod gemini;
 mod follow;
 mod assist;
 mod midi;
+mod midisync;
 mod netmidi;
 mod ndi;
 mod obs;
@@ -550,6 +551,9 @@ pub fn run() {
             lighting::lighting_set_outputs,
             lighting::lighting_set_solo,
             lighting::lighting_export,
+            lighting::lighting_copy_save,
+            lighting::lighting_copies,
+            lighting::lighting_copy_read,
             lighting::lighting_set_deck_state,
             lighting::lighting_lightkey_projects,
             lighting::lighting_read_lightkey,

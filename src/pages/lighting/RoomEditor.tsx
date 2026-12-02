@@ -485,7 +485,7 @@ function DimmingRow({ ids, onCommit }: { ids: string[]; onCommit: () => void }) 
 }
 
 /** The folder a project is in, the way Finder names it. */
-function where(path: string): string {
+export function where(path: string): string {
   if (path.includes("/Mobile Documents/com~apple~CloudDocs")) return "iCloud Drive";
   const m = /\/Users\/[^/]+\/([^/]+)/.exec(path);
   return m ? m[1] : path;

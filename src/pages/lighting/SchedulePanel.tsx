@@ -6,7 +6,9 @@ import { useState } from "react";
 import { kindOf, modeOf, useLighting } from "../../lightingStore";
 import { switchesOnly } from "../../lib/lighting/haze";
 import { usePco } from "../../pcoStore";
-import { DAY_SHORT, describeWhen, isStretch, nextStart, type ScheduleItem, type ScheduleWhat, type ScheduleWhen } from "../../lib/lighting/schedule";
+import { DAY_SHORT, describeService, describeWhen, isStretch, nextStart, serviceOfDay, type ScheduleItem, type ScheduleWhat, type ScheduleWhen, type WeeklyService } from "../../lib/lighting/schedule";
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 import type { Show } from "../../lib/lighting/show";
 import { askConfirm } from "../../lib/dialogs";
 
@@ -41,20 +43,20 @@ function blank(show: Show): ScheduleItem {
 
 export function SchedulePanel() {
   const L = useLighting();
-  const pco = usePco();
   const { show } = L;
   const [editing, setEditing] = useState<ScheduleItem | null>(null);
   const [isNew, setIsNew] = useState(false);
-  const planMs = pco.items.filter((i) => i.type !== "header").reduce((n, i) => n + (i.length || 0) * 1000, 0) || 75 * 60_000;
-  const services = pco.serviceTimes.filter((t) => t.ts).map((t) => ({ start: t.ts, end: t.ts + planMs }));
+  const services = L.services;
   const now = Date.now();
   const save = (item: ScheduleItem) => {
-    L.updateShow((s) => ({ ...s, schedule: s.schedule.some((x) => x.id === item.id) ? s.schedule.map((x) => (x.id === item.id ? item : x)) : [...s.schedule, item] }));
+    L.updateShow((s) => ({ ...s, schedule: s.schedule.some((x) => x.id === item.id) ? s.schedule.map((x) => (x.id === item.id ? item : x)) : [...s.schedule, item] }), "changing the schedule", ["schedule"]);
     setEditing(null);
   };
   const running = new Set(L.scheduleNow.running.map((r) => r.item.id));
 
   return (
+    <>
+    <ServiceTimes />
     <section className="lx-panel">
       <div className="lx-row">
         <span className="lx-cap">Schedule</span>
@@ -84,7 +86,7 @@ export function SchedulePanel() {
               <span className="lx-muted">{describeWhen(item)}</span>
               {item.on && (() => {
                 const n = nextStart(item, services, now);
-                return <span className="lx-muted">{n ? `Next ${whenNext(n)}` : item.when.kind === "service" ? "No services coming up in Planning Center" : "Not coming up again"}</span>;
+                return <span className="lx-muted">{n ? `Next ${whenNext(n)}` : item.when.kind === "service" ? "No services coming up. Add your service times above." : "Not coming up again"}</span>;
               })()}
             </button>
             <button
@@ -92,7 +94,7 @@ export function SchedulePanel() {
               aria-checked={item.on}
               aria-label={`${describeWhat(item.what, show)} on the schedule`}
               className={`lx-switch small${item.on ? " on" : ""}`}
-              onClick={() => L.updateShow((s) => ({ ...s, schedule: s.schedule.map((x) => (x.id === item.id ? { ...x, on: !x.on } : x)) }))}
+              onClick={() => L.updateShow((s) => ({ ...s, schedule: s.schedule.map((x) => (x.id === item.id ? { ...x, on: !x.on } : x)) }), "switching a schedule entry", ["schedule"])}
             >
               <span />
             </button>
@@ -105,7 +107,7 @@ export function SchedulePanel() {
           className="lx-link danger"
           onClick={async () => {
             if (await askConfirm(`Take "${describeWhat(editing.what, show)}" off the schedule?`, "Remove")) {
-              L.updateShow((s) => ({ ...s, schedule: s.schedule.filter((x) => x.id !== editing.id) }));
+              L.updateShow((s) => ({ ...s, schedule: s.schedule.filter((x) => x.id !== editing.id) }), "deleting a schedule entry", ["schedule"]);
               setEditing(null);
             }
           }}
@@ -125,6 +127,90 @@ export function SchedulePanel() {
       })()}
       <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes.</span>
     </section>
+    </>
+  );
+}
+
+/** The services the schedule works around: Planning Center's for the plan
+ *  that's loaded, and the church's own weekly times for every other week. */
+function ServiceTimes() {
+  const L = useLighting();
+  const pco = usePco();
+  const { show } = L;
+  const [adding, setAdding] = useState<WeeklyService | null>(null);
+  const fromPlan = pco.serviceTimes.filter((t) => t.ts);
+  const save = (list: WeeklyService[], label: string) => L.updateShow((s) => ({ ...s, serviceTimes: list }), label, ["serviceTimes"]);
+  const upcoming = L.services.filter((x) => x.end > Date.now()).slice(0, 6);
+  return (
+    <section className="lx-panel">
+      <div className="lx-row">
+        <span className="lx-cap">Service times</span>
+        {!adding && (
+          <button className="lx-link" onClick={() => setAdding({ id: `svc${Date.now().toString(36)}`, days: [0], at: show.serviceTimes.length ? "11:00" : "09:00", minutes: 75 })}>
+            Add
+          </button>
+        )}
+      </div>
+      <span className="lx-muted">
+        {fromPlan.length
+          ? `From Planning Center for this plan: ${fromPlan.map((t) => new Date(t.ts).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })).join(", ")}. `
+          : "Planning Center has no service times for the plan that's loaded. "}
+        Add your usual times so the schedule works every week, plan or no plan.
+      </span>
+      {show.serviceTimes.map((w) => (
+        <div key={w.id} className="lx-row">
+          <span>{describeService(w)}</span>
+          <button className="lx-link danger" onClick={() => save(show.serviceTimes.filter((x) => x.id !== w.id), "removing a service time")}>
+            Remove
+          </button>
+        </div>
+      ))}
+      {adding && (
+        <div className="lx-sched-edit">
+          <div className="lx-days" role="group" aria-label="Days">
+            {DAY_SHORT.map((d, i) => {
+              const on = adding.days.includes(i);
+              return (
+                <button key={i} className={on ? "on" : ""} aria-pressed={on} aria-label={DAY_NAMES[i]} onClick={() => setAdding({ ...adding, days: on ? adding.days.filter((x) => x !== i) : [...adding.days, i].sort() })}>
+                  {d}
+                </button>
+              );
+            })}
+          </div>
+          <div className="lx-sched-fields">
+            <label>
+              <span className="lx-muted">Starts</span>
+              <input className="lx-input" type="time" value={adding.at} onChange={(e) => setAdding({ ...adding, at: e.target.value })} />
+            </label>
+            <label>
+              <span className="lx-muted">Runs</span>
+              <input className="lx-input tiny" type="number" min={10} max={300} value={adding.minutes} onChange={(e) => setAdding({ ...adding, minutes: Math.max(10, Math.min(300, Number(e.target.value) || 75)) })} />
+              <span className="lx-muted">minutes</span>
+            </label>
+          </div>
+          <div className="lx-row">
+            <button className="lx-btn" onClick={() => setAdding(null)}>
+              Cancel
+            </button>
+            <button
+              className="lx-btn primary"
+              disabled={!adding.days.length || !adding.at}
+              onClick={() => {
+                save([...show.serviceTimes, adding], "adding a service time");
+                setAdding(null);
+              }}
+            >
+              Add service time
+            </button>
+          </div>
+        </div>
+      )}
+      {upcoming.length > 0 && (
+        <span className="lx-muted">
+          Coming up: {upcoming.map((x) => whenNext(x.start)).join(", ")}
+        </span>
+      )}
+    </section>
   );
 }
 
@@ -136,6 +222,8 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
   const setWhen = (when: ScheduleWhen) => onChange({ ...item, when });
   const targets = [...show.areas.map((a) => ({ id: `area:${a.id}`, name: a.name })), ...show.groups.filter((g) => !show.areas.some((a) => a.name === g.name)).map((g) => ({ id: `group:${g.id}`, name: g.name }))];
   const w = item.when;
+  // The most services any one day has, so Third shows when there are three.
+  const perDay = Math.max(0, ...L.services.map((x) => serviceOfDay(L.services, x)));
   const problem =
     item.what.kind === "look" && !show.looks.some((l) => l.id === (item.what as { lookId: string }).lookId)
       ? "Pick a look."
@@ -278,7 +366,30 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
           )}
         </div>
       )}
-      {w.kind === "service" && <span className="lx-muted">Uses the service times in Planning Center.</span>}
+      {w.kind === "service" && (
+        <div className="lx-seg small wrap" role="group" aria-label="Which services">
+          <button className={!w.which?.length ? "on" : ""} aria-pressed={!w.which?.length} onClick={() => setWhen({ ...w, which: undefined })}>
+            Every service
+          </button>
+          {[1, 2, 3].slice(0, Math.max(2, perDay)).map((n) => {
+            const on = !!w.which?.includes(n);
+            return (
+              <button
+                key={n}
+                className={on ? "on" : ""}
+                aria-pressed={on}
+                onClick={() => {
+                  const next = on ? (w.which ?? []).filter((x) => x !== n) : [...(w.which ?? []), n].sort();
+                  setWhen({ ...w, which: next.length ? next : undefined });
+                }}
+              >
+                {["First", "Second", "Third"][n - 1]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {w.kind === "service" && <span className="lx-muted">Uses the service times above: Planning Center's and your own.{w.which?.length ? " First means the first service of that day." : ""}</span>}
       {!stretch && (
         <label className="lx-check">
           <input type="checkbox" checked={!!item.skipIfBusy} onChange={(e) => onChange({ ...item, skipIfBusy: e.target.checked })} /> Skip it if someone has run the lights by hand in the last 15 minutes

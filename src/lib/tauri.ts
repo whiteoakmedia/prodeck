@@ -1908,6 +1908,17 @@ export interface LightkeyFile {
 export const lightingLightkeyProjects = () => invoke<LightkeyFile[]>("lighting_lightkey_projects");
 /** A Lightkey project's bytes, read by the booth rather than the page. */
 export const lightingReadLightkey = (path: string) => invoke<ArrayBuffer>("lighting_read_lightkey", { path });
+export interface LightingCopy {
+  name: string;
+  /** Seconds since 1970. */
+  at: number;
+  label: string;
+}
+/** Keep a copy of the lighting setup before a big change. */
+export const lightingCopySave = (label: string, text: string) => invoke<void>("lighting_copy_save", { label, text });
+/** The kept copies, newest first. */
+export const lightingCopies = () => invoke<LightingCopy[]>("lighting_copies");
+export const lightingCopyRead = (name: string) => invoke<string>("lighting_copy_read", { name });
 export const lightingState = () => invoke<LightingSnapshot>("lighting_state");
 /** Fade the stage to a look over `fadeSecs`. */
 export const lightingGo = (values: [number, number][], fadeSecs: number) => invoke<void>("lighting_go", { values, fadeSecs });

@@ -1153,7 +1153,9 @@ To get going:
 
 **Import patch list** reads the tab or comma separated list most lighting apps export, Lightkey's included. If it names lights ProDeck doesn't know, **Find them** looks them up in the libraries.
 
-**Change** on a light type (or **Change what it is** for one light in the room plan) fixes a light patched as the wrong model. It keeps its address, place and looks.`,
+**Change** on a light type (or **Change what it is** for one light in the room plan) fixes a light patched as the wrong model. It keeps its address, place and looks.
+
+**Test each light** (at the bottom of Lights) turns everything off, then flashes one light at a time in white with its name, universe and address. Moving lights point straight down. Mark any that **didn't light**, and the list at the end says what to check. Turn on **Go on by itself** to walk the rig hands free.`,
     related: ["lighting-room", "lighting-start"],
   },
   {
@@ -1189,7 +1191,7 @@ Every output carries the same 512 channels.
     id: "lighting-run",
     group: "Lighting",
     title: "Running lights on Sunday",
-    aliases: ["go button", "next look", "blackout", "service over", "house lights up", "change a light during the service", "live changes"],
+    aliases: ["go button", "next look", "blackout", "service over", "house lights up", "change a light during the service", "live changes", "rehearse", "practice the service", "preview the service"],
     body: `**Lighting, Run** is all a volunteer needs.
 - **Tap a look** to fade to it, or press **GO** (or the space bar) for the next one in the list.
 - **All lights** and the area sliders turn whole areas up and down.
@@ -1197,14 +1199,16 @@ Every output carries the same 512 channels.
 - **Tap lights** on the stage to change them on top of the look. They stay changed until **Clear live changes**.
 - **Hold for blackout** takes everything dark while held. **Service over** brings the house up and the stage down.
 
-If ProDeck restarts, it comes back on the look that was on.`,
+If ProDeck restarts, it comes back on the look that was on.
+
+**Rehearse the service** (above the looks) walks the plan on screen only: every item, and each part of each song in its arrangement order, with the look that plays there. The stage doesn't change, so it's safe during a service. It flags faces left dark, looks with nothing lit, and songs with no looks yet. Use the arrow keys or Next and Back.`,
     related: ["lighting-build", "lighting-schedule"],
   },
   {
     id: "lighting-build",
     group: "Lighting",
     title: "Making looks",
-    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song"],
+    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song", "undo", "colour theme", "christmas colours", "recolour", "lightkey looks", "import lightkey cues", "timecode", "midi clock"],
     body: `**Lighting, Build:** pick lights on the stage or with the group buttons, then use **Colour**, **Brightness**, **Move**, **Beam** and **Effect**. Name the look and **Save look**.
 
 - **Live:** the stage shows only the look you're making, starting from black. **Preview only:** the stage isn't touched and the picture shows the look. During a service Build starts in Preview only.
@@ -1215,8 +1219,12 @@ If ProDeck restarts, it comes back on the look that was on.`,
 - **Songs hold their looks.** A song's own look plays when the plan reaches it; its parts (Verse, Chorus, Bridge) play on that song's slides and sit under it in Build and on its tile in Run, out of the GO order. Next time the song is in a plan its looks come back, and drafting leaves it alone unless you ask to redo it.
 - Drafts keep one colour per song and always keep the front light on the people on stage. A look you make yourself can be as dark as you like.
 - **Sequences:** under **Then**, **Make this a sequence** adds timed cues: at each time, another look plays (with its own fade, or one you set). Times count from when the look starts, however it was started, or follow the video or audio playing in ProPresenter, so jumping the media back or forward lands on the right cue. With the media playing, **Add one at ProPresenter's time now** catches the moment. Run shows the sequence while it plays, with **Stop**; tapping any other look ends it.
+- **Timecode:** a sequence can follow MIDI timecode from backing tracks (MultiTracks Playback, Ableton). Times are hours:minutes:seconds; with Follow on it starts by itself when the timecode reaches its first cue. **Add one at the timecode now** catches a moment while the tracks play. A MIDI clock from the tracks sets the tempo for effects.
 - **Drafting from the plan:** add a note to any song or moment (it wins for that item), and pick fade times from item to item and between a song's parts. Each draft's fade can be changed before you add it.
-- **Deleting:** pick a look, then **Delete this look** under Save look. Deleting a song asks whether its parts go too. To delete several, tap **Select** at the top of the list, tick them (a song brings its parts), then **Delete**. Save a copy in **Setup, Backup** first if you might want them back.`,
+- **Deleting:** pick a look, then **Delete this look** under Save look. Deleting a song asks whether its parts go too. To delete several, tap **Select** at the top of the list, tick them (a song brings its parts), then **Delete**. **Undo** at the top of the list (or Command Z) takes it back.
+- **Undo** takes back the last changes to looks: saving, deleting, moving, drafting, new colours. ProDeck also keeps a copy of everything before big changes and at the start of each day; **Setup, Backup** lists them with **Put back**.
+- **Colours:** tap **Select**, tick looks (or a whole song), then **Colours**. Pick a season (Christmas, Advent, Lent, Easter, Pentecost) or **Make your own**. Each look keeps which lights are on and how bright; its main colour becomes the theme's first. Faces and whites stay as they are. Drafting from the plan can use a theme too.
+- **Bring in looks from Lightkey** reads a Lightkey project: every cue becomes a look, with its fade, effects and MIDI note, matched to your lights by name or address. A Lightkey sequence becomes a look that plays its steps and starts over. Check moving light positions afterwards.`,
     related: ["lighting-effects", "lighting-movers", "lighting-run"],
   },
   {
@@ -1249,12 +1257,13 @@ In **Build, Move**:
     id: "lighting-schedule",
     group: "Lighting",
     title: "The lighting schedule",
-    aliases: ["schedule house lights", "lights on a timer", "hazer schedule", "turn lights off at night", "automatic lights"],
+    aliases: ["schedule house lights", "lights on a timer", "hazer schedule", "turn lights off at night", "automatic lights", "two services", "multiple services", "second service", "service times"],
     body: `**Setup, Schedule** runs things by themselves, on this computer, whichever page is open.
 
 - **Lights at a level** or the **Hazer** for a stretch of time: house lights at 60% on Sunday mornings, or the hazer from 20 minutes before each service until 15 after.
 - **Play a look** or **All lights off** at a moment: walk in 15 minutes before each service, everything off at 11 PM.
-- **When:** every week on chosen days, around each service (from Planning Center's service times), or one date.
+- **When:** every week on chosen days, around each service, or one date. Around a service can be **every service** or only the **first**, **second** or **third** of the day, so the hazer can run for the late service only.
+- **Service times:** Planning Center's for the plan that's loaded, plus your own weekly times (**Service times, Add**), so the schedule works every week whether or not a plan is ready. A Planning Center time within 45 minutes of one of yours counts as the same service.
 - Looks and all off can **skip it if someone has run the lights by hand** in the last 15 minutes.
 
 Run shows what's on now and what's next.`,

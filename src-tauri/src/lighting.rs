@@ -856,6 +856,80 @@ pub fn lighting_export(app: tauri::AppHandle, text: String) -> Result<String, St
     Ok(path.display().to_string())
 }
 
+/// Automatic copies of the lighting setup, kept before big changes (redoing
+/// songs, deleting looks, bringing looks in, a new colour theme) so any of
+/// them can be put back. The newest 20 are kept.
+fn copies_dir() -> std::path::PathBuf {
+    crate::settings::data_dir().join("lighting-copies")
+}
+
+#[derive(serde::Serialize)]
+pub struct LightingCopy {
+    pub name: String,
+    /// Seconds since 1970, from the file name.
+    pub at: u64,
+    pub label: String,
+}
+
+/// A copy's file name: the time, then what was about to change.
+fn copy_name(at: u64, label: &str) -> String {
+    let clean: String = label.chars().filter(|c| c.is_alphanumeric() || *c == ' ').take(60).collect();
+    format!("{at}-{}.json", clean.trim().replace(' ', "_"))
+}
+
+fn read_copy_name(name: &str) -> Option<LightingCopy> {
+    let stem = name.strip_suffix(".json")?;
+    let (at, label) = stem.split_once('-')?;
+    Some(LightingCopy { name: name.to_string(), at: at.parse().ok()?, label: label.replace('_', " ") })
+}
+
+#[tauri::command]
+pub fn lighting_copy_save(label: String, text: String) -> Result<(), String> {
+    let dir = copies_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    crate::settings::write_text_atomic(&dir.join(copy_name(at, &label)), &text)?;
+    let mut all = lighting_copies();
+    if all.len() > 20 {
+        for c in all.drain(20..) {
+            let _ = std::fs::remove_file(dir.join(c.name));
+        }
+    }
+    Ok(())
+}
+
+/// The copies, newest first.
+#[tauri::command]
+pub fn lighting_copies() -> Vec<LightingCopy> {
+    let Ok(rd) = std::fs::read_dir(copies_dir()) else { return vec![] };
+    let mut out: Vec<LightingCopy> = rd.flatten().filter_map(|e| read_copy_name(&e.file_name().to_string_lossy())).collect();
+    out.sort_by(|a, b| b.at.cmp(&a.at).then(b.name.cmp(&a.name)));
+    out
+}
+
+#[tauri::command]
+pub fn lighting_copy_read(name: String) -> Result<String, String> {
+    if read_copy_name(&name).is_none() || name.contains('/') || name.contains("..") {
+        return Err("That copy isn't one ProDeck kept.".into());
+    }
+    std::fs::read_to_string(copies_dir().join(name)).map_err(|e| format!("That copy couldn't be read: {e}"))
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use super::*;
+    #[test]
+    fn copy_names_round_trip() {
+        let n = copy_name(1_764_000_000, "Before deleting 3 looks!");
+        assert_eq!(n, "1764000000-Before_deleting_3_looks.json");
+        let c = read_copy_name(&n).unwrap();
+        assert_eq!(c.at, 1_764_000_000);
+        assert_eq!(c.label, "Before deleting 3 looks");
+        assert!(read_copy_name("notes.txt").is_none());
+        assert!(read_copy_name("abc-x.json").is_none());
+    }
+}
+
 /// Build's Live mode: only the look being built goes out, from black.
 #[tauri::command]
 pub fn lighting_set_solo(on: bool, state: tauri::State<'_, LightingState>) {

@@ -14,15 +14,20 @@ import { StageView } from "./lighting/StageView";
 import { AimDial } from "./lighting/AimDial";
 import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
+import { Rehearse } from "./lighting/Rehearse";
+import { TestLights } from "./lighting/TestLights";
+import { LightkeyLooks } from "./lighting/LightkeyLooks";
+import { ThemePick } from "./lighting/ThemePick";
 import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
-import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, ppGet, type Json } from "../lib/tauri";
+import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingCopies, lightingCopyRead, lightingExport, ppGet, type Json, type LightingCopy } from "../lib/tauri";
 import { ASKS_FOR_DARK, PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
+import { SEASONS, describeTheme } from "../lib/lighting/themes";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
 
@@ -134,6 +139,7 @@ function Run() {
   const L = useLighting();
   const { show, currentId } = L;
   const [cat, setCat] = useState<LookCategory | "All">("All");
+  const [rehearsing, setRehearsing] = useState(false);
   const cur = show.looks.find((l) => l.id === currentId);
   const next = nextLook(show.looks, currentId);
   const outline = lookOutline(show.looks);
@@ -195,7 +201,7 @@ function Run() {
                 const name = (id: string) => show.looks.find((l) => l.id === id)?.name ?? "a look";
                 return (
                   <div className="lx-seqbar" role="status">
-                    <span className="lx-cap">{L.sequence.clock === "look" ? "Sequence" : "Following ProPresenter"}</span>
+                    <span className="lx-cap">{L.sequence.clock === "look" ? "Sequence" : L.sequence.clock === "timecode" ? "Following the timecode" : "Following ProPresenter"}</span>
                     <span className="lx-strong">
                       {owner.name} <span className="lx-num lx-muted">{showTime(Math.floor(L.sequence.t))}</span>
                     </span>
@@ -304,12 +310,12 @@ function Run() {
               <div className="lx-strong">
                 Tempo <span className="lx-num">{L.tempo.bpm}</span>
               </div>
-              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
+              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
             </div>
             <div className="lx-tempo-btns">
               {L.tempo.from === "tap" && (
                 <button className="lx-link" onClick={L.clearTap}>
-                  Use the song's
+                  Stop tapping
                 </button>
               )}
               <button className="lx-btn" onClick={L.tap}>
@@ -334,6 +340,9 @@ function Run() {
               </button>
             ))}
           <span className="lx-muted lx-push">Tap a look to fade to it</span>
+          <button className="lx-link" onClick={() => setRehearsing(true)}>
+            Rehearse the service
+          </button>
         </div>
         {show.looks.length === 0 ? (
           <p className="lx-empty">No looks yet. Make your first one in Build.</p>
@@ -370,6 +379,7 @@ function Run() {
           </div>
         )}
       </section>
+      {rehearsing && <Rehearse onClose={() => setRehearsing(false)} />}
     </div>
   );
 }
@@ -660,6 +670,7 @@ const CLOCKS: { id: CueClock; name: string }[] = [
   { id: "look", name: "From when this look starts" },
   { id: "media", name: "ProPresenter video time" },
   { id: "audio", name: "ProPresenter audio time" },
+  { id: "timecode", name: "Timecode from the tracks (MIDI)" },
 ];
 
 /** Build: a sequence of timed cues inside a look. Each cue plays another
@@ -677,6 +688,10 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
     setCues([...cues, { at: Math.round(at * 10) / 10, lookId: after && after.at >= at ? after.lookId : pick.id }]);
   };
   const addNow = async () => {
+    if (clock === "timecode") {
+      if (L.timecode === null) return setMsg("No timecode is coming in. Start the tracks, and check the MIDI input in Settings.");
+      return add(L.timecode);
+    }
     try {
       const t = await ppGet(`transport/${clock === "audio" ? "audio" : "presentation"}/time`);
       if (typeof t !== "number") throw new Error();
@@ -760,14 +775,17 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
         </button>
         {clock !== "look" && (
           <button className="lx-chip" onClick={() => void addNow()}>
-            Add one at ProPresenter's time now
+            {clock === "timecode" ? "Add one at the timecode now" : "Add one at ProPresenter's time now"}
           </button>
         )}
+        {clock === "timecode" && <span className="lx-muted lx-num">{L.timecode !== null ? `Timecode ${showTime(L.timecode)}` : "No timecode coming in"}</span>}
       </div>
       <span className="lx-muted">
         {clock === "look"
           ? "Times count from when this look starts, however it's started: a tap, the plan, or a slide. Then, if set, counts from the end of the sequence. Save look to keep the cues."
-          : "Times follow the media that's playing when this look starts, so jumping it back or forward lands on the right cue. The sequence ends when that media is replaced or stops for half a minute; Then, if set, counts from there. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
+          : clock === "timecode"
+            ? "Times are the tracks' timecode (hours:minutes:seconds). With Follow on, the sequence starts by itself when the timecode reaches its first cue, and stays on the timecode when the tracks jump. It ends when the timecode has stopped for half a minute. Save look to keep the cues."
+            : "Times follow the media that's playing when this look starts, so jumping it back or forward lands on the right cue. The sequence ends when that media is replaced or stops for half a minute; Then, if set, counts from there. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
       </span>
       {msg && <span className="lx-err">{msg}</span>}
     </div>
@@ -817,7 +835,7 @@ function DeleteLook({ look }: { look: Look }) {
     <div className="lx-delete-song" role="group" aria-label={`Delete ${look.name}`}>
       <span className="lx-strong">Delete {look.name}?</span>
       <span className="lx-muted">
-        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. This can't be undone.{scheduleNote(L.show, [look.id, ...parts.map((p) => p.id)])}
+        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. Undo brings it back.{scheduleNote(L.show, [look.id, ...parts.map((p) => p.id)])}
       </span>
       <button className="lx-btn danger" onClick={() => L.deleteLooks([look.id, ...parts.map((p) => p.id)])}>
         Delete the song and its parts
@@ -872,6 +890,9 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
     }
   };
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
+  const [themeId, setThemeId] = useState("");
+  const themes = [...SEASONS, ...L.show.themes];
+  const theme = themes.find((t) => t.id === themeId);
   const [fadeItems, setFadeItems] = useState<number | null>(3);
   const [fadeParts, setFadeParts] = useState<number | null>(1);
   // Songs that already have looks keep them: their looks come back on their own.
@@ -883,7 +904,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
     try {
       const designed = await designPlan(
         items.map((i) => ({ title: i.title, type: i.type, description: i.description, bpm: i.bpm, sections: i.sections, ask: asks[i.id] })),
-        direction,
+        theme ? `${direction.trim()}${direction.trim() ? ". " : ""}Colours for this service: ${describeTheme(theme)}. Use them for the songs' main colours.` : direction,
         L.show,
         RIG_HELPERS,
         (body) => assistComplete(body as Json),
@@ -949,6 +970,17 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
             </div>
             <span className="lx-cap">The whole service</span>
             <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the whole service" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            <label className="lx-row lx-plan-theme">
+              <span className="lx-muted">Colours</span>
+              <select className="lx-select" value={themeId} onChange={(e) => setThemeId(e.target.value)}>
+                <option value="">Let it choose</option>
+                {themes.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}: {describeTheme(t).replace(/ \(#[0-9a-f]{6}\)/g, "")}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span className="lx-cap">Each song or moment</span>
             <ul className="lx-plan-items">
               {toDraft.map((i) => {
@@ -1067,6 +1099,29 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
 function BackupPanel() {
   const L = useLighting();
   const [msg, setMsg] = useState("");
+  const [copies, setCopies] = useState<LightingCopy[] | null>(null);
+  const refreshCopies = () =>
+    IS_WEB_CLIENT
+      ? Promise.resolve()
+      : lightingCopies()
+          .then(setCopies)
+          .catch(() => setCopies([]));
+  useEffect(() => {
+    void refreshCopies();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const putBack = async (c: LightingCopy) => {
+    try {
+      const next = readShow(JSON.parse(await lightingCopyRead(c.name)));
+      const when = new Date(c.at * 1000).toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" });
+      if (!(await askConfirm(`Put back the copy from ${when} (${c.label.toLowerCase()}): ${next.fixtures.length} lights and ${next.looks.length} looks? What's here now is kept as a copy first.`, "Put back"))) return;
+      await L.saveCopy("Before putting back a copy");
+      L.updateShow(() => next, "putting back a copy");
+      setMsg(`Put back: ${next.fixtures.length} lights, ${next.looks.length} looks. Undo in Build takes it back again.`);
+      void refreshCopies();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    }
+  };
   const addRef = useRef<HTMLInputElement>(null);
   const allRef = useRef<HTMLInputElement>(null);
   const read = async (f: File) => {
@@ -1134,7 +1189,8 @@ function BackupPanel() {
           if (!f) return;
           try {
             const r = mergeLooks(L.show, await read(f));
-            L.updateShow(() => r.show);
+            if (r.added.length >= 3) void L.saveCopy(`Before adding ${r.added.length} looks from a file`);
+            L.updateShow(() => r.show, "adding looks from a file", ["looks"]);
             setMsg(
               [
                 r.added.length ? `Added ${r.added.length === 1 ? "1 look" : `${r.added.length} looks`}: ${r.added.join(", ")}.` : "No looks in that file use lights in this rig.",
@@ -1161,8 +1217,10 @@ function BackupPanel() {
           try {
             const next = readShow(await read(f));
             if (!next.fixtures.length && !next.looks.length) throw new Error("That file has no lights or looks in it.");
-            if (!(await askConfirm(`Replace this lighting setup with the file's ${next.fixtures.length} lights and ${next.looks.length} looks? Export first if you might want this one back.`, "Replace"))) return;
-            L.updateShow(() => next);
+            if (!(await askConfirm(`Replace this lighting setup with the file's ${next.fixtures.length} lights and ${next.looks.length} looks? A copy of this one is kept below.`, "Replace"))) return;
+            await L.saveCopy("Before replacing everything");
+            L.updateShow(() => next, "replacing everything");
+            void refreshCopies();
             setMsg(`Replaced: ${next.fixtures.length} lights, ${next.looks.length} looks.`);
           } catch (err) {
             setMsg(err instanceof Error ? err.message : String(err));
@@ -1170,6 +1228,29 @@ function BackupPanel() {
         }}
       />
       {msg && <p className="lx-muted">{msg}</p>}
+      {!IS_WEB_CLIENT && (
+        <>
+          <span className="lx-cap">Copies kept on this computer</span>
+          <span className="lx-muted">ProDeck keeps one at the start of each day and before big changes: deleting looks, redoing songs, bringing looks in, new colours. The newest 20 are kept.</span>
+          {copies === null ? null : copies.length === 0 ? (
+            <span className="lx-muted">None yet.</span>
+          ) : (
+            <ul className="lx-copies">
+              {copies.map((c) => (
+                <li key={c.name} className="lx-row">
+                  <span>
+                    <span className="lx-strong">{c.label}</span>
+                    <span className="lx-muted">{new Date(c.at * 1000).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                  </span>
+                  <button className="lx-btn" onClick={() => void putBack(c)}>
+                    Put back
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -1198,7 +1279,22 @@ function Build() {
   const [planDraft, setPlanDraft] = useState(false);
   const [openSongs, setOpenSongs] = useState<Set<string>>(new Set());
   const [picking, setPicking] = useState<Set<string> | null>(null);
+  const [theming, setTheming] = useState<string[] | null>(null);
+  const [lightkey, setLightkey] = useState(false);
+  const [done, setDone] = useState("");
   const [note, setNote] = useState("");
+  // Cmd or Ctrl Z, when not typing, is Undo.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && !t.isContentEditable) {
+        e.preventDefault();
+        L.undo();
+      }
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
   const pco = usePco();
   const { status } = useProDeck();
   const pro = activePresentation(status).name;
@@ -1245,12 +1341,25 @@ function Build() {
       <nav className="lx-looklist" aria-label="Looks">
         <div className="lx-looklist-head">
           <span className="lx-cap">Looks, in service order</span>
+          {L.undoLabel && !picking && (
+            <button className="lx-link" title={`Undo ${L.undoLabel}`} onClick={L.undo}>
+              Undo
+            </button>
+          )}
           {show.looks.length > 0 && (
             <button className="lx-link" onClick={() => setPicking(picking ? null : new Set())}>
               {picking ? "Done" : "Select"}
             </button>
           )}
         </div>
+        {done && (
+          <div className="lx-notice">
+            <span>{done}</span>
+            <button className="lx-link" onClick={() => setDone("")}>
+              OK
+            </button>
+          </div>
+        )}
         {(() => {
           const outline = lookOutline(show.looks);
           // Ticking a song ticks its parts with it.
@@ -1323,17 +1432,20 @@ function Build() {
         })()}
         {picking ? (
           <div className="lx-picked-bar">
-            <span className="lx-muted">{picking.size === 0 ? "Tick the looks to delete. A song brings its parts." : picking.size === 1 ? "1 look ticked" : `${picking.size} looks ticked`}</span>
+            <span className="lx-muted">{picking.size === 0 ? "Tick looks to recolour or delete. A song brings its parts." : picking.size === 1 ? "1 look ticked" : `${picking.size} looks ticked`}</span>
             <div className="lx-row">
               <button className="lx-link" onClick={() => setPicking(picking.size === show.looks.length ? new Set() : new Set(show.looks.map((l) => l.id)))}>
                 {picking.size === show.looks.length ? "Untick all" : "Tick all"}
+              </button>
+              <button className="lx-btn" disabled={!picking.size} onClick={() => setTheming([...picking])}>
+                Colours
               </button>
               <button
                 className="lx-btn danger"
                 disabled={!picking.size}
                 onClick={async () => {
                   const n = picking.size;
-                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? This can't be undone. Setup, Backup saves a copy first.${scheduleNote(show, [...picking])}`, n === 1 ? "Delete" : `Delete ${n}`))) return;
+                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? Undo brings ${n === 1 ? "it" : "them"} back, and a copy is kept in Setup, Backup.${scheduleNote(show, [...picking])}`, n === 1 ? "Delete" : `Delete ${n}`))) return;
                   L.deleteLooks([...picking]);
                   setPicking(null);
                 }}
@@ -1350,10 +1462,28 @@ function Build() {
             <button className="lx-link" onClick={() => setPlanDraft(true)}>
               Draft looks from the plan
             </button>
+            {!IS_WEB_CLIENT && (
+              <button className="lx-link" onClick={() => setLightkey(true)}>
+                Bring in looks from Lightkey
+              </button>
+            )}
           </>
         )}
       </nav>
       {planDraft && <PlanDraft onClose={() => setPlanDraft(false)} />}
+      {lightkey && <LightkeyLooks onClose={() => setLightkey(false)} />}
+      {theming && (
+        <ThemePick
+          ids={theming}
+          onClose={(msg) => {
+            setTheming(null);
+            if (msg) {
+              setDone(msg);
+              setPicking(null);
+            }
+          }}
+        />
+      )}
 
       <section className="lx-build-mid">
         <div className="lx-pickbar">
@@ -2082,13 +2212,20 @@ function Setup() {
 
   return (
     <div className="lx-setup-wrap">
-      <nav className="lx-seg lx-setup-tabs" aria-label="Setup sections">
-        {SETUP_PARTS.map((p) => (
-          <button key={p.id} className={part === p.id ? "on" : ""} aria-pressed={part === p.id} onClick={() => pickPart(p.id)}>
-            {p.name}
+      <div className="lx-setup-top">
+        <nav className="lx-seg lx-setup-tabs" aria-label="Setup sections">
+          {SETUP_PARTS.map((p) => (
+            <button key={p.id} className={part === p.id ? "on" : ""} aria-pressed={part === p.id} onClick={() => pickPart(p.id)}>
+              {p.name}
+            </button>
+          ))}
+        </nav>
+        {L.undoLabel && (
+          <button className="lx-link" onClick={L.undo}>
+            Undo {L.undoLabel}
           </button>
-        ))}
-      </nav>
+        )}
+      </div>
       {part === "lights" && (
         <div className="lx-setup-col">
         <section className="lx-panel">
@@ -2214,6 +2351,7 @@ function Setup() {
           )}
         </section>
         {show.fixtures.some((f) => moves(f)) && <MoversPanel />}
+        {show.fixtures.length > 0 && <TestLights />}
         </div>
       )}
       {part === "room" &&

@@ -24,17 +24,20 @@ import {
   lightingState,
   loadLighting,
   saveLighting,
+  lightingCopySave,
+  lightingCopies,
   type LightingSnapshot,
   ppGet,
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, groupKey, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
-import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
+import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeNow, hazeValue } from "./lib/lighting/haze";
-import { firedBetween, nextStart, runningNow, type ScheduleItem } from "./lib/lighting/schedule";
+import { allServices, firedBetween, nextStart, runningNow, type ScheduleItem, type Service } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
 
@@ -78,7 +81,8 @@ export const moves = (f: PatchedFixture) => !!modeOf(f)?.channels.some((c) => c.
 
 interface LightingStore {
   show: Show;
-  updateShow: (fn: (s: Show) => Show) => void;
+  /** With a label, Undo can take it back ("changing the schedule"). */
+  updateShow: (fn: (s: Show) => Show, label?: string, keys?: (keyof Show)[]) => void;
   snapshot: LightingSnapshot | null;
   watchOutput: () => () => void;
 
@@ -99,8 +103,13 @@ interface LightingStore {
   serviceOver: () => void;
   haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
   /** Beats a minute effects follow: tapped, else the live song's, else 72. */
-  tempo: { bpm: number; from: "tap" | "song" | "default" };
+  tempo: { bpm: number; from: "tap" | "clock" | "song" | "default" };
+  /** Seconds of MIDI timecode from a backing-track rig, while it runs. */
+  timecode: number | null;
   /** What the schedule is doing now and next. */
+  /** Every service a week either side of now, Planning Center's and the
+   *  church's own. */
+  services: Service[];
   scheduleNow: { running: { item: ScheduleItem; end: number }[]; next: { item: ScheduleItem; at: number } | null; skipped: { id: string; at: number } | null };
   /** The playing look's effects, by name, unless stopped. */
   effectsRunning: string[];
@@ -191,6 +200,22 @@ interface LightingStore {
   updateRoom: (fn: (r: Room) => Room) => void;
   /** Bring the room layout across from a Lightkey project file. */
   importLightkey: (file: ArrayBuffer) => { placed: number; parked: number; missing: string[] };
+  /** A Lightkey project's cues and looks, for picking which to bring in. */
+  readLightkeyLooks: (file: ArrayBuffer) => LightkeyLook[];
+  addLightkeyLooks: (found: LightkeyLook[]) => number;
+
+  /** Take back the last change to the looks (and a few others). */
+  undo: () => void;
+  /** What Undo would take back ("deleting 3 looks"), or null. */
+  undoLabel: string | null;
+  /** Keep a copy of the whole setup on this computer before a big change. */
+  saveCopy: (label: string) => Promise<void>;
+  /** Put these looks in a theme's colours. */
+  recolour: (ids: string[], theme: Theme) => number;
+  /** Setup's light test: just this light on (at `level`), or none. */
+  testLight: (id: string | null, level?: number) => void;
+  /** What the lights would show for these values, for previews. */
+  frameOf: (values: Record<string, FixtureValues>) => number[];
 }
 
 const Ctx = createContext<LightingStore | null>(null);
@@ -252,14 +277,45 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const showRef = useRef(show);
   showRef.current = show;
 
+  // Undo: what the last few changes replaced, newest last. Each keeps only
+  // the parts of the show it changed, so taking back a deleted look doesn't
+  // also take back an area slider moved since.
+  const [undoStack, setUndoStack] = useState<{ label: string; before: Partial<Show>; at: number }[]>([]);
+  const remember = (label: string, keys: (keyof Show)[] = ["looks"]) => {
+    const cur = showRef.current;
+    const before = Object.fromEntries(keys.map((k) => [k, cur[k]])) as Partial<Show>;
+    setUndoStack((st) => {
+      const last = st[st.length - 1];
+      // The steps of one change (typing, nudging) are one Undo.
+      if (last && last.label === label && Date.now() - last.at < 2000) return st;
+      return [...st.slice(-29), { label, before, at: Date.now() }];
+    });
+  };
+  // Copies on disk before big changes, so they can be put back even after
+  // a restart (Setup, Backup lists them).
+  const loadedRef = useRef(false);
+  loadedRef.current = loaded;
+  const saveCopy = async (label: string) => {
+    if (IS_WEB || !loadedRef.current) return;
+    await lightingCopySave(label, JSON.stringify(showRef.current)).catch(() => {});
+  };
+
   // Load once. A file that won't read keeps the empty show in memory and is
   // never saved over (loaded stays false), so nothing on disk is lost.
   useEffect(() => {
     if (IS_WEB) return;
     loadLighting()
       .then((raw) => {
-        setShow(readShow(raw));
+        const read = readShow(raw);
+        setShow(read);
         setLoaded(true);
+        // A copy at the start of each day, whatever changes after.
+        if (read.fixtures.length || read.looks.length)
+          lightingCopies()
+            .then((cs) => {
+              if (!cs.length || Date.now() / 1000 - cs[0].at > 20 * 3600) return lightingCopySave("Start of the day", JSON.stringify(read));
+            })
+            .catch(() => {});
       })
       .catch(() => {});
   }, []);
@@ -333,10 +389,12 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     progFrame.current = requestAnimationFrame(() => lightingSetProgrammer(previewing ? [] : toChannels(programmer)).catch(() => {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [programmer, byId, previewing]);
+  // Setup's light test shows one light at a time, from black, like Build's Live.
+  const [testing, setTesting] = useState(false);
   useEffect(() => {
     if (IS_WEB) return;
-    lightingSetSolo(buildOpen && buildMode === "live").catch(() => {});
-  }, [buildOpen, buildMode]);
+    lightingSetSolo(testing || (buildOpen && buildMode === "live")).catch(() => {});
+  }, [buildOpen, buildMode, testing]);
 
   // The schedule and the hazer, checked every 10 seconds.
   useEffect(() => {
@@ -345,9 +403,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   }, []);
   const pco = usePco();
   const planMs = pco.items.filter((i) => i.type !== "header").reduce((n, i) => n + (i.length || 0) * 1000, 0) || 75 * 60_000;
-  const services = pco.serviceTimes.filter((t) => t.ts).map((t) => ({ start: t.ts, end: t.ts + planMs }));
-  const hazers = show.fixtures.filter((f) => kindOf(f) === "haze");
   const now = Date.now();
+  // Planning Center's service times, and the church's own weekly ones.
+  const services = allServices(
+    pco.serviceTimes.filter((t) => t.ts).map((t) => ({ start: t.ts, end: t.ts + planMs })),
+    show.serviceTimes,
+    now,
+  );
+  const hazers = show.fixtures.filter((f) => kindOf(f) === "haze");
   const hazeRun = show.schedule.filter((x) => x.what.kind === "haze").map((x) => runningNow(x, services, now)).find(Boolean) ?? null;
   const hz = hazeNow(now, hazeRun, hazeManual);
 
@@ -430,9 +493,18 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     };
   }, [watching]);
 
-  // Tempo for effects: tapped beats the song; the song beats the default.
+  // Tempo for effects: tapped beats the tracks rig's MIDI clock, which
+  // beats the song's tempo in the plan, which beats the default.
+  const [clockBpm, setClockBpm] = useState<{ bpm: number; at: number } | null>(null);
+  const clockLive = clockBpm && now - clockBpm.at < 5000 ? clockBpm.bpm : null;
   const songBpm = pco.items.find((i) => i.id === pco.liveItemId)?.bpm;
-  const tempo = tapBpm ? { bpm: tapBpm, from: "tap" as const } : songBpm ? { bpm: songBpm, from: "song" as const } : { bpm: 72, from: "default" as const };
+  const tempo = tapBpm
+    ? { bpm: tapBpm, from: "tap" as const }
+    : clockLive
+      ? { bpm: Math.round(clockLive), from: "clock" as const }
+      : songBpm
+        ? { bpm: songBpm, from: "song" as const }
+        : { bpm: 72, from: "default" as const };
   const sendLookEffects = (look: Look | null | undefined) => {
     if (IS_WEB) return;
     lightingSetEffects("look:", look ? toEngine(look.effects, byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
@@ -474,6 +546,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setFollowOn(null);
   };
   const deleteLooks = (ids: string[]) => {
+    const what = ids.length === 1 ? `deleting ${showRef.current.looks.find((l) => l.id === ids[0])?.name ?? "a look"}` : `deleting ${ids.length} looks`;
+    void saveCopy(`Before ${what}`);
+    remember(what);
     setShow((s) => ({ ...s, looks: removeLooks(s.looks, ids) }));
     if (editingId && ids.includes(editingId)) {
       setEditingId(null);
@@ -484,7 +559,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const armThen = (look: Look) => {
     if (!look.then) return;
     const target = look.then.lookId ?? nextLook(showRef.current.looks, look.id)?.id ?? null;
-    if (!target || target === look.id) return;
+    // Only a sequence may start itself again (a loop, as Lightkey's do).
+    if (!target || (target === look.id && !look.cues?.length)) return;
     const at = Date.now() + look.then.after * 1000;
     followTimer.current = setTimeout(() => goRef.current(target, "auto"), look.then.after * 1000);
     setFollowOn({ lookId: target, at });
@@ -514,6 +590,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [sequence, setSequence] = useState<{ ownerId: string; idx: number; t: number; clock: CueClock; startedAt: number } | null>(null);
   const seqRef = useRef(sequence);
   seqRef.current = sequence;
+  // The tracks rig's MIDI timecode: its last reading and when it came.
+  const tcRef = useRef<{ t: number; at: number } | null>(null);
+  const [timecode, setTimecode] = useState<number | null>(null);
+  const lastTcLook = useRef<string | null>(null);
   const blackoutRef = useRef(blackout);
   blackoutRef.current = blackout;
   // The runner calls the latest go (fixtures, tempo), not the one from when
@@ -540,7 +620,15 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const owner = showRef.current.looks.find((l) => l.id === sq.ownerId);
       if (!owner?.cues?.length) return setSequence(null);
       let t = (Date.now() - sq.startedAt) / 1000;
-      if (sq.clock !== "look") {
+      if (sq.clock === "timecode") {
+        // MIDI timecode: between its updates the clock runs on; held when
+        // it pauses; over after half a minute without it.
+        const tc = tcRef.current;
+        const age = tc ? Date.now() - tc.at : Infinity;
+        if (age > 30_000) return Date.now() - sq.startedAt > 30_000 ? end(owner) : undefined;
+        if (age > 1000) return;
+        t = tc!.t + age / 1000;
+      } else if (sq.clock !== "look") {
         busy = true;
         try {
           if (ticks++ % 5 === 0 || media === null) {
@@ -717,6 +805,19 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         const l = showRef.current.looks.find((x) => sameMidi(x.midi, key));
         if (l) go(l.id, "auto");
       }),
+      on<number>("midi:tempo", (bpm) => setClockBpm((p) => (p && Math.abs(p.bpm - bpm) < 0.5 && Date.now() - p.at < 2000 ? p : { bpm, at: Date.now() }))),
+      on<boolean>("midi:transport", (playing) => {
+        if (!playing) setClockBpm(null);
+      }),
+      on<number>("midi:timecode", (t) => {
+        tcRef.current = { t, at: Date.now() };
+        setTimecode((p) => (p !== null && Math.floor(p) === Math.floor(t) ? p : t));
+        // Timecode reaching a sequence's span starts it, once on the way in.
+        const l = timecodeLook(showRef.current.looks, t);
+        const entering = !!l && l.id !== lastTcLook.current;
+        lastTcLook.current = l?.id ?? null;
+        if (entering && followRef.current && seqRef.current?.ownerId !== l!.id) goRef.current(l!.id, "auto");
+      }),
     ];
     return () => offs.forEach((u) => u.then((fn) => fn()));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -740,7 +841,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
 
   const store: LightingStore = {
     show,
-    updateShow: (fn) => setShow((s) => fn(s)),
+    updateShow: (fn, label, keys) => {
+      if (label) remember(label, keys ?? (Object.keys(showRef.current) as (keyof Show)[]));
+      setShow((s) => fn(s));
+    },
     snapshot,
     watchOutput: () => {
       setWatching((n) => n + 1);
@@ -772,6 +876,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     haze: { ...hz, present: hazers.length > 0 },
     setHazeManual: (on) => setHazeManualState({ on, since: Date.now() }),
     tempo,
+    timecode: tcRef.current && now - tcRef.current.at < 3000 ? timecode : null,
     tap: () => {
       const now = Date.now();
       const next = [...taps.filter((t) => now - t < 8000), now].slice(-6);
@@ -796,6 +901,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     followOn,
     sequence: sequence ? { ownerId: sequence.ownerId, idx: sequence.idx, t: sequence.t, clock: sequence.clock } : null,
     stopSequence: () => setSequence(null),
+    services,
     scheduleNow: (() => {
       const running = show.schedule.flatMap((item) => {
         const r = runningNow(item, services, now);
@@ -834,10 +940,15 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setProgrammer(JSON.parse(JSON.stringify(values)));
       setEditEffects(effects.map((e) => ({ ...e })));
     },
-    addLooks: (looks) => setShow((s) => ({ ...s, looks: [...s.looks, ...looks] })),
+    addLooks: (looks) => {
+      if (looks.length >= 3) void saveCopy(`Before adding ${looks.length} looks`);
+      remember(looks.length === 1 ? `adding ${looks[0].name}` : `adding ${looks.length} looks`);
+      setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
+    },
     duplicateLook: (id) => {
       const src = showRef.current.looks.find((l) => l.id === id);
       if (!src) return;
+      remember(`copying ${src.name}`);
       // The copy fires only when tapped. A copy of a song's own look stands
       // alone (a song has one); a copy of a part stays in the song.
       const { song: _s, section: _p, ...plain } = JSON.parse(JSON.stringify(src)) as Look;
@@ -884,6 +995,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const base = existing ? { ...existing, ...rest, values, effects } : { id: `look${Date.now()}`, ...rest, values, effects };
       const withThen: Look = then ? { ...base, then } : (({ then: _t, ...l }) => l)(base as Look);
       const look: Look = withThen.cues?.length ? (withThen.cueClock === "look" ? (({ cueClock: _c, ...l }) => l)(withThen) : withThen) : (({ cues: _q, cueClock: _c, ...l }) => l)(withThen);
+      remember(`saving ${look.name}`);
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
       setEditingId(look.id);
       return look;
@@ -896,7 +1008,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     },
     deleteLook: (id) => deleteLooks([id]),
     deleteLooks,
-    moveLook: (id, by) => setShow((s) => ({ ...s, looks: moveInOutline(s.looks, id, by) })),
+    moveLook: (id, by) => {
+      remember("moving a look");
+      setShow((s) => ({ ...s, looks: moveInOutline(s.looks, id, by) }));
+    },
 
     teachAim: (name, ids) => {
       const positions: Aim["positions"] = {};
@@ -928,11 +1043,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
           return { ...a, positions };
         }),
       })),
-    deleteAim: (aimId) =>
+    deleteAim: (aimId) => {
+      remember("deleting an aim point", ["aims", "looks"]);
       setShow((s) => {
         const aim = s.aims.find((a) => a.id === aimId);
         return aim ? { ...s, aims: s.aims.filter((a) => a.id !== aimId), looks: bakeAim(s.looks, aim) } : s;
-      }),
+      });
+    },
     setMount: (ids, patch) =>
       setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), ...patch } } : f)) })),
 
@@ -960,6 +1077,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       // the room plan, matched by
       // address and fixture type.
       const old = new Map(showRef.current.fixtures.map((f) => [`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`, f]));
+      if (showRef.current.fixtures.length) void saveCopy("Before importing the patch list");
+      remember("importing the patch list", ["fixtures", "groups", "areas", "moved"]);
       const laidNew = autoLayout(fixtures, kindOf, moves);
       const laid = laidNew.map((f) => {
         const o = old.get(`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`);
@@ -1008,7 +1127,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       });
       return made;
     },
-    removeLights: (ids) =>
+    removeLights: (ids) => {
+      void saveCopy(`Before removing ${ids.length === 1 ? "a light" : `${ids.length} lights`}`);
+      remember(ids.length === 1 ? "removing a light" : `removing ${ids.length} lights`, ["fixtures", "groups", "areas"]);
       setShow((s) => {
         const fixtures = s.fixtures.filter((f) => !ids.includes(f.id));
         const levels = new Map(s.areas.map((a) => [a.id, a.level]));
@@ -1018,7 +1139,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
           groups: autoGroups(fixtures, kindOf, (f) => profileOf(f)?.model ?? f.profileId, moves),
           areas: autoAreas(fixtures, kindOf, moves).map((a) => ({ ...a, level: levels.get(a.id) ?? a.level })),
         };
-      }),
+      });
+    },
     adoptProfile: (ids, profile, mode) => {
       setShowProfiles([profile, ...showRef.current.profiles.filter((x) => x.id !== profile.id)]);
       setShow((s) => {
@@ -1055,8 +1177,74 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     importLightkey: (file) => {
       const layout = readLightkeyLayout(file);
       const r = applyLightkey(showRef.current.fixtures, layout, moves);
+      remember("bringing in the Lightkey room plan", ["fixtures", "room"]);
       setShow((s) => ({ ...s, fixtures: r.fixtures, room: layout.room }));
       return { placed: r.placed, parked: r.parked, missing: r.missing };
+    },
+    readLightkeyLooks: (file) => readLightkeyLooks(file, showRef.current.fixtures, modeOf),
+    addLightkeyLooks: (found) => {
+      if (!found.length) return 0;
+      const taken = Object.values(showRef.current.midi).filter((k): k is MidiKey => !!k);
+      const looks = lightkeyToLooks(found, showRef.current.looks, taken);
+      void saveCopy("Before bringing in Lightkey looks");
+      remember(found.length === 1 ? `bringing in ${found[0].name}` : `bringing in ${found.length} Lightkey looks`);
+      setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
+      return found.length;
+    },
+
+    undo: () => {
+      const last = undoStack[undoStack.length - 1];
+      if (!last) return;
+      setUndoStack((st) => st.slice(0, -1));
+      setShow((s) => ({ ...s, ...last.before }));
+      const back = last.before.looks?.find((l) => l.id === editingId);
+      if (editingId && last.before.looks) {
+        if (back) {
+          setProgrammer(JSON.parse(JSON.stringify(back.values)));
+          setEditEffects(back.effects.map((e) => ({ ...e })));
+        } else {
+          setEditingId(null);
+          setProgrammer({});
+          setEditEffects([]);
+        }
+      }
+    },
+    undoLabel: undoStack.length ? undoStack[undoStack.length - 1].label : null,
+    saveCopy,
+    recolour: (ids, theme) => {
+      const sh = showRef.current;
+      const front = new Set(frontLights(sh));
+      let n = 0;
+      const looks = sh.looks.map((l) => {
+        if (!ids.includes(l.id)) return l;
+        const r = recolourLook(l, theme, (id) => front.has(id));
+        if (r.changed) n++;
+        return r.look;
+      });
+      if (!n) return 0;
+      void saveCopy(`Before the ${theme.name} colours`);
+      remember(`the ${theme.name} colours`);
+      setShow((s) => ({ ...s, looks }));
+      const open = editingId ? looks.find((l) => l.id === editingId) : null;
+      if (open && ids.includes(open.id)) setProgrammer(JSON.parse(JSON.stringify(open.values)));
+      return n;
+    },
+    testLight: (id, level = 1) => {
+      if (!id) {
+        setTesting(false);
+        setProgrammer({});
+        return;
+      }
+      const f = byId.get(id);
+      const v: FixtureValues = { intensity: level, color: { r: 255, g: 255, b: 255 } };
+      if (f && moves(f)) Object.assign(v, aimToDmx(f.mount, { yaw: 0, tilt: 0 }));
+      setTesting(true);
+      setProgrammer({ [id]: v });
+    },
+    frameOf: (values) => {
+      const f = patchInfo(show.fixtures, modeOf).defaults.slice();
+      for (const [ch, v] of toChannels(values)) if (ch >= 1 && ch <= f.length) f[ch - 1] = v;
+      return f;
     },
   };
 
