@@ -11,7 +11,7 @@ import { onFloor } from "./PlanView";
 import { dmxToAim, mountOf } from "../../lib/lighting/aim";
 
 export function StageView({ mode, height = 500, children }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode }) {
-  const { show, snapshot, selected, setSelected, watchOutput } = useLighting();
+  const { show, snapshot, selected, setSelected, watchOutput, programmer } = useLighting();
   useEffect(() => watchOutput(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const frame = snapshot?.frame ?? [];
 
@@ -71,7 +71,7 @@ export function StageView({ mode, height = 500, children }: { mode: "run" | "pic
         return (
           <div key={f.id} className="lx-fx-wrap" style={{ left: `${pos.x * 100}%`, top: `${pos.y * 100}%` }}>
             <button
-              className={`lx-fx lx-k-${mover ? "mover" : kind}${sel ? " sel" : ""}`}
+              className={`lx-fx lx-k-${mover ? "mover" : kind}${sel ? " sel" : ""}${programmer[f.id] ? " inlook" : ""}`}
               aria-pressed={mode === "pick" ? sel : undefined}
               aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ", off"}`}
               title={`${f.name} · channel ${f.address}`}

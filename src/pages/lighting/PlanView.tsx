@@ -30,8 +30,14 @@ export function PlanView({
   placing,
   onPlace,
   onCommit,
+  names = true,
+  fitHeight = false,
 }: {
+  /** Size to the height of the box it's in (Run), not the width. */
+  fitHeight?: boolean;
   mode: "edit" | "pick" | "watch";
+  /** Each light's name under it; off on Run, where only picked ones show. */
+  names?: boolean;
   maxHeight?: number;
   /** The platform, person or label picked in "edit". */
   thingId?: string | null;
@@ -43,7 +49,7 @@ export function PlanView({
   onCommit?: () => void;
 }) {
   const L = useLighting();
-  const { show, snapshot, selected, setSelected, watchOutput } = L;
+  const { show, snapshot, selected, setSelected, watchOutput, programmer } = L;
   const room = show.room;
   useEffect(() => watchOutput(), []); // eslint-disable-line react-hooks/exhaustive-deps
   const box = useRef<HTMLDivElement>(null);
@@ -201,7 +207,7 @@ export function PlanView({
   const placed = lights.filter((l) => l.f.plan);
 
   return (
-    <div className="lx-plan-wrap" style={{ maxWidth: maxHeight * room.aspect }}>
+    <div className="lx-plan-wrap" style={fitHeight ? { height: "100%", aspectRatio: String(room.aspect), maxWidth: "100%", width: "auto" } : { maxWidth: maxHeight * room.aspect }}>
       <div
         ref={box}
         className={`lx-plan lx-plan-${mode}${placing?.length ? " placing" : ""}`}
@@ -297,7 +303,7 @@ export function PlanView({
           return (
             <div key={f.id} className="lx-pfx-wrap" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>
               <button
-                className={`lx-pfx lx-pk-${k}${sel ? " sel" : ""}`}
+                className={`lx-pfx lx-pk-${k}${sel ? " sel" : ""}${mode !== "edit" && programmer[f.id] ? " inlook" : ""}`}
                 style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${turnOf(f.mount)}deg` }}
                 aria-pressed={sel}
                 aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ""}`}
@@ -308,7 +314,7 @@ export function PlanView({
                 <span className="lx-lens" />
                 {mover && <span className="lx-pfx-front" />}
               </button>
-              <span className="lx-pfx-name">{f.name}</span>
+              {(names || sel) && <span className="lx-pfx-name">{f.name}</span>}
             </div>
           );
         })}

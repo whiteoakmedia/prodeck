@@ -21,7 +21,7 @@ import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry }
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
-import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0 } from "../lib/lighting/aim";
+import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
 
 const mountOfFx = (f: PatchedFixture) => mountOfFx0(f.mount);
@@ -178,7 +178,7 @@ function Run() {
         <div className="lx-stage-card">
           {runOn === "room" ? (
             <div className="lx-run-plan">
-              <PlanView mode="pick" maxHeight={560} />
+              <PlanView mode="pick" names={false} fitHeight />
               {overlays}
             </div>
           ) : (
@@ -534,6 +534,16 @@ function Build() {
             Look name
           </label>
           <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
+          {!selected.length && (
+            <div className="lx-pickhint">
+              <span className="lx-muted">{Object.keys(programmer).length ? `This look uses ${Object.keys(programmer).length} lights, marked on the stage. Pick some to change them.` : "Pick lights on the stage, or tap a group above, then choose what they do."}</span>
+              {Object.keys(programmer).length > 0 && (
+                <button className="lx-chip" onClick={() => L.setSelected(Object.keys(programmer))}>
+                  Pick the lights in this look
+                </button>
+              )}
+            </div>
+          )}
           <div className="lx-tabs4" role="tablist">
             {(["Colour", "Brightness", "Move", "Beam", "Effect"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
@@ -967,6 +977,13 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
 
 /* ----------------------------------------------------- Setup: movers */
 
+const FACINGS = [
+  { name: "Room", turn: 0 },
+  { name: "Left", turn: -90 },
+  { name: "Right", turn: 90 },
+  { name: "Back", turn: 180 },
+];
+
 function MoversPanel() {
   const L = useLighting();
   const movers = L.show.fixtures.filter((f) => moves(f)).sort((a, b) => a.y - b.y || a.x - b.x);
@@ -1005,75 +1022,94 @@ function MoversPanel() {
           )}
         </div>
       </div>
-      <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead>
-            <tr>
-              <th>Light</th>
-              <th>Hung</th>
-              <th>Front faces</th>
-              <th>Flip</th>
-              <th>Range</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {movers.map((f) => (
-              <tr key={f.id} className={found === f.id ? "on" : ""}>
-                <td>
-                  <span className="lx-strong">{f.name}</span>
-                  <span className="lx-muted">{profileOf(f)?.model}</span>
-                </td>
-                <td>
-                  <span className="lx-seg-sm">
-                    {(["truss", "floor"] as const).map((h) => (
-                      <button key={h} className={m(f).hang === h ? "on" : ""} aria-pressed={m(f).hang === h} onClick={() => L.setMount([f.id], { hang: h })}>
-                        {h === "truss" ? "Under a truss" : "On the floor"}
-                      </button>
-                    ))}
-                  </span>
-                </td>
-                <td>
-                  <span className="lx-seg-sm">
-                    {(["audience", "back"] as const).map((h) => (
-                      <button key={h} className={m(f).facing === h ? "on" : ""} aria-pressed={m(f).facing === h} onClick={() => L.setMount([f.id], { facing: h })}>
-                        {h === "audience" ? "The room" : "The back"}
-                      </button>
-                    ))}
-                  </span>
-                </td>
-                <td>
-                  <label className="lx-check">
-                    <input type="checkbox" checked={m(f).flipPan} onChange={(e) => L.setMount([f.id], { flipPan: e.target.checked })} /> Pan
-                  </label>
-                  <label className="lx-check">
-                    <input type="checkbox" checked={m(f).flipTilt} onChange={(e) => L.setMount([f.id], { flipTilt: e.target.checked })} /> Tilt
-                  </label>
-                </td>
-                <td className="lx-num">
-                  <input className="lx-input tiny" aria-label={`${f.name} pan range in degrees`} value={m(f).panRange} onChange={(e) => L.setMount([f.id], { panRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 540) })} />°
-                  <input className="lx-input tiny" aria-label={`${f.name} tilt range in degrees`} value={m(f).tiltRange} onChange={(e) => L.setMount([f.id], { tiltRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 270) })} />°
-                </td>
-                <td>
-                  <button className="lx-link" onClick={() => find(f)}>
-                    Find it
+      <div className="lx-movers" role="table" aria-label="Moving lights">
+        <div className="lx-mover head" role="row">
+          <span>Light</span>
+          <span>Hung</span>
+          <span>Front faces</span>
+          <span>Flip</span>
+          <span>Range</span>
+          <span />
+        </div>
+        {movers.map((f) => {
+          const t = turnOf(f.mount);
+          return (
+            <div key={f.id} className={`lx-mover${found === f.id ? " on" : ""}`} role="row">
+              <span className="lx-mover-name">
+                <span className="lx-strong">{f.name}</span>
+                <span className="lx-muted">{profileOf(f)?.model}</span>
+              </span>
+              <span className="lx-seg-sm" role="group" aria-label={`How ${f.name} is hung`}>
+                {(["truss", "floor"] as const).map((h) => (
+                  <button key={h} className={m(f).hang === h ? "on" : ""} aria-pressed={m(f).hang === h} onClick={() => L.setMount([f.id], { hang: h })}>
+                    {h === "truss" ? "Hanging" : "Floor"}
                   </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                ))}
+              </span>
+              <span className="lx-seg-sm" role="group" aria-label={`Which way ${f.name}'s front faces`}>
+                {FACINGS.map((d) => (
+                  <button key={d.name} className={Math.abs(((t - d.turn + 540) % 360) - 180) < 1 ? "on" : ""} aria-pressed={Math.abs(((t - d.turn + 540) % 360) - 180) < 1} onClick={() => L.setTurn([f.id], d.turn)}>
+                    {d.name}
+                  </button>
+                ))}
+              </span>
+              <span className="lx-seg-sm" role="group" aria-label={`Flip ${f.name}`}>
+                <button className={m(f).flipPan ? "on" : ""} aria-pressed={m(f).flipPan} onClick={() => L.setMount([f.id], { flipPan: !m(f).flipPan })}>
+                  Pan
+                </button>
+                <button className={m(f).flipTilt ? "on" : ""} aria-pressed={m(f).flipTilt} onClick={() => L.setMount([f.id], { flipTilt: !m(f).flipTilt })}>
+                  Tilt
+                </button>
+              </span>
+              <span className="lx-range">
+                <input className="lx-input tiny" inputMode="numeric" aria-label={`${f.name} pan range in degrees`} value={m(f).panRange} onChange={(e) => L.setMount([f.id], { panRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 540) })} />
+                <span className="lx-muted">°</span>
+                <input className="lx-input tiny" inputMode="numeric" aria-label={`${f.name} tilt range in degrees`} value={m(f).tiltRange} onChange={(e) => L.setMount([f.id], { tiltRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 270) })} />
+                <span className="lx-muted">°</span>
+              </span>
+              <button className={`lx-chip${found === f.id ? " on" : ""}`} onClick={() => find(f)}>
+                Find it
+              </button>
+            </div>
+          );
+        })}
       </div>
-      <p className="lx-muted">Pan and tilt range: what the light's manual gives for its full movement. Most are 540° and 270°.</p>
+      <p className="lx-muted">Range is the pan and tilt travel from the light's manual, most often 540° and 270°. If a light still goes the wrong way, flip it.</p>
     </section>
   );
 }
 
 /* ----------------------------------------------------------------- Setup */
 
+const SETUP_PARTS = [
+  { id: "lights", name: "Lights" },
+  { id: "room", name: "Room plan" },
+  { id: "connect", name: "Connections" },
+  { id: "schedule", name: "Schedule" },
+  { id: "lock", name: "Lock" },
+] as const;
+type SetupPart = (typeof SETUP_PARTS)[number]["id"];
+
 function Setup() {
   const L = useLighting();
   const { show } = L;
+  const [part, setPart] = useState<SetupPart>(() => {
+    try {
+      const saved = localStorage.getItem("lx-setup-part") as SetupPart | null;
+      if (saved && SETUP_PARTS.some((p) => p.id === saved)) return saved;
+    } catch {
+      /* private window */
+    }
+    return show.fixtures.length ? "room" : "lights";
+  });
+  const pickPart = (p: SetupPart) => {
+    setPart(p);
+    try {
+      localStorage.setItem("lx-setup-part", p);
+    } catch {
+      /* private window */
+    }
+  };
   const [problems, setProblems] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState("");
@@ -1125,19 +1161,15 @@ function Setup() {
 
   return (
     <div className="lx-setup-wrap">
-      {show.fixtures.length > 0 && (
-        <section className="lx-panel lx-room-panel">
-          <div>
-            <div className="lx-h1">Room plan</div>
-            <div className="lx-muted">
-              {show.fixtures.filter((f) => f.plan).length} of {show.fixtures.length} lights placed · the stage view and Build follow this plan
-            </div>
-          </div>
-          <RoomEditor />
-        </section>
-      )}
-    <div className="lx-setup">
-      <div className="lx-setup-main">
+      <nav className="lx-seg lx-setup-tabs" aria-label="Setup sections">
+        {SETUP_PARTS.map((p) => (
+          <button key={p.id} className={part === p.id ? "on" : ""} aria-pressed={part === p.id} onClick={() => pickPart(p.id)}>
+            {p.name}
+          </button>
+        ))}
+      </nav>
+      {part === "lights" && (
+        <div className="lx-setup-col">
         <section className="lx-panel">
           <div className="lx-setup-head">
             <div>
@@ -1238,10 +1270,25 @@ function Setup() {
           )}
         </section>
         {show.fixtures.some((f) => moves(f)) && <MoversPanel />}
-      </div>
-
-      <div className="lx-setup-side">
-        <OutputsPanel />
+        </div>
+      )}
+      {part === "room" &&
+        (show.fixtures.length ? (
+        <section className="lx-panel lx-room-panel">
+          <div>
+            <div className="lx-h1">Room plan</div>
+            <div className="lx-muted">
+              {show.fixtures.filter((f) => f.plan).length} of {show.fixtures.length} lights placed · the stage view and Build follow this plan
+            </div>
+          </div>
+          <RoomEditor />
+        </section>
+        ) : (
+          <p className="lx-empty">Add your lights first, in Lights. Then lay them out here where they really hang.</p>
+        ))}
+      {part === "connect" && (
+        <div className="lx-setup-narrow">
+          <OutputsPanel />
         <section className="lx-panel">
           <div className="lx-row">
             <span>
@@ -1253,9 +1300,15 @@ function Setup() {
             </button>
           </div>
         </section>
-
-        <SchedulePanel />
-
+        </div>
+      )}
+      {part === "schedule" && (
+        <div className="lx-setup-narrow">
+          <SchedulePanel />
+        </div>
+      )}
+      {part === "lock" && (
+        <div className="lx-setup-narrow">
         <section className="lx-panel">
           <span className="lx-cap">Lock</span>
           <span className="lx-muted">{show.lockPin ? "Build and Setup ask for the lighting PIN." : "Anyone can open Build and Setup. Set a PIN so volunteers only get Run."}</span>
@@ -1278,8 +1331,8 @@ function Setup() {
             </button>
           )}
         </section>
-      </div>
-    </div>
+        </div>
+      )}
     </div>
   );
 }

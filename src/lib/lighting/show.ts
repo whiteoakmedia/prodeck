@@ -289,7 +289,7 @@ export function autoAreas(fixtures: PatchedFixture[], kindOf: (f: PatchedFixture
     { id: "front", name: "Front light", level: 1, fixtureIds: pick((f, k) => k === "spot" && !moves(f)) },
     { id: "stage", name: "Stage wash", level: 1, fixtureIds: pick((f, k) => !moves(f) && ["par", "wash", "strip", "batten"].includes(k)) },
     { id: "movers", name: "Movers", level: 1, fixtureIds: pick((f) => moves(f)) },
-    { id: "house", name: "House", level: 1, fixtureIds: pick((_, k) => k === "dimmer") },
+    { id: "house", name: "House lights", level: 1, fixtureIds: pick((_, k) => k === "dimmer") },
   ];
   return areas.filter((a) => a.fixtureIds.length > 0);
 }
