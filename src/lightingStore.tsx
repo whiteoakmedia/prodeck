@@ -21,15 +21,25 @@ import {
   saveLighting,
   type LightingSnapshot,
 } from "./lib/tauri";
-import { LIBRARY, findProfile, modeOf as modeOfProfile } from "./lib/lighting/library";
+import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
 import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeState } from "./lib/lighting/haze";
-import { tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
+import { EFFECTS, tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
+
+/** A light type a patch list named that ProDeck doesn't know yet. */
+export interface UnknownType {
+  maker: string;
+  model: string;
+  mode: string;
+  /** From the patch list, to pick the right mode; 0 when it didn't say. */
+  channels: number;
+  ids: string[];
+}
 import { usePco } from "./pcoStore";
 import { useProDeck } from "./store";
 import { activePresentation, currentSlideIndex } from "./lib/status";
@@ -39,7 +49,7 @@ import { IS_DEMO } from "./lib/demo";
 const IS_WEB = IS_WEB_CLIENT && !IS_DEMO;
 
 export function profileOf(f: PatchedFixture): FixtureProfile | undefined {
-  const exact = LIBRARY.find((p) => p.id === f.profileId);
+  const exact = profileById(f.profileId);
   if (exact) return exact;
   const [maker, ...rest] = f.profileId.split("/");
   return findProfile(maker, rest.join("/"));
@@ -75,6 +85,10 @@ interface LightingStore {
   haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
   /** Beats a minute effects follow: tapped, else the live song's, else 72. */
   tempo: { bpm: number; from: "tap" | "song" | "default" };
+  /** The playing look's effects, by name, unless stopped. */
+  effectsRunning: string[];
+  /** Stop the playing look's effects until the next look plays. */
+  stopEffects: () => void;
   tap: () => void;
   clearTap: () => void;
   setHazeManual: (on: boolean) => void;
@@ -115,7 +129,14 @@ interface LightingStore {
   setMount: (ids: string[], patch: Partial<Mount>) => void;
 
   // Setup
-  importList: (text: string) => ImportResult;
+  importList: (text: string) => ImportResult & { unknown: UnknownType[] };
+  /** Keep a profile from the fixture libraries in this show. */
+  addProfile: (p: FixtureProfile) => void;
+  /** Add `count` of a light from the next free address (or `start`). */
+  addLights: (o: { profile: FixtureProfile; mode: string; count: number; start: number; name: string }) => PatchedFixture[];
+  removeLights: (ids: string[]) => void;
+  /** Lights the patch list named but ProDeck didn't know: use this profile. */
+  adoptProfile: (ids: string[], profile: FixtureProfile, mode: string) => void;
   /** Place lights on the room plan (null takes them off it). */
   setPlan: (positions: Record<string, { x: number; y: number } | null>) => void;
   /** Which way these lights' fronts face, in degrees (0 the room). */
@@ -129,6 +150,8 @@ const Ctx = createContext<LightingStore | null>(null);
 
 export function LightingProvider({ children }: { children: ReactNode }) {
   const [show, setShow] = useState<Show>(emptyShow);
+  // Lights a church brought in from the fixture libraries, known everywhere.
+  setShowProfiles(show.profiles);
   const [loaded, setLoaded] = useState(false);
   const [snapshot, setSnapshot] = useState<LightingSnapshot | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -288,11 +311,16 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (IS_WEB) return;
     lightingSetEffects("look:", look ? toEngine(look.effects, byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
   };
-  // A new tempo reaches the running look's effects.
+  // The playing look's effects follow its saved list and the tempo. While
+  // that same look is open in Build, Build's copy runs instead, so taking an
+  // effect out there takes it off the stage. Stopped stays stopped until
+  // the next look plays.
+  const [effectsStopped, setEffectsStopped] = useState(false);
+  const liveLook = show.looks.find((l) => l.id === currentId);
   useEffect(() => {
-    sendLookEffects(showRef.current.looks.find((l) => l.id === currentId));
+    sendLookEffects(effectsStopped || (editingId && editingId === currentId) ? null : liveLook);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tempo.bpm]);
+  }, [tempo.bpm, liveLook, editingId, currentId, effectsStopped]);
   // Build's effects preview live on stage.
   useEffect(() => {
     if (IS_WEB) return;
@@ -313,6 +341,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setCurrentId(lookId);
     setHouseUp(false);
     setBlackout(false);
+    setEffectsStopped(false);
     if (!IS_WEB) lightingGo(toChannels(look.values), look.fade).catch(() => {});
     sendLookEffects(look);
   };
@@ -401,6 +430,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     lock: () => setUnlocked(false),
 
     selected,
+    effectsRunning: effectsStopped || !liveLook ? [] : [...new Set(liveLook.effects.map((e) => e.kind))].map((k) => EFFECTS.find((x) => x.kind === k)?.name ?? k),
+    stopEffects: () => setEffectsStopped(true),
     view: show.fixtures.some((f) => f.plan) ? view : "stage",
     setView,
     setSelected,
@@ -418,7 +449,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     editEffects,
     setEditEffects,
     saveLook: (fields) => {
-      if (Object.keys(programmer).length === 0 && editEffects.length === 0) return null;
+      // A new look needs something in it; an existing one can be emptied,
+      // for instance by removing its last effect.
+      if (!editingId && Object.keys(programmer).length === 0 && editEffects.length === 0) return null;
       const values = JSON.parse(JSON.stringify(programmer)) as Record<string, FixtureValues>;
       const existing = editingId ? showRef.current.looks.find((l) => l.id === editingId) : null;
       const effects = editEffects.map((e) => ({ ...e }));
@@ -496,7 +529,18 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         return p ? { ...f, profileId: p.id } : f;
       });
       const unknown = fixtures.filter((f) => !modeOf(f));
-      const problems = [...result.problems, ...unknown.map((f) => `${f.name}: ${f.profileId} (${f.mode}) isn't in the fixture library yet, so it won't light.`)];
+      const problems = result.problems;
+      // Lights ProDeck doesn't know yet, one entry per type, for "Find them".
+      const rows = parsePatchList(text);
+      const types = new Map<string, UnknownType>();
+      for (const f of unknown) {
+        const [maker, ...rest] = f.profileId.split("/");
+        const key = `${f.profileId}|${f.mode}`;
+        const row = rows.find((r) => (r.name || r.model) === f.name) ?? rows.find((r) => r.model === rest.join("/"));
+        const t = types.get(key) ?? { maker, model: rest.join("/"), mode: f.mode, channels: row?.channels ?? 0, ids: [] };
+        t.ids.push(f.id);
+        types.set(key, t);
+      }
       // A re-import keeps what it can: each light's mounting and its spot on
       // the room plan, matched by
       // address and fixture type.
@@ -515,7 +559,64 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       }));
       setSelected([]);
       setProgrammer({});
-      return { ...result, fixtures: laid, problems };
+      return { ...result, fixtures: laid, problems, unknown: [...types.values()] };
+    },
+    addProfile: (p) => {
+      setShowProfiles([p, ...showRef.current.profiles.filter((x) => x.id !== p.id)]);
+      setShow((s) => ({ ...s, profiles: [p, ...s.profiles.filter((x) => x.id !== p.id)] }));
+    },
+    addLights: ({ profile, mode, count, start, name }) => {
+      const m = modeOfProfile(profile, mode);
+      if (!m) return [];
+      const base = Date.now().toString(36);
+      const made: PatchedFixture[] = Array.from({ length: count }, (_, i) => ({
+        id: `fx${base}${i}`,
+        name: count === 1 ? name : `${name} ${i + 1}`,
+        profileId: profile.id,
+        mode: m.name,
+        universe: 1,
+        address: start + i * m.channels.length,
+        x: 0.5,
+        y: 0.5,
+      }));
+      setShow((s) => {
+        const all = [...s.fixtures, ...made];
+        const laid = new Map(autoLayout(all, kindOf, moves).map((f) => [f.id, f]));
+        const fixtures = all.map((f) => (made.some((n) => n.id === f.id) ? laid.get(f.id) ?? f : f));
+        const levels = new Map(s.areas.map((a) => [a.id, a.level]));
+        return {
+          ...s,
+          fixtures,
+          groups: autoGroups(fixtures, kindOf, (f) => profileOf(f)?.model ?? f.profileId, moves),
+          areas: autoAreas(fixtures, kindOf, moves).map((a) => ({ ...a, level: levels.get(a.id) ?? a.level })),
+        };
+      });
+      return made;
+    },
+    removeLights: (ids) =>
+      setShow((s) => {
+        const fixtures = s.fixtures.filter((f) => !ids.includes(f.id));
+        const levels = new Map(s.areas.map((a) => [a.id, a.level]));
+        return {
+          ...s,
+          fixtures,
+          groups: autoGroups(fixtures, kindOf, (f) => profileOf(f)?.model ?? f.profileId, moves),
+          areas: autoAreas(fixtures, kindOf, moves).map((a) => ({ ...a, level: levels.get(a.id) ?? a.level })),
+        };
+      }),
+    adoptProfile: (ids, profile, mode) => {
+      setShowProfiles([profile, ...showRef.current.profiles.filter((x) => x.id !== profile.id)]);
+      setShow((s) => {
+        const fixtures = s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, profileId: profile.id, mode } : f));
+        const levels = new Map(s.areas.map((a) => [a.id, a.level]));
+        return {
+          ...s,
+          profiles: [profile, ...s.profiles.filter((x) => x.id !== profile.id)],
+          fixtures,
+          groups: autoGroups(fixtures, kindOf, (f) => profileOf(f)?.model ?? f.profileId, moves),
+          areas: autoAreas(fixtures, kindOf, moves).map((a) => ({ ...a, level: levels.get(a.id) ?? a.level })),
+        };
+      });
     },
     setPlan: (positions) =>
       setShow((s) => ({

@@ -401,3 +401,12 @@
 .lx-dial-dot.first { fill: var(--lx-ink); stroke: rgba(238, 243, 250, 0.2); stroke-width: 6; }
 .lx-dial-beam { stroke: rgba(238, 243, 250, 0.35); stroke-width: 2; stroke-linecap: round; }
 .lx-dial + .lx-muted, .lx-dial .lx-muted { text-align: center; }
+.lx-add { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 16px; background: #0c1017; box-shadow: inset 0 0 0 1px var(--lx-line-hi); }
+.lx-add-hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; max-height: 360px; overflow-y: auto; }
+.lx-add-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: none; border-radius: 12px; background: var(--lx-panel); color: var(--lx-ink); font: inherit; text-align: left; cursor: pointer; }
+.lx-add-hit:hover { background: var(--lx-raised); }
+.lx-add-hit:disabled { opacity: 0.5; cursor: default; }
+.lx-add-form { display: flex; flex-direction: column; gap: 12px; }
+.lx-add-grid { display: grid; grid-template-columns: 120px 140px minmax(0, 1fr); gap: 10px; }
+.lx-add-field { display: flex; flex-direction: column; gap: 6px; }
+.lx-fx-remove { padding: 0 10px; font-size: 13px; }

@@ -1,0 +1,169 @@
+// Setup: add lights by searching for them, for churches without a patch
+// list to import. Built-in lights come first, then the Open Fixture Library
+// and the QLC+ library, about 2,400 lights between them. Picking one
+// downloads its details once; they're kept in the show from then on.
+
+import { useEffect, useMemo, useState } from "react";
+import { modeOf, useLighting } from "../../lightingStore";
+import { allProfiles } from "../../lib/lighting/library";
+import { fetchProfile, fixtureIndex, searchIndex, SOURCE_NAMES, type IndexEntry } from "../../lib/lighting/fixtureSources";
+import { freeAddress } from "../../lib/lighting/show";
+import type { FixtureProfile } from "../../lib/lighting/types";
+
+type Hit = { kind: "have"; profile: FixtureProfile } | { kind: "find"; entry: IndexEntry };
+
+export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
+  const L = useLighting();
+  const [q, setQ] = useState("");
+  const [index, setIndex] = useState<IndexEntry[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [profile, setProfile] = useState<FixtureProfile | null>(null);
+  const [mode, setMode] = useState("");
+  const [count, setCount] = useState(1);
+  const [start, setStart] = useState(1);
+  const [name, setName] = useState("");
+
+  useEffect(() => {
+    fixtureIndex().then(setIndex).catch(() => setIndex([]));
+  }, []);
+
+  const hits: Hit[] = useMemo(() => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const have = allProfiles()
+      .filter((p) => words.every((w) => `${p.maker} ${p.model}`.toLowerCase().includes(w)))
+      .slice(0, 8)
+      .map((profile) => ({ kind: "have" as const, profile }));
+    const known = new Set(have.map((h) => `${h.profile.maker} ${h.profile.model}`.toLowerCase()));
+    const found = searchIndex(index ?? [], q, 30)
+      .filter((e) => !known.has(`${e[0]} ${e[1]}`.toLowerCase()))
+      .map((entry) => ({ kind: "find" as const, entry }));
+    return [...have, ...found].slice(0, 30);
+  }, [q, index]);
+
+  const footprint = (p: FixtureProfile, m: string) => p.modes.find((x) => x.name === m)?.channels.length ?? 1;
+  const choose = (p: FixtureProfile) => {
+    setProfile(p);
+    const m = p.modes[0]?.name ?? "";
+    setMode(m);
+    setName(p.model.replace(/^(.{0,18}).*$/, "$1").trim());
+    setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(p, m)) || 1);
+    setErr("");
+  };
+  const pick = async (h: Hit) => {
+    if (h.kind === "have") return choose(h.profile);
+    setBusy(true);
+    setErr("");
+    try {
+      choose(await fetchProfile(h.entry));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const size = profile ? footprint(profile, mode) : 1;
+  const last = start + size * count - 1;
+  const clash = profile
+    ? L.show.fixtures.find((f) => {
+        const n = modeOf(f)?.channels.length ?? 1;
+        return f.universe === 1 && f.address <= last && f.address + n - 1 >= start;
+      })
+    : undefined;
+
+  const add = () => {
+    if (!profile) return;
+    if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
+    const made = L.addLights({ profile, mode, count, start, name: name.trim() || profile.model });
+    onDone(`Added ${made.length} ${profile.model} at ${start}${made.length > 1 ? ` to ${last}` : ""}. Set ${made.length > 1 ? "each light's" : "the light's"} address to match, then place ${made.length > 1 ? "them" : "it"} on the room plan.`);
+  };
+
+  return (
+    <div className="lx-add">
+      {!profile ? (
+        <>
+          <input className="lx-input big" autoFocus placeholder="Search by maker or model, like Chauvet Rogue" aria-label="Search for a light" value={q} onChange={(e) => setQ(e.target.value)} />
+          <span className="lx-muted">{index ? `${(index.length + allProfiles().length).toLocaleString()} lights to search, from ProDeck, the Open Fixture Library and the QLC+ library.` : "Loading the fixture list..."}</span>
+          {busy && <span className="lx-muted">Getting that light's details...</span>}
+          {err && <p className="lx-err">{err}</p>}
+          <div className="lx-add-hits">
+            {hits.map((h) => {
+              const [maker, model, type, src] = h.kind === "have" ? [h.profile.maker, h.profile.model, h.profile.kind, ""] : [h.entry[0], h.entry[1], h.entry[2], SOURCE_NAMES[h.entry[3]]];
+              return (
+                <button key={h.kind === "have" ? h.profile.id : `${h.entry[3]}${h.entry[4]}`} className="lx-add-hit" disabled={busy} onClick={() => void pick(h)}>
+                  <span className="lx-strong">{model}</span>
+                  <span className="lx-muted">
+                    {maker}
+                    {type ? ` · ${type}` : ""}
+                    {src ? ` · ${src}` : " · in your show"}
+                  </span>
+                </button>
+              );
+            })}
+            {q && index && !hits.length && <p className="lx-muted">Nothing matches. Try just the model, like Rogue R2.</p>}
+          </div>
+        </>
+      ) : (
+        <div className="lx-add-form">
+          <div className="lx-row">
+            <span>
+              <span className="lx-strong">{profile.model}</span>
+              <span className="lx-muted">
+                {profile.maker}
+                {profile.source ? ` · ${profile.source}` : ""}
+              </span>
+            </span>
+            <button className="lx-link" onClick={() => setProfile(null)}>
+              Pick another
+            </button>
+          </div>
+          <label className="lx-add-field">
+            <span className="lx-cap">Mode, as set on the light</span>
+            <select
+              className="lx-select"
+              value={mode}
+              onChange={(e) => {
+                setMode(e.target.value);
+                setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(profile, e.target.value)) || 1);
+              }}
+            >
+              {profile.modes.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.name} · {m.channels.length} channels
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="lx-add-grid">
+            <label className="lx-add-field">
+              <span className="lx-cap">How many</span>
+              <input className="lx-input" type="number" min={1} max={64} value={count} onChange={(e) => setCount(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} />
+            </label>
+            <label className="lx-add-field">
+              <span className="lx-cap">First address</span>
+              <input className="lx-input" type="number" min={1} max={512} value={start} onChange={(e) => setStart(Math.max(1, Math.min(512, Number(e.target.value) || 1)))} />
+            </label>
+            <label className="lx-add-field">
+              <span className="lx-cap">Name</span>
+              <input className="lx-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Front wash" />
+            </label>
+          </div>
+          <span className={last > 512 || clash ? "lx-err" : "lx-muted"}>
+            {last > 512
+              ? `That runs past channel 512. Use fewer lights or an earlier address.`
+              : clash
+                ? `Channels ${start} to ${last} overlap ${clash.name}. Pick another first address.`
+                : count > 1
+                  ? `Addresses ${start}, ${start + size}${count > 2 ? `, ${start + 2 * size}` : ""}${count > 3 ? " and so on" : ""}, ${size} channels each, ending at ${last}.`
+                  : `Channels ${start} to ${last}.`}
+          </span>
+          <button className="lx-btn primary" disabled={last > 512 || !!clash || !profile.modes.some((m) => m.name === mode)} onClick={add}>
+            Add {count === 1 ? "this light" : `${count} lights`}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

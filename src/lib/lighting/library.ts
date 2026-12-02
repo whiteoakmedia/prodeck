@@ -826,9 +826,24 @@ export const LIBRARY: FixtureProfile[] = [
 const norm = (s: string) => s.trim().toLowerCase();
 
 /** The profile for a maker and model as a patch list names them, any case. */
+/** Profiles a show brought in from the fixture libraries or built by hand
+ *  (Show.profiles). The store keeps this in step with the show. */
+let extra: FixtureProfile[] = [];
+export function setShowProfiles(list: FixtureProfile[]) {
+  extra = list;
+}
+/** Everything ProDeck knows: the show's own profiles first, so a church's
+ *  edits win over the built-in ones. */
+export function allProfiles(): FixtureProfile[] {
+  return extra.length ? [...extra, ...LIBRARY] : LIBRARY;
+}
+export function profileById(id: string): FixtureProfile | undefined {
+  return extra.find((p) => p.id === id) ?? LIBRARY.find((p) => p.id === id);
+}
+
 export function findProfile(maker: string, model: string): FixtureProfile | undefined {
   const mk = norm(maker), md = norm(model);
-  return LIBRARY.find((p) => norm(p.maker) === mk && norm(p.model) === md);
+  return allProfiles().find((p) => norm(p.maker) === mk && norm(p.model) === md);
 }
 
 /** A profile's mode by name, any case. */

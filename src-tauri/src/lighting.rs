@@ -466,6 +466,24 @@ fn open_port(name: &str) -> Result<Box<dyn serialport::SerialPort>, serialport::
 /// throw away what's queued before the process closes it on the way out.
 static DMX_FD: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
 
+/// Bytes still waiting to go out to the box, where the system can say.
+fn queued_bytes() -> Option<i32> {
+    #[cfg(target_os = "macos")]
+    {
+        let fd = DMX_FD.load(std::sync::atomic::Ordering::Relaxed);
+        if fd < 0 {
+            return None;
+        }
+        // TIOCOUTQ, _IOR('t', 115, int)
+        const TIOCOUTQ: libc::c_ulong = 0x4004_7473;
+        let mut n: libc::c_int = 0;
+        if unsafe { libc::ioctl(fd, TIOCOUTQ, &mut n) } == 0 {
+            return Some(n);
+        }
+    }
+    None
+}
+
 /// Throw away anything still queued for the box. Safe from a signal handler.
 pub fn flush_port() {
     let fd = DMX_FD.load(std::sync::atomic::Ordering::Relaxed);
@@ -533,6 +551,7 @@ fn run(state: LightingState) {
     let mut last_try = Instant::now() - Duration::from_secs(10);
     let mut opening: Option<std::sync::mpsc::Receiver<Opened>> = None;
     let mut opening_since = Instant::now();
+    let mut last_write = Instant::now();
     loop {
         let started = Instant::now();
         let (frame, releasing) = {
@@ -595,7 +614,12 @@ fn run(state: LightingState) {
                 opening_since = Instant::now();
             }
         }
-        if let Some(p) = port.as_mut() {
+        // Only send when the last frame has gone out. The box repeats the
+        // last frame by itself, so skipping costs nothing, and nothing is left
+        // queued for macOS to wait on if ProDeck ever stops without warning.
+        let backed_up = queued_bytes().map(|n| n > 0).unwrap_or(false) && last_write.elapsed() < Duration::from_millis(500);
+        if let Some(p) = port.as_mut().filter(|_| !backed_up) {
+            last_write = Instant::now();
             if let Err(e) = p.write_all(&enttec_packet(&frame)) {
                 if let Some(p) = port.take() {
                     let_go(p);

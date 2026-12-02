@@ -14,6 +14,9 @@ import { StageView } from "./lighting/StageView";
 import { AimDial } from "./lighting/AimDial";
 import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
+import { AddLights } from "./lighting/AddLights";
+import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
+import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { describeHaze } from "../lib/lighting/haze";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
@@ -211,6 +214,17 @@ function Run() {
               </div>
               <button role="switch" aria-checked={L.haze.on} aria-label="Haze" className={`lx-switch${L.haze.on ? " on" : ""}`} onClick={() => L.setHazeManual(!L.haze.on)}>
                 <span />
+              </button>
+            </div>
+          )}
+          {L.effectsRunning.length > 0 && (
+            <div className="lx-panel lx-tempo">
+              <div>
+                <div className="lx-strong">Effects running</div>
+                <div className="lx-muted">{L.effectsRunning.join(", ")}</div>
+              </div>
+              <button className="lx-btn" onClick={L.stopEffects}>
+                Stop
               </button>
             </div>
           )}
@@ -600,7 +614,7 @@ function Build() {
           </button>
           <button
             className="lx-btn primary"
-            disabled={!Object.keys(programmer).length && !L.editEffects.length}
+            disabled={!editingId && !Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
               const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger });
               if (l) setNote(`Saved ${l.name}.`);
@@ -860,14 +874,21 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
       {!selFx.length && <p className="lx-muted">Pick lights first, then an effect for them.</p>}
       {fx.length > 0 && (
         <div className="lx-fx-list">
-          <span className="lx-cap">Effects in this look</span>
+          <div className="lx-row">
+            <span className="lx-cap">Effects in this look</span>
+            {fx.length > 1 && (
+              <button className="lx-link danger" onClick={() => L.setEditEffects([])}>
+                Remove all
+              </button>
+            )}
+          </div>
           {fx.map((e) => (
             <div key={e.id} className={`lx-fx-row${cur?.id === e.id ? " on" : ""}`}>
               <button className="lx-fx-pick" onClick={() => setActive(e.id)}>
                 {names[e.kind]} <span className="lx-muted">· {e.fixtureIds.length} lights</span>
               </button>
-              <button className="lx-x" aria-label={`Remove ${names[e.kind]}`} onClick={() => L.setEditEffects(fx.filter((x) => x.id !== e.id))}>
-                ×
+              <button className="lx-link danger lx-fx-remove" aria-label={`Remove ${names[e.kind]}`} onClick={() => L.setEditEffects(fx.filter((x) => x.id !== e.id))}>
+                Remove
               </button>
             </div>
           ))}
@@ -1033,6 +1054,41 @@ function Setup() {
   const { show, snapshot } = L;
   const st = snapshot?.status;
   const [problems, setProblems] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState("");
+  const [unknown, setUnknown] = useState<UnknownType[]>([]);
+  const [finding, setFinding] = useState(false);
+  // Lights the patch list named that ProDeck didn't know: look each kind up
+  // in the fixture libraries and use the best match with the same mode.
+  const findUnknown = async () => {
+    setFinding(true);
+    const entries = await fixtureIndex().catch(() => [] as IndexEntry[]);
+    const found: string[] = [], missed: string[] = [];
+    for (const t of unknown) {
+      let done = false;
+      for (const e of candidatesFor(entries, t.maker, t.model).slice(0, 3)) {
+        try {
+          const p = await fetchProfile(e);
+          const m = matchMode(p, t.mode, t.channels || undefined);
+          if (!m) continue;
+          L.adoptProfile(t.ids, p, m.name);
+          found.push(`${t.model} (${m.name})`);
+          done = true;
+          break;
+        } catch {
+          /* try the next match */
+        }
+      }
+      if (!done) missed.push(`${t.maker} ${t.model} (${t.mode})`);
+    }
+    setUnknown((u) => u.filter((t) => missed.includes(`${t.maker} ${t.model} (${t.mode})`)));
+    setNote(
+      [found.length ? `Found ${found.join(", ")}.` : "", missed.length ? `Couldn't find ${missed.join(", ")}. Add ${missed.length === 1 ? "it" : "them"} by hand with Add lights, or check the maker and model in your patch list.` : ""]
+        .filter(Boolean)
+        .join(" "),
+    );
+    setFinding(false);
+  };
   const [pin, setPin] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
@@ -1070,6 +1126,9 @@ function Setup() {
               </div>
             </div>
             <div className="lx-actions">
+              <button className={`lx-btn${adding ? " primary" : ""}`} aria-pressed={adding} onClick={() => setAdding(!adding)}>
+                {adding ? "Done adding" : "Add lights"}
+              </button>
               <button className="lx-btn primary" onClick={() => file.current?.click()}>
                 Import patch list
               </button>
@@ -1083,11 +1142,40 @@ function Setup() {
                   e.target.value = "";
                   if (!f) return;
                   if (show.fixtures.length && !(await askConfirm("Replace the rig with this patch list? Looks keep the lights that are still in it.", "Replace the rig"))) return;
-                  setProblems(L.importList(await f.text()).problems);
+                  const r = L.importList(await f.text());
+                  setProblems(r.problems);
+                  setUnknown(r.unknown);
                 }}
               />
             </div>
           </div>
+          {adding && (
+            <AddLights
+              onDone={(m) => {
+                setNote(m);
+                setAdding(false);
+              }}
+            />
+          )}
+          {note && (
+            <div className="lx-notice">
+              <span>{note}</span>
+              <button className="lx-link" onClick={() => setNote("")}>
+                Done
+              </button>
+            </div>
+          )}
+          {unknown.length > 0 && (
+            <div className="lx-notice">
+              <span>
+                {unknown.length === 1 ? "1 kind of light" : `${unknown.length} kinds of light`} in that list {unknown.length === 1 ? "isn't" : "aren't"} built into ProDeck:{" "}
+                {unknown.map((t) => `${t.maker} ${t.model}`).join(", ")}. ProDeck can look {unknown.length === 1 ? "it" : "them"} up in the free fixture libraries.
+              </span>
+              <button className="lx-btn primary" disabled={finding} onClick={() => void findUnknown()}>
+                {finding ? "Looking..." : "Find them"}
+              </button>
+            </div>
+          )}
           {
             <div className="lx-types">
               {[...types.values()]
@@ -1106,7 +1194,7 @@ function Setup() {
                     <span className="lx-num big">{t.count}</span>
                   </div>
                 ))}
-              {show.fixtures.length === 0 && <p className="lx-empty">Import your patch list to bring your rig in. ProDeck reads the tab separated list lighting apps export.</p>}
+              {show.fixtures.length === 0 && !adding && <p className="lx-empty">Add your lights by searching for them, or import a patch list (the tab or comma separated list most lighting apps export).</p>}
             </div>
           }
           {show.moved.length > 0 && (

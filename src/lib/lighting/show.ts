@@ -3,7 +3,7 @@
 // lighting.json (settings.rs). Pure helpers here; the store
 // (lightingStore.tsx) holds the live copy.
 
-import type { FixtureKind, PatchedFixture } from "./types";
+import type { FixtureKind, FixtureProfile, PatchedFixture } from "./types";
 import type { FixtureValues } from "./dmx";
 import type { LookEffect } from "./effects";
 
@@ -127,6 +127,8 @@ export interface Show {
   room: Room;
   /** Quitting ProDeck takes the lights dark (true) or leaves them as they are. */
   quitDark: boolean;
+  /** Fixture profiles this show brought in from the fixture libraries. */
+  profiles: FixtureProfile[];
 }
 
 export function emptyShow(): Show {
@@ -148,6 +150,7 @@ export function emptyShow(): Show {
     aims: [],
     room: emptyRoom(),
     quitDark: true,
+    profiles: [],
   };
 }
 
@@ -176,6 +179,7 @@ export function readShow(raw: unknown): Show {
   if (Array.isArray(r.moved)) s.moved = r.moved;
   if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);
   if (typeof r.quitDark === "boolean") s.quitDark = r.quitDark;
+  if (Array.isArray(r.profiles)) s.profiles = r.profiles.filter((p) => p && p.id && Array.isArray(p.modes));
   if (r.room && typeof r.room.aspect === "number" && Array.isArray(r.room.things))
     s.room = { aspect: Math.max(0.5, Math.min(4, r.room.aspect)), things: r.room.things.filter((t) => t && t.id && typeof t.x === "number") };
   return s;
@@ -280,4 +284,16 @@ export function nextLook(looks: Look[], id: string | null): Look | null {
   if (!looks.length) return null;
   const i = looks.findIndex((l) => l.id === id);
   return looks[i + 1] ?? null;
+}
+
+/** The first address in universe 1 where `size` channels are all free, or 0. */
+export function freeAddress(fixtures: PatchedFixture[], footprint: (f: PatchedFixture) => number, size: number): number {
+  const used: boolean[] = new Array(513).fill(false);
+  for (const f of fixtures) if (f.universe === 1) for (let c = f.address; c < f.address + footprint(f) && c <= 512; c++) used[c] = true;
+  for (let a = 1; a + size - 1 <= 512; a++) {
+    let ok = true;
+    for (let c = a; c < a + size; c++) if (used[c]) { ok = false; a = c; break; }
+    if (ok) return a;
+  }
+  return 0;
 }

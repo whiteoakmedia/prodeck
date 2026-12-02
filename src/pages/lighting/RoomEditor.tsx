@@ -311,6 +311,14 @@ export function RoomEditor() {
             <button className="lx-link" onClick={() => apply({ [one.id]: null })}>
               Take it off the plan
             </button>
+            <button
+              className="lx-link danger"
+              onClick={async () => {
+                if (await askConfirm(`Remove ${one.name} from the rig? Looks that use it forget it.`, "Remove")) L.removeLights([one.id]);
+              }}
+            >
+              Remove from the rig
+            </button>
           </div>
         ) : selFx.length > 1 ? (
           <div className="lx-room-inspect">
