@@ -34,12 +34,13 @@ import {
   untilLabel,
 } from "../lib/directorLock";
 import { CrewPageComposer, CrewPageTracking } from "./CrewPages";
+import { DirectorLights } from "./DirectorLights";
 import { CrewDash, WidgetCard } from "./CrewDash";
 import { clock, countdown } from "./fmt";
 import { orderTimers, useLiveTimers } from "../lib/liveTimers";
 import type { Widget } from "../lib/dashboards";
 
-export type DirectorSub = "" | "screens" | "sound" | "video" | "dash";
+export type DirectorSub = "" | "screens" | "sound" | "video" | "lights" | "dash";
 
 /** Pro layers "clear the screens" clears. Audio stays: walk in music and
  *  playback are the sound team's, not a screen. */
@@ -111,6 +112,7 @@ export function CrewDirector({
   if (sub === "screens") return <DirectorWidgets title="Screens" types={SCREEN_WIDGETS} onBack={onBack} />;
   if (sub === "sound") return <DirectorWidgets title="Sound" types={SOUND_WIDGETS} onBack={onBack} note="View only. Changes stay at the desk." />;
   if (sub === "video") return <DirectorWidgets title="Video" types={VIDEO_WIDGETS} onBack={onBack} />;
+  if (sub === "lights") return <DirectorLights onBack={onBack} />;
   return <DirectorHome until={until} onLock={lock} onOpen={onOpen} onPeople={onPeople} />;
 }
 
@@ -355,6 +357,7 @@ function DirectorHome({
       <section className="dir-tiles">
         <DirTile title="Screens" sub="Stage, child call, TVs" onClick={() => onOpen("screens")} icon={<IconScreen />} />
         <DirTile title="Video" sub="Switcher and stream" onClick={() => onOpen("video")} icon={<IconVideo />} />
+        <DirTile title="Lights" sub="Looks, GO, house" onClick={() => onOpen("lights")} icon={<IconLights />} />
         <DirTile title="Sound" sub="View only" onClick={() => onOpen("sound")} icon={<IconSound />} />
         <DirTile title="People" sub="Who's here" onClick={onPeople} icon={<IconPeople />} />
       </section>
@@ -554,6 +557,14 @@ function IconVideo() {
     <svg width="22" height="22" viewBox="0 0 24 24" {...stroke}>
       <rect x="3" y="6" width="13" height="12" rx="2" />
       <path d="M16 10l5-3v10l-5-3z" />
+    </svg>
+  );
+}
+function IconLights() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" {...stroke}>
+      <path d="M8 3h8l-1.5 6h-5z" />
+      <path d="M9.5 9 6 20M14.5 9 18 20M12 9v11" />
     </svg>
   );
 }

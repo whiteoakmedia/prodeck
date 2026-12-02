@@ -1987,6 +1987,18 @@ pub(crate) fn director_log_line(cmd: &str, args: &Value) -> Option<String> {
             "go_to_previous_item" => "moved PCO Live back".into(),
             _ => "took or released PCO Live control".into(),
         },
+        "lighting_deck" => match s("action").as_str() {
+            "go" => "lights: GO".into(),
+            "back" => "lights: back one look".into(),
+            "look" => if s("text").is_empty() { format!("lights: look {}", args.get("n").and_then(|v| v.as_u64()).unwrap_or(0)) } else { format!("lights: {}", clip(s("text"))) },
+            "blackout" | "blackout-on" => "lights: blackout".into(),
+            "blackout-off" => "lights: out of blackout".into(),
+            "house" => "lights: house up, stage off".into(),
+            "haze-on" => "lights: haze on".into(),
+            "haze-off" => "lights: haze off".into(),
+            "stop-effects" => "lights: stopped the effects".into(),
+            _ => "lights".into(),
+        },
         "pp_trigger_next" => "next slide in Pro".into(),
         "pp_trigger_previous" => "previous slide in Pro".into(),
         "pp_clear_layer" => format!("cleared the {} layer in Pro", s("layer")),
@@ -2054,7 +2066,7 @@ pub(crate) fn perm_for_cmd(cmd: &str) -> Option<&'static str> {
         | "obs_set_scene" | "atem_cut" | "atem_auto" | "atem_set_preview" | "atem_set_program"
         | "atem_reconnect" | "atem_dsk_on_air" | "atem_dsk_auto" | "atem_dsk_tie" | "atem_macro_run"
         | "atem_macro_stop" | "atem_macro_continue" | "atem_ftb" | "pco_live_action" | "midi_send_key" | "osc_send_key" | "keysend_request"
-        | "music_control" | "pco_live_step" => Some("control"),
+        | "music_control" | "pco_live_step" | "lighting_deck" | "lighting_deck_state" => Some("control"),
         "director_log" => Some("director"),
         "tap_override" => Some("tap"),
         "identity_list" | "identity_approve" | "identity_remove" | "identity_set_role"
@@ -2927,6 +2939,19 @@ async fn dispatch(
             pco::pco_request(&a, "people/v2/me").await
         }
         "director_log" => Ok(json!(director_log_read())),
+        // Lighting from a phone (Director): the Lighting page on the booth
+        // does the work, exactly as for a Stream Deck key.
+        "lighting_deck_state" => Ok(crate::lighting::deck_state()),
+        "lighting_deck" => {
+            let what = s("action").unwrap_or_default();
+            if !["go", "back", "look", "blackout", "blackout-on", "blackout-off", "house", "haze-on", "haze-off", "stop-effects", "follow-on", "follow-off"].contains(&what.as_str()) {
+                return Err(format!("unknown lighting action: {what}"));
+            }
+            let n = args.get("n").and_then(|v| v.as_u64()).unwrap_or(0);
+            let text = s("text").unwrap_or_default();
+            let _ = app.emit("lighting:deck", json!({ "action": what, "n": n, "text": text }));
+            Ok(json!({ "queued": what }))
+        }
         "pco_live_step" => {
             // PCO Live from a phone, with the booth's own safety: Planning
             // Center ignores next/previous unless someone holds the
@@ -3166,6 +3191,18 @@ mod member_pp_tests {
             let all: Vec<String> = super::super::identity::PERMS.iter().map(|p| p.to_string()).collect();
             assert!(member_gate(cmd, &json!({}), &all).is_err(), "{cmd} must stay admin-only");
         }
+    }
+
+    #[test]
+    fn director_runs_lighting_and_the_log_says_so() {
+        use super::member_gate;
+        use serde_json::json;
+        let d = vec!["director".to_string()];
+        assert!(member_gate("lighting_deck", &json!({"action": "go"}), &d).is_ok());
+        assert!(member_gate("lighting_deck_state", &json!({}), &d).is_ok());
+        assert!(member_gate("lighting_deck", &json!({"action": "go"}), &vec![]).is_err());
+        assert_eq!(super::director_log_line("lighting_deck", &json!({"action": "look", "text": "Sermon"})).as_deref(), Some("lights: Sermon"));
+        assert_eq!(super::director_log_line("lighting_deck", &json!({"action": "house"})).as_deref(), Some("lights: house up, stage off"));
     }
 
     #[test]

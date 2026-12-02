@@ -1874,6 +1874,18 @@ export const lightingSetPlayback = (id: string, level: number, values?: [number,
 export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
 export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
+/** Lighting from a phone (Director): what's on stage, and a button press. */
+export interface LightingDeckState {
+  look: string;
+  number: number;
+  next: string;
+  blackout: boolean;
+  haze: boolean;
+  follow: boolean;
+  looks: string[];
+}
+export const lightingDeckState = () => invoke<LightingDeckState | null>("lighting_deck_state");
+export const lightingDeck = (action: string, n = 0, text = "") => invoke<void>("lighting_deck", { action, n, text });
 /** What's on stage, for Stream Deck key feedback (deck-state's "lighting"). */
 export const lightingSetDeckState = (state: Json) => invoke<void>("lighting_set_deck_state", { state });
 /** Save the lighting setup to the Desktop; returns where it went. */

@@ -1639,3 +1639,10 @@ button.home-tile:active { background: var(--panel-raised); }
 .crew-wide .dir-head, .crew-wide .dir-status { grid-column: 1 / -1; }
 .crew-wide .dir-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .crew.crew-wide .crew-main > .crew-page.dir { max-width: 1100px; }
+
+/* Director, Lights (DirectorLights.tsx) */
+.dir-lights-now { display: flex; flex-direction: column; gap: 8px; }
+.dir-lights-look { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.dir-lights-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.dir-lights-actions { display: flex; flex-direction: column; gap: 10px; }
+.dir-lights-actions > button { width: 100%; }

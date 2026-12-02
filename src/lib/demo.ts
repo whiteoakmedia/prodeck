@@ -738,6 +738,7 @@ let settingsBase: Record<string, unknown> | null = null;
 // (lighting.rs), so the stage view lights up in a browser. No fades: looks
 // land at once.
 let demoLxSolo = false;
+let demoDeck: unknown = null;
 let demoLxOut: { usb: boolean; net: { id: string; kind: string; universe: number; target: string; on: boolean }[] } = { usb: true, net: [] };
 const demoLx = {
   defaults: new Array(512).fill(0) as number[],
@@ -852,6 +853,14 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
     case "lighting_set_master":
       demoLx.gm = Number(args?.grandMaster ?? 1);
       demoLx.blackout = !!args?.blackout;
+      return out(null);
+    case "lighting_set_deck_state":
+      demoDeck = args?.state ?? null;
+      return out(null);
+    case "lighting_deck_state":
+      return out(demoDeck);
+    case "lighting_deck":
+      emit("lighting:deck", { action: args?.action, n: args?.n ?? 0, text: args?.text ?? "" });
       return out(null);
     case "lighting_set_solo":
       demoLxSolo = !!args?.on;

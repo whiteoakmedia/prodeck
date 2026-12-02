@@ -303,7 +303,7 @@ export function MobileShell() {
             <CrewLeader onBack={close} />
           ) : (
             <CrewDirector
-              sub={sub === "screens" || sub === "sound" || sub === "video" || sub === "dash" ? sub : ""}
+              sub={sub === "screens" || sub === "sound" || sub === "video" || sub === "lights" || sub === "dash" ? sub : ""}
               onOpen={(s) => view.go({ tab: "director", sub: s })}
               onBack={close}
               onPeople={() => view.go({ tab: "director", sub: "leader" })}
