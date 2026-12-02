@@ -28,7 +28,7 @@ import {
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, moveInOutline, nextLook, prevLook, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -157,6 +157,7 @@ interface LightingStore {
   setEditEffects: (fx: LookEffect[]) => void;
   cancelEdit: () => void;
   deleteLook: (id: string) => void;
+  deleteLooks: (ids: string[]) => void;
   moveLook: (id: string, by: -1 | 1) => void;
 
   // Aim points and mounting
@@ -465,6 +466,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (followTimer.current) clearTimeout(followTimer.current);
     followTimer.current = null;
     setFollowOn(null);
+  };
+  const deleteLooks = (ids: string[]) => {
+    setShow((s) => ({ ...s, looks: removeLooks(s.looks, ids) }));
+    if (editingId && ids.includes(editingId)) {
+      setEditingId(null);
+      setProgrammer({});
+      setEditEffects([]);
+    }
   };
   const go = (lookId: string, by: "hand" | "auto" = "hand") => {
     const look = showRef.current.looks.find((l) => l.id === lookId);
@@ -793,13 +802,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setProgrammer({});
       setEditEffects([]);
     },
-    deleteLook: (id) => {
-      setShow((s) => ({ ...s, looks: s.looks.filter((l) => l.id !== id) }));
-      if (editingId === id) {
-        setEditingId(null);
-        setProgrammer({});
-      }
-    },
+    deleteLook: (id) => deleteLooks([id]),
+    deleteLooks,
     moveLook: (id, by) => setShow((s) => ({ ...s, looks: moveInOutline(s.looks, id, by) })),
 
     teachAim: (name, ids) => {

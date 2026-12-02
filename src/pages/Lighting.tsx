@@ -634,6 +634,44 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
   );
 }
 
+/** Build: delete the look being edited. A song's own look asks about its
+ *  parts, so deleting a song doesn't leave them behind. */
+function DeleteLook({ look }: { look: Look }) {
+  const L = useLighting();
+  const [asking, setAsking] = useState(false);
+  const parts = look.song && !look.section ? songLooks(L.show.looks, look.song).filter((p) => p.section) : [];
+  useEffect(() => setAsking(false), [look.id]);
+  if (!asking)
+    return (
+      <button
+        className="lx-link danger"
+        onClick={async () => {
+          if (parts.length) setAsking(true);
+          else if (await askConfirm(`Delete the look ${look.name}?`, "Delete")) L.deleteLook(look.id);
+        }}
+      >
+        Delete this look
+      </button>
+    );
+  return (
+    <div className="lx-delete-song" role="group" aria-label={`Delete ${look.name}`}>
+      <span className="lx-strong">Delete {look.name}?</span>
+      <span className="lx-muted">
+        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. This can't be undone.
+      </span>
+      <button className="lx-btn danger" onClick={() => L.deleteLooks([look.id, ...parts.map((p) => p.id)])}>
+        Delete the song and its parts
+      </button>
+      <button className="lx-btn" onClick={() => L.deleteLook(look.id)}>
+        Only the song's own look
+      </button>
+      <button className="lx-link" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
 /** Build: draft looks for the Planning Center plan. Pick how many looks a
  *  song gets, see what will be made and what fires each one, keep the ones
  *  you want. */
@@ -916,6 +954,7 @@ function Build() {
   const [then, setThen] = useState<Look["then"]>(undefined);
   const [planDraft, setPlanDraft] = useState(false);
   const [openSongs, setOpenSongs] = useState<Set<string>>(new Set());
+  const [picking, setPicking] = useState<Set<string> | null>(null);
   const [note, setNote] = useState("");
   const pco = usePco();
   const { status } = useProDeck();
@@ -959,31 +998,60 @@ function Build() {
   return (
     <div className="lx-build">
       <nav className="lx-looklist" aria-label="Looks">
-        <span className="lx-cap">Looks, in service order</span>
+        <div className="lx-looklist-head">
+          <span className="lx-cap">Looks, in service order</span>
+          {show.looks.length > 0 && (
+            <button className="lx-link" onClick={() => setPicking(picking ? null : new Set())}>
+              {picking ? "Done" : "Select"}
+            </button>
+          )}
+        </div>
         {(() => {
           const outline = lookOutline(show.looks);
+          // Ticking a song ticks its parts with it.
+          const partsOf = (id: string) => outline.find((o) => o.look.id === id)?.parts.map((p) => p.id) ?? [];
+          const toggle = (id: string) =>
+            setPicking((cur) => {
+              const next = new Set(cur ?? []);
+              const ids = [id, ...partsOf(id)];
+              if (next.has(id)) ids.forEach((x) => next.delete(x));
+              else ids.forEach((x) => next.add(x));
+              return next;
+            });
           const row = (l: Look, first: boolean, last: boolean, part: boolean) => (
-            <div key={l.id} className={`lx-looklist-row${l.id === editingId ? " on" : ""}${part ? " part" : ""}`}>
-              <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
-                <span className="lx-sw" style={{ background: lookPreview(l) }} />
-                {part ? l.section : l.name}
-              </button>
-              <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
-                ⧉
-              </button>
-              <span className="lx-order">
-                <button aria-label={`Move ${l.name} earlier`} disabled={first} onClick={() => L.moveLook(l.id, -1)}>
-                  ↑
+            <div key={l.id} className={`lx-looklist-row${!picking && l.id === editingId ? " on" : ""}${part ? " part" : ""}${picking?.has(l.id) ? " picked" : ""}`}>
+              {picking ? (
+                <label className="lx-looklist-pick">
+                  <input type="checkbox" className="lx-pickbox" checked={picking.has(l.id)} onChange={() => toggle(l.id)} />
+                  <span className="lx-sw" style={{ background: lookPreview(l) }} />
+                  {part ? l.section : l.name}
+                </label>
+              ) : (
+                <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
+                  <span className="lx-sw" style={{ background: lookPreview(l) }} />
+                  {part ? l.section : l.name}
                 </button>
-                <button aria-label={`Move ${l.name} later`} disabled={last} onClick={() => L.moveLook(l.id, 1)}>
-                  ↓
-                </button>
-              </span>
+              )}
+              {!picking && (
+                <>
+                  <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
+                    ⧉
+                  </button>
+                  <span className="lx-order">
+                    <button aria-label={`Move ${l.name} earlier`} disabled={first} onClick={() => L.moveLook(l.id, -1)}>
+                      ↑
+                    </button>
+                    <button aria-label={`Move ${l.name} later`} disabled={last} onClick={() => L.moveLook(l.id, 1)}>
+                      ↓
+                    </button>
+                  </span>
+                </>
+              )}
             </div>
           );
           return outline.map((o, i) => {
             if (!o.parts.length) return row(o.look, i === 0, i === outline.length - 1, false);
-            const inside = o.look.id === editingId || o.parts.some((p) => p.id === editingId);
+            const inside = !picking && (o.look.id === editingId || o.parts.some((p) => p.id === editingId));
             const open = openSongs.has(o.look.id) || inside;
             return (
               <div key={o.look.id} className={`lx-looklist-song${open ? " open" : ""}`}>
@@ -1008,12 +1076,37 @@ function Build() {
             );
           });
         })()}
-        <button className="lx-newlook" onClick={() => L.editLook(null)}>
-          New look
-        </button>
-        <button className="lx-link" onClick={() => setPlanDraft(true)}>
-          Draft looks from the plan
-        </button>
+        {picking ? (
+          <div className="lx-picked-bar">
+            <span className="lx-muted">{picking.size === 0 ? "Tick the looks to delete. A song brings its parts." : picking.size === 1 ? "1 look ticked" : `${picking.size} looks ticked`}</span>
+            <div className="lx-row">
+              <button className="lx-link" onClick={() => setPicking(picking.size === show.looks.length ? new Set() : new Set(show.looks.map((l) => l.id)))}>
+                {picking.size === show.looks.length ? "Untick all" : "Tick all"}
+              </button>
+              <button
+                className="lx-btn danger"
+                disabled={!picking.size}
+                onClick={async () => {
+                  const n = picking.size;
+                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? This can't be undone. Setup, Backup saves a copy first.`, n === 1 ? "Delete" : `Delete ${n}`))) return;
+                  L.deleteLooks([...picking]);
+                  setPicking(null);
+                }}
+              >
+                Delete{picking.size ? ` ${picking.size}` : ""}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button className="lx-newlook" onClick={() => L.editLook(null)}>
+              New look
+            </button>
+            <button className="lx-link" onClick={() => setPlanDraft(true)}>
+              Draft looks from the plan
+            </button>
+          </>
+        )}
       </nav>
       {planDraft && <PlanDraft onClose={() => setPlanDraft(false)} />}
 
@@ -1241,16 +1334,7 @@ function Build() {
             Save look
           </button>
         </div>
-        {editing && (
-          <button
-            className="lx-link danger"
-            onClick={async () => {
-              if (await askConfirm(`Delete the look ${editing.name}?`, "Delete")) L.deleteLook(editing.id);
-            }}
-          >
-            Delete this look
-          </button>
-        )}
+        {editing && <DeleteLook look={editing} />}
       </aside>
     </div>
   );

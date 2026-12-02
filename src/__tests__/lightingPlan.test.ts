@@ -190,3 +190,16 @@ describe("songs hold their looks", () => {
     ]);
   });
 });
+
+import { removeLooks } from "../lib/lighting/show";
+
+describe("deleting looks", () => {
+  const lk = (id: string, extra: Partial<Look> = {}): Look => ({ id, name: id, category: "Worship", fade: 2, trigger: { kind: "tap" }, values: {}, effects: [], ...extra });
+  it("removes several at once and forgets a follow-on to a deleted look", () => {
+    const looks = [lk("a", { then: { after: 10, lookId: "c" } }), lk("b", { then: { after: 5, lookId: null } }), lk("c"), lk("d")];
+    const left = removeLooks(looks, ["c", "d"]);
+    expect(left.map((l) => l.id)).toEqual(["a", "b"]);
+    expect(left[0].then).toBeUndefined();
+    expect(left[1].then).toEqual({ after: 5, lookId: null });
+  });
+});

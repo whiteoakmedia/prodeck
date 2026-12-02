@@ -103,6 +103,15 @@ export function lookOutline(looks: Look[]): { look: Look; parts: Look[] }[] {
   return out;
 }
 
+/** The looks left after deleting some. A look that was set to play one of
+ *  the deleted ones next now just stays. */
+export function removeLooks(looks: Look[], ids: string[]): Look[] {
+  const gone = new Set(ids);
+  return looks
+    .filter((l) => !gone.has(l.id))
+    .map((l) => (l.then?.lookId && gone.has(l.then.lookId) ? (({ then: _t, ...rest }) => rest)(l) : l));
+}
+
 /** Move a look one place earlier or later in the list as people see it: a
  *  song moves with its parts, a part moves within its song. */
 export function moveInOutline(looks: Look[], id: string, by: -1 | 1): Look[] {
