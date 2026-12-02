@@ -7,6 +7,7 @@ import { kindOf, modeOf, moves, profileOf, useLighting } from "../../lightingSto
 import { lookFromFrame } from "../../lib/lighting/dmx";
 import { dmxToAim, turnOf } from "../../lib/lighting/aim";
 import { inBox, poolOf, snap, stageFront, type Pos } from "../../lib/lighting/plan";
+import { cellOffsets } from "../../lib/lighting/beams";
 import type { PersonKind, RoomThing } from "../../lib/lighting/show";
 import type { PatchedFixture } from "../../lib/lighting/types";
 
@@ -14,7 +15,8 @@ type Drag =
   | { kind: "lights"; from: Pos; starts: Record<string, Pos>; moved: boolean }
   | { kind: "thing"; id: string; from: Pos; start: Pos; moved: boolean }
   | { kind: "size"; id: string; from: Pos; start: { w: number; h: number } }
-  | { kind: "box"; from: Pos; to: Pos; add: boolean };
+  | { kind: "box"; from: Pos; to: Pos; add: boolean }
+  | { kind: "turn"; id: string; angle: number };
 
 /** Lights that stand on the floor rather than hang. */
 export function onFloor(f: PatchedFixture): boolean {
@@ -130,10 +132,29 @@ export function PlanView({
     else setDrag({ kind: "thing", id: t.id, from: at(e), start: { x: t.x, y: t.y }, moved: false });
   };
 
+  // Turning one light: drag the dot in front of it round to where it faces.
+  const angleTo = (f: PatchedFixture, p: Pos, free: boolean) => {
+    const a = (Math.atan2((p.x - f.plan!.x) * room.aspect, p.y - f.plan!.y) * 180) / Math.PI;
+    return free ? Math.round(a) : Math.round(a / 15) * 15;
+  };
+  const downTurn = (e: RPE, f: PatchedFixture) => {
+    if (!edit || e.button !== 0) return;
+    e.stopPropagation();
+    box.current?.focus();
+    box.current!.setPointerCapture(e.pointerId);
+    setDrag({ kind: "turn", id: f.id, angle: turnOf(f.mount) });
+  };
+  const turnNow = (f: PatchedFixture) => (drag?.kind === "turn" && drag.id === f.id ? drag.angle : turnOf(f.mount));
+
   const move = (e: RPE) => {
     if (!drag) return;
     const p = at(e);
     if (drag.kind === "box") return setDrag({ ...drag, to: p });
+    if (drag.kind === "turn") {
+      const f = show.fixtures.find((x) => x.id === drag.id);
+      if (f?.plan) setDrag({ ...drag, angle: angleTo(f, p, e.altKey) });
+      return;
+    }
     const dx = p.x - drag.from.x, dy = p.y - drag.from.y;
     if (drag.kind === "lights") {
       const starts: Record<string, Pos> = {};
@@ -168,6 +189,14 @@ export function PlanView({
       const ids = inBox(show.fixtures, d.from, d.to);
       setSelected(d.add ? [...new Set([...selected, ...ids])] : ids);
       onThing?.(null);
+      return;
+    }
+    if (d.kind === "turn") {
+      const f = show.fixtures.find((x) => x.id === d.id);
+      if (f && d.angle !== turnOf(f.mount)) {
+        onCommit?.();
+        L.setTurn([d.id], d.angle);
+      }
       return;
     }
     if (d.kind === "lights" && d.moved) {
@@ -262,19 +291,30 @@ export function PlanView({
               return (
                 <g key={f.id} opacity={0.25 + look.level * 0.75}>
                   {pool.reach > 0.01 && <line x1={x} y1={y} x2={px} y2={py} stroke={look.color} strokeOpacity={0.45} strokeWidth={floor ? 5 : 3} strokeLinecap="round" />}
-                  {!floor && <circle cx={px} cy={py} r={26 + pool.reach * 60} fill={`url(#lxp-${f.id})`} />}
+                  {!floor && <circle cx={px} cy={py} r={(10 + Math.min(60, L.beamFor(f).spread) * 1.1) * (0.6 + pool.reach * 1.4)} fill={`url(#lxp-${f.id})`} />}
                 </g>
               );
             }
             if (kind === "dimmer") return <circle key={f.id} cx={x} cy={y} r={40} fill={`url(#lxp-${f.id})`} opacity={look.level * 0.7} />;
-            if (kind === "haze" || kind === "fog") return null;
-            // Fixed lights out in the room point back at the stage.
-            const ty = p.y > front + 0.03 ? (front - 0.06) * H : y;
-            const r = kind === "spot" ? 34 : kind === "strip" || kind === "batten" ? 50 : 58;
+            const beam = L.beamFor(f);
+            if (beam.layout === "none" || kind === "haze" || kind === "fog") return null;
+            // Fixed lights out in the room point back at the stage; one
+            // turned on the plan throws its light the way it faces.
+            const t = (turnNow(f) * Math.PI) / 180;
+            const turned = f.mount?.turn !== undefined && Math.abs(turnNow(f)) > 5;
+            const [tx, ty] = turned ? [x + Math.sin(t) * 60, y + Math.cos(t) * 60] : p.y > front + 0.03 ? [x, (front - 0.06) * H] : [x, y];
+            const r = 18 + Math.min(90, beam.spread) * 1.4;
+            const cells = beam.layout === "strip" || beam.layout === "ring" ? cellOffsets(beam) : [];
+            // A strip's cells run across the way it faces; a ring's beams fan out.
+            const ax = Math.cos(t), ay = -Math.sin(t);
             return (
               <g key={f.id} opacity={0.2 + look.level * 0.8}>
-                {ty !== y && <line x1={x} y1={y} x2={x} y2={ty} stroke={look.color} strokeOpacity={0.18} strokeWidth={2} />}
-                <circle cx={x} cy={ty} r={r} fill={`url(#lxp-${f.id})`} />
+                {(tx !== x || ty !== y) && <line x1={x} y1={y} x2={tx} y2={ty} stroke={look.color} strokeOpacity={0.18} strokeWidth={2} />}
+                {beam.layout === "strip"
+                  ? cells.map((c, i) => <circle key={i} cx={tx + ax * c.x * 34} cy={ty + ay * c.x * 34} r={Math.max(10, r * 0.55)} fill={`url(#lxp-${f.id})`} />)
+                  : beam.layout === "ring"
+                    ? [<circle key="c" cx={tx} cy={ty} r={r * 0.6} fill={`url(#lxp-${f.id})`} />, ...cells.map((c, i) => <circle key={i} cx={tx + c.x * r * 0.9} cy={ty + c.y * r * 0.9} r={Math.max(6, r * 0.25)} fill={`url(#lxp-${f.id})`} />)]
+                    : <circle cx={tx} cy={ty} r={r} fill={`url(#lxp-${f.id})`} />}
               </g>
             );
           })}
@@ -307,7 +347,7 @@ export function PlanView({
             <div key={f.id} className="lx-pfx-wrap" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>
               <button
                 className={`lx-pfx lx-pk-${k}${sel ? " sel" : ""}${mode !== "edit" && programmer[f.id] ? " inlook" : ""}`}
-                style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${turnOf(f.mount)}deg` }}
+                style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${-turnNow(f)}deg` }}
                 aria-pressed={sel}
                 aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ""}`}
                 title={`${f.name} · ${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`}
@@ -317,6 +357,17 @@ export function PlanView({
                 <span className="lx-lens" />
                 {mover && <span className="lx-pfx-front" />}
               </button>
+              {edit && sel && selected.length === 1 && kind !== "dimmer" && kind !== "haze" && kind !== "fog" && (
+                <span
+                  className="lx-turn-handle"
+                  role="slider"
+                  aria-label={`Which way ${f.name} faces`}
+                  aria-valuenow={turnNow(f)}
+                  title="Drag round to turn it. Hold Option to turn freely."
+                  style={{ ["--turn" as string]: `${-turnNow(f)}deg` }}
+                  onPointerDown={(e) => downTurn(e, f)}
+                />
+              )}
               {(names || sel) && <span className="lx-pfx-name">{f.name}</span>}
             </div>
           );

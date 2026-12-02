@@ -9,6 +9,7 @@ import type { FixtureMode, PatchedFixture } from "./types";
 import type { FixtureValues } from "./dmx";
 import { newEffect, type EffectKind, type LookEffect } from "./effects";
 import { mountOf } from "./aim";
+import { fromLightkeyBeam, type BeamShape } from "./beams";
 
 export interface LightkeyLight {
   /** Its short name in Lightkey, which the patch list export uses too. */
@@ -21,6 +22,8 @@ export interface LightkeyLight {
   /** Which way its front faces, in the room plan's degrees (0 the room). */
   turn: number;
   flipPan: boolean;
+  /** Its type's beams as Lightkey draws them (layout and spread). */
+  beam?: Partial<BeamShape>;
 }
 
 export interface LightkeyLayout {
@@ -54,6 +57,27 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
   const items = stages.map((s) => a.list(a.obj(s as PlistValue)?.items)).sort((x, y) => y.length - x.length)[0] ?? [];
   if (!items.length) throw new Error("That Lightkey project has nothing on its stage.");
 
+  // Each light type's beam layout and spread, by the type's id.
+  const beamOfType = new Map<string, Partial<BeamShape>>();
+  const hex = (v: PlistValue | undefined) => {
+    const b = a.obj(v)?.["NS.uuidbytes"];
+    return b instanceof Uint8Array ? [...b].map((x) => x.toString(16).padStart(2, "0")).join("") : "";
+  };
+  for (const p of a.objects.filter((o) => a.className(o as PlistValue) === "LXFixtureProfile")) {
+    const po = a.obj(p as PlistValue);
+    if (!po) continue;
+    const lay = po.beamLayout;
+    const lo = a.obj(lay);
+    const rings = a.list(lo?.beamsByRing).map((x) => a.deref(x)).filter((x): x is number => typeof x === "number");
+    const shape = fromLightkeyBeam(a.className(lay) ?? undefined, {
+      length: typeof lo?.length === "number" ? lo.length : undefined,
+      numberOfCoronaBeams: typeof lo?.numberOfCoronaBeams === "number" ? lo.numberOfCoronaBeams : undefined,
+      rings,
+      spread: typeof po.beamSpread === "number" ? po.beamSpread : undefined,
+    });
+    if (shape) beamOfType.set(hex(po.UUID), shape);
+  }
+
   type Raw = { kind: "light"; light: Omit<LightkeyLight, "plan">; at: [number, number] } | { kind: "thing"; at: [number, number]; size?: [number, number]; make: (x: number, y: number, w: number, h: number) => RoomThing | null };
   const raws: Raw[] = [];
   let n = 0;
@@ -79,6 +103,7 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
           address: (typeof fx.address === "number" ? fx.address : 0) + 1,
           turn: turn === -180 ? 180 : turn,
           flipPan: !!o.panInverted,
+          ...(beamOfType.has(hex(fx.fixtureProfileUUID)) ? { beam: beamOfType.get(hex(fx.fixtureProfileUUID)) } : {}),
         },
       });
     } else if (cls?.endsWith("RectCanvasItem")) {
@@ -145,24 +170,26 @@ export function applyLightkey(
   fixtures: PatchedFixture[],
   layout: LightkeyLayout,
   moves: (f: PatchedFixture) => boolean,
-): { fixtures: PatchedFixture[]; placed: number; parked: number; missing: string[] } {
+): { fixtures: PatchedFixture[]; placed: number; parked: number; missing: string[]; beams: Record<string, Partial<BeamShape>> } {
   const byName = new Map(layout.lights.map((l) => [l.name.trim().toLowerCase(), l]));
   const byAddr = new Map(layout.lights.map((l) => [`${l.universe}.${l.address}`, l]));
   let placed = 0, parked = 0;
   const missing: string[] = [];
+  const beams: Record<string, Partial<BeamShape>> = {};
   const out = fixtures.map((f) => {
     const l = byName.get(f.name.trim().toLowerCase()) ?? byAddr.get(`${f.universe}.${f.address}`);
     if (!l) {
       missing.push(f.name);
       return f;
     }
+    if (l.beam && !beams[f.profileId]) beams[f.profileId] = l.beam;
     if (l.plan) placed++;
     else parked++;
     const next: PatchedFixture = { ...f, plan: l.plan ?? undefined };
     if (moves(f) && (l.turn !== 0 || l.flipPan)) next.mount = { ...(f.mount ?? {}), turn: l.turn, facing: Math.abs(l.turn) > 90 ? "back" : "audience", flipPan: l.flipPan };
     return next;
   });
-  return { fixtures: out, placed, parked, missing };
+  return { fixtures: out, placed, parked, missing, beams };
 }
 
 // ---- Looks ----------------------------------------------------------------

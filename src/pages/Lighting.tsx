@@ -21,6 +21,7 @@ import { ThemePick } from "./lighting/ThemePick";
 import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
+import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
@@ -267,12 +268,14 @@ function Run() {
               <div>
                 <div className="lx-strong">Haze</div>
                 <div className="lx-muted">{hazeCaption(L.haze)}</div>
+                <TankWarning />
               </div>
               <button role="switch" aria-checked={L.haze.on} aria-label="Haze" className={`lx-switch${L.haze.on ? " on" : ""}`} onClick={() => L.setHazeManual(!L.haze.on)}>
                 <span />
               </button>
             </div>
           )}
+          <ScreenRunCard />
           {(L.scheduleNow.running.length > 0 || L.scheduleNow.next || L.scheduleNow.skipped) && (
             <div className="lx-panel lx-schednow">
               <span className="lx-cap">Schedule</span>
@@ -310,7 +313,7 @@ function Run() {
               <div className="lx-strong">
                 Tempo <span className="lx-num">{L.tempo.bpm}</span>
               </div>
-              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
+              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "click" ? "From the tracks' click" : L.tempo.from === "band" ? "From the kick drum" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
             </div>
             <div className="lx-tempo-btns">
               {L.tempo.from === "tap" && (
@@ -345,7 +348,7 @@ function Run() {
           </button>
         </div>
         {show.looks.length === 0 ? (
-          <p className="lx-empty">No looks yet. Make your first one in Build.</p>
+          <p className="lx-empty">No looks yet. Make your first one in Build, or start with the usual moments there.</p>
         ) : (
           <div className="lx-tiles">
             {shown.map(({ look: l, parts }) => {
@@ -1276,6 +1279,7 @@ function Build() {
   const [then, setThen] = useState<Look["then"]>(undefined);
   const [cues, setCues] = useState<Cue[]>([]);
   const [cueClock, setCueClock] = useState<CueClock>("look");
+  const [ownColours, setOwnColours] = useState(false);
   const [planDraft, setPlanDraft] = useState(false);
   const [openSongs, setOpenSongs] = useState<Set<string>>(new Set());
   const [picking, setPicking] = useState<Set<string> | null>(null);
@@ -1310,6 +1314,7 @@ function Build() {
     setThen(editing?.then);
     setCues(editing?.cues ?? []);
     setCueClock(editing?.cueClock ?? "look");
+    setOwnColours(!!editing?.ownColours);
     setNote("");
   }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving Build takes the programmer off the stage, and the stage goes
@@ -1462,6 +1467,7 @@ function Build() {
             <button className="lx-link" onClick={() => setPlanDraft(true)}>
               Draft looks from the plan
             </button>
+            {show.looks.length > 0 && <StarterLooks />}
             {!IS_WEB_CLIENT && (
               <button className="lx-link" onClick={() => setLightkey(true)}>
                 Bring in looks from Lightkey
@@ -1486,6 +1492,7 @@ function Build() {
       )}
 
       <section className="lx-build-mid">
+        {show.looks.length === 0 && !editingId && <StarterLooks big />}
         <div className="lx-pickbar">
           <span className="lx-muted">Pick lights</span>
           {groupsShown.map((g) => {
@@ -1692,6 +1699,12 @@ function Build() {
             <span>MIDI note</span>
             <MidiLearnRow target={editingId ? `look:${editingId}` : null} current={editing?.midi} onClear={() => editingId && L.updateShow((sh) => ({ ...sh, looks: sh.looks.map((l) => (l.id === editingId ? (({ midi: _m, ...rest }) => rest)(l) : l)) }))} />
           </div>
+          {show.screen.source && (
+            <label className="lx-row lx-check">
+              <input type="checkbox" checked={ownColours} onChange={(e) => setOwnColours(e.target.checked)} />
+              <span>Keep this look's own colours when the stage follows the screens</span>
+            </label>
+          )}
         </div>
 
         {note && <p className="lx-muted">{note}</p>}
@@ -1703,7 +1716,7 @@ function Build() {
             className="lx-btn primary"
             disabled={!editingId && !Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
-              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then, cues: [...cues].sort((a, b) => a.at - b.at), cueClock });
+              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then, cues: [...cues].sort((a, b) => a.at - b.at), cueClock, ownColours });
               if (l) setNote(`Saved ${l.name}.`);
             }}
           >
@@ -2372,6 +2385,9 @@ function Setup() {
         <div className="lx-setup-narrow">
           <OutputsPanel />
           <ControlsPanel />
+          <FadersPanel />
+          <ScreensPanel />
+          <TempoPanel />
         <section className="lx-panel">
           <div className="lx-row">
             <span>
@@ -2388,6 +2404,7 @@ function Setup() {
       {part === "schedule" && (
         <div className="lx-setup-narrow">
           <SchedulePanel />
+          <HazerTankPanel />
         </div>
       )}
       {part === "backup" && (

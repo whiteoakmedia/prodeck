@@ -9,6 +9,9 @@ import { fromHazeTimes, type ScheduleItem, type WeeklyService } from "./schedule
 import type { FixtureValues } from "./dmx";
 import type { LookEffect } from "./effects";
 import type { Theme } from "./themes";
+import { emptyScreenMatch, type ScreenMatch } from "./screen";
+import type { CcKey } from "./faders";
+import type { BeamShape } from "./beams";
 
 export interface Group {
   id: string;
@@ -81,6 +84,8 @@ export interface Look {
    *  play by themselves on the song's slides and stay out of the GO order.
    *  Without: the song's own look. */
   section?: string;
+  /** Keeps its own colours when the stage follows the screens. */
+  ownColours?: boolean;
 }
 
 /** One step of a sequence: at `at` seconds, play this look (with its own
@@ -295,7 +300,8 @@ export interface Show {
   areas: Area[];
   /** In service order: GO goes down this list. */
   looks: Look[];
-  haze: { level: number; times: HazeTime[] };
+  /** `tankHours`: how long a full tank lasts, for the fluid warning (0 = not set). */
+  haze: { level: number; times: HazeTime[]; tankHours?: number };
   /** Build and Setup ask for this PIN when set. */
   lockPin: string;
   /** Fixtures the last import moved, until someone dismisses the notice. */
@@ -319,6 +325,12 @@ export interface Show {
   themes: Theme[];
   /** The church's own weekly service times, besides Planning Center's. */
   serviceTimes: WeeklyService[];
+  /** The stage's colours following ProPresenter's screens (screen.ts). */
+  screen: ScreenMatch;
+  /** MIDI faders: "all", "haze" or "area:<id>" to the fader that runs it. */
+  faders: Record<string, CcKey>;
+  /** How each light type's beams look, by profile id (beams.ts). */
+  beams: Record<string, Partial<BeamShape>>;
 }
 
 export function emptyShow(): Show {
@@ -346,6 +358,9 @@ export function emptyShow(): Show {
     schedule: [],
     themes: [],
     serviceTimes: [],
+    screen: emptyScreenMatch(),
+    faders: {},
+    beams: {},
   };
 }
 
@@ -376,6 +391,7 @@ export function readShow(raw: unknown): Show {
         ...(l.midi && typeof l.midi.note === "number" ? { midi: l.midi } : {}),
         ...(typeof l.song === "string" && l.song ? { song: l.song } : {}),
         ...(typeof l.section === "string" && l.section ? { section: l.section } : {}),
+        ...(l.ownColours ? { ownColours: true } : {}),
       }));
     // Looks drafted before songs held their looks: a look that fires on one
     // song's slide group is that song's part, and the look that fires on the
@@ -388,7 +404,21 @@ export function readShow(raw: unknown): Show {
         songs.add(l.trigger.song.toLowerCase());
       }
     for (const l of s.looks) if (!l.song && l.trigger.kind === "pco" && songs.has(l.trigger.title.toLowerCase())) l.song = l.trigger.title;
-  if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
+  if (r.haze && typeof r.haze === "object")
+    s.haze = {
+      level: typeof r.haze.level === "number" ? r.haze.level : s.haze.level,
+      times: Array.isArray(r.haze.times) ? r.haze.times : s.haze.times,
+      ...(typeof r.haze.tankHours === "number" && r.haze.tankHours > 0 ? { tankHours: r.haze.tankHours } : {}),
+    };
+  if (r.screen && typeof r.screen === "object")
+    s.screen = {
+      source: typeof r.screen.source === "string" ? r.screen.source : "",
+      areaIds: Array.isArray(r.screen.areaIds) ? r.screen.areaIds.filter((x) => typeof x === "string") : [],
+      fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 2,
+    };
+  if (r.faders && typeof r.faders === "object")
+    s.faders = Object.fromEntries(Object.entries(r.faders).filter(([, k]) => k && typeof k.channel === "number" && typeof k.cc === "number"));
+  if (r.beams && typeof r.beams === "object") s.beams = Object.fromEntries(Object.entries(r.beams).filter(([, b]) => b && typeof b === "object"));
   s.schedule = Array.isArray(r.schedule) ? r.schedule.filter((x) => x && x.id && x.what && x.when) : fromHazeTimes(s.haze.times);
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;
   if (Array.isArray(r.moved)) s.moved = r.moved;

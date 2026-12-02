@@ -38,7 +38,39 @@ pub fn spawn_always(app: AppHandle) {
     let audio = app.state::<AudioState>().inner().clone();
     let running: TranscriptionState = std::sync::Arc::new(crate::transcription::TranscriptionInner::new());
     running.running.store(true, Ordering::Release);
+    spawn_kick(app.clone(), audio.clone());
     spawn(app, audio, running, bin, click, guide, midi);
+}
+
+/// Lighting's kick drum: each hit on the kick channel becomes a
+/// `lighting:beat` with its wall-clock time. Always running and cheap: with
+/// no kick channel chosen its buffer stays empty.
+fn spawn_kick(app: AppHandle, audio: AudioState) {
+    std::thread::Builder::new()
+        .name("lighting-kick".into())
+        .spawn(move || {
+            let mut det: Option<(u32, crate::beat::KickDetector)> = None;
+            let mut total: u64 = 0;
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(40));
+                let (xs, sr) = audio.drain_kick();
+                if sr == 0 || xs.is_empty() {
+                    continue;
+                }
+                let t = now_ms();
+                if det.as_ref().map(|(s, _)| *s != sr).unwrap_or(true) {
+                    det = Some((sr, crate::beat::KickDetector::new(sr)));
+                    total = 0;
+                }
+                let d = &mut det.as_mut().unwrap().1;
+                total += xs.len() as u64;
+                for at in d.push(&xs) {
+                    let back_ms = (total.saturating_sub(at)) as f64 * 1000.0 / sr as f64;
+                    app.emit("lighting:beat", serde_json::json!({ "t": t.saturating_sub(back_ms as u64) })).ok();
+                }
+            }
+        })
+        .ok();
 }
 
 pub fn spawn(app: AppHandle, audio: AudioState, running: TranscriptionState, bin: String, click: bool, guide: bool, midi_port: Option<String>) {

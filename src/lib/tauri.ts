@@ -441,6 +441,8 @@ export interface Settings {
   whisper_audio_ctx: number;
   caption_channels: number[];
   follow_click_channel: number;
+  /** The kick drum's channel on the audio input, for Lighting's tempo (0 = none). */
+  lighting_kick_channel?: number;
   follow_guide_channel: number;
   follow_midi_port: string | null;
   autopilot_speech: boolean;

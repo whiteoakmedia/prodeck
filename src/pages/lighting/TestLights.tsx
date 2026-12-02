@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { kindOf, modeOf, useLighting } from "../../lightingStore";
 import { universeOf } from "../../lib/lighting/dmx";
+import { hoursText } from "../../lib/lighting/usage";
 import { askConfirm } from "../../lib/dialogs";
 
 export function TestLights() {
@@ -82,6 +83,7 @@ export function TestLights() {
           <span className="lx-test-name">{cur.name}</span>
           <span className="lx-muted lx-num">
             Universe {universeOf(cur)}, address {cur.address} · {((n) => (n === undefined ? "? channels" : n === 1 ? "1 channel" : `${n} channels`))(modeOf(cur)?.channels.length)}
+            {(L.usage.lights[cur.id] ?? 0) >= 60 && <> · on for {hoursText(L.usage.lights[cur.id])} so far</>}
           </span>
           <div className="lx-row">
             <button className="lx-btn" onClick={() => step(-1)} disabled={at === 0}>

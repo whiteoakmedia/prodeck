@@ -91,9 +91,89 @@ impl ClickDetector {
     }
 }
 
+/// A kick drum's hits, from its mic channel: the low end only (a one-pole
+/// low-pass near 150 Hz takes out the bleed from cymbals and vocals), its
+/// level in 5 ms steps, and a hit wherever it jumps well above where it has
+/// been. Lighting turns the hits into the band's tempo.
+pub struct KickDetector {
+    sr: u32,
+    block: usize,
+    lp: f32,
+    a: f32,
+    acc: f32,
+    in_block: usize,
+    n: u64,
+    slow: f32,
+    peak: f32,
+    above: bool,
+    last: Option<u64>,
+}
+
+impl KickDetector {
+    pub fn new(sr: u32) -> Self {
+        let dt = 1.0 / sr.max(1) as f32;
+        let rc = 1.0 / (2.0 * std::f32::consts::PI * 150.0);
+        Self { sr, block: (sr as usize / 200).max(1), lp: 0.0, a: dt / (rc + dt), acc: 0.0, in_block: 0, n: 0, slow: 1e-4, peak: 0.0, above: false, last: None }
+    }
+
+    /// Sample indexes (since the detector started) of each hit.
+    pub fn push(&mut self, xs: &[f32]) -> Vec<u64> {
+        let mut out = Vec::new();
+        for &x in xs {
+            self.lp += self.a * (x - self.lp);
+            self.acc = self.acc.max(self.lp.abs());
+            self.in_block += 1;
+            self.n += 1;
+            if self.in_block < self.block {
+                continue;
+            }
+            let env = self.acc;
+            self.acc = 0.0;
+            self.in_block = 0;
+            self.peak = (self.peak * 0.995).max(env);
+            let thr = (self.slow * 1.8).max(self.peak * 0.35).max(0.003);
+            let refractory = self.sr as u64 / 5; // 200 ms: faster than any kick pattern worth following
+            let is_above = env > thr;
+            if is_above && !self.above && self.last.map(|l| self.n - l > refractory).unwrap_or(true) {
+                self.last = Some(self.n);
+                out.push(self.n.saturating_sub(self.block as u64));
+            }
+            // Where it has been: a slow average that a hit barely moves.
+            self.slow = self.slow * 0.98 + env * 0.02;
+            self.above = is_above;
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hears_a_kick_on_each_beat_over_the_band() {
+        let sr = 48_000u32;
+        let mut d = KickDetector::new(sr);
+        let beat = sr as usize / 2; // 120 bpm
+        let mut xs = vec![0f32; beat * 8];
+        for (i, x) in xs.iter_mut().enumerate() {
+            let t = i as f32 / sr as f32;
+            // The band: a steady guitar and cymbal wash.
+            *x = 0.05 * (t * 2.0 * std::f32::consts::PI * 440.0).sin() + 0.03 * (t * 2.0 * std::f32::consts::PI * 6000.0).sin();
+            // A kick: 55 Hz, dying away over 150 ms, on every beat.
+            let k = i % beat;
+            let kt = k as f32 / sr as f32;
+            if kt < 0.15 {
+                *x += 0.6 * (-kt * 25.0).exp() * (kt * 2.0 * std::f32::consts::PI * 55.0).sin();
+            }
+        }
+        let hits = d.push(&xs);
+        assert!(hits.len() >= 7 && hits.len() <= 8, "{} hits", hits.len());
+        for w in hits.windows(2) {
+            let gap = (w[1] - w[0]) as i64;
+            assert!((gap - beat as i64).abs() < (sr / 50) as i64, "gap {gap}");
+        }
+    }
 
     fn click(sr: u32, hz: f32, ms: f32) -> Vec<f32> {
         let n = (sr as f32 * ms / 1000.0) as usize;

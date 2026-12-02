@@ -1,6 +1,7 @@
 import { tapWindow } from "../lib/serviceWindow";
 import { useCallback, useEffect, useState } from "react";
 import { StreamReportCard } from "../components/StreamReport";
+import { LightingReportCard } from "./lighting/Extras";
 import { usePco } from "../pcoStore";
 import { useTracking, type ServiceHistory } from "../trackingStore";
 import { Icon } from "../components/Icon";
@@ -859,6 +860,7 @@ export function Report() {
           </div>
         </section>
       )}
+      {serviceWindow && <LightingReportCard from={serviceWindow.from} to={serviceWindow.to} />}
       <StreamReportCard />
     </div>
   );

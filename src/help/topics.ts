@@ -1168,7 +1168,10 @@ To get going:
 - **Drag** lights where they hang. Drag across empty floor to pick several, then **Line up**, **Space evenly**, **Mirror** or **Turn** them. Arrow keys nudge; Command Z undoes.
 - **Add** platforms, people (singers, band, the pulpit) and labels.
 - **Not on the plan yet:** press a light and it lights up in the room so you can find it, then click the plan where it goes. Turn off **Light up what I pick** during a service.
-- **Import from Lightkey** brings your Lightkey stage across: where each light sits, platforms, people and labels.`,
+- **Which way it faces:** pick one light and drag the dot in front of it round (Option turns it freely), or type the degrees: 0 faces the room, 90 the right side, 180 the back.
+- **Moving lights:** **Point it at the room** aims it out at the seats, halfway up. If it swings the other way, tick **Pan reversed**; if it points at the floor or ceiling, tick **Tilt reversed**.
+- **Beam:** one beam, a strip of cells, rings of LEDs, a ring of beams, or none (hazers), and how many degrees wide. It's set once for every light of that type and changes how the plan draws them.
+- **Import from Lightkey** brings your Lightkey stage across: where each light sits and which way it faces, each type's beam, platforms, people and labels.`,
     related: ["lighting-lights", "lighting-movers"],
   },
   {
@@ -1280,8 +1283,74 @@ If nothing comes out:
 1. **Warm up:** most hazers need several minutes after power on before they make haze. Look for the hazer's ready light.
 2. **The right light type:** Setup, Lights. A hazer patched as the wrong model gets the wrong channels. Use **Change** to pick the real one.
 3. **On or off hazers:** some (like the Pea Soup Phantom with its DMX box) only switch fully on or off. ProDeck sends them full when on.
-4. **Hazer output** in Setup, Schedule sets the level for hazers that have one.`,
+4. **Hazer output** in Setup, Schedule sets the level for hazers that have one.
+5. **Out of fluid:** Setup, Schedule, **The hazer's fluid**, counts the hours it has run since you pressed **I filled it**. Enter how many hours a full tank lasts and Run warns when it's getting low.`,
     related: ["lighting-schedule", "lighting-lights"],
+  },
+  {
+    id: "lighting-screens",
+    group: "Lighting",
+    title: "Colours from the screens",
+    aliases: ["match the screens", "lights match slides", "colour from propresenter", "ndi colour", "stage matches background", "screen colours"],
+    body: `The stage can take the main colours of whatever ProPresenter is showing, so a blue and gold background makes a blue and gold stage with no looks built for it.
+
+1. In ProPresenter, turn on **NDI** output for the screens (Settings, Screens).
+2. In ProDeck, **Setup, Connections, Colours from the screens:** press **Find** and pick it. Choose which areas follow (the stage wash and movers to start) and how fast they fade.
+3. On **Run**, turn **Colours from the screens** on.
+
+- Front light and the house never change colour.
+- Words on black and white slides leave the look as it is.
+- A new colour has to stay on screen for about a second, so transitions don't flash the stage.
+- A look that must keep its colours (a sermon look, say): open it in Build and tick **Keep this look's own colours**.`,
+    related: ["lighting-run", "lighting-build"],
+  },
+  {
+    id: "lighting-tempo",
+    group: "Lighting",
+    title: "Effects that follow the band",
+    aliases: ["tempo", "bpm", "kick drum", "effects too fast", "effects too slow", "follow the click", "beat"],
+    body: `Effects run at the band's tempo by themselves. ProDeck takes the tempo from the first of these it has:
+
+1. **Tap** on Run.
+2. The tracks rig's **MIDI clock**.
+3. The tracks rig's **click**, on the channel set in Settings, Follow.
+4. The **kick drum**: Setup, Connections, **Effects follow the band**. Enter the audio input channel carrying the kick drum mic (a direct out from the desk).
+5. The song's tempo in the Planning Center plan.
+
+Run shows where the tempo is coming from. A kick on every other beat still reads right.`,
+    related: ["lighting-effects", "lighting-run"],
+  },
+  {
+    id: "lighting-faders",
+    group: "Lighting",
+    title: "MIDI faders",
+    aliases: ["fader box", "midi controller faders", "physical faders", "fader for house lights", "korg nanokontrol"],
+    body: `A USB fader box, or spare faders on a MIDI controller, can run **All lights**, each area slider and the hazer's output.
+
+**Setup, Connections, Faders:** press **Learn** next to one, then move the fader. One fader does one job; learning it for another moves it there. **Clear** forgets it.`,
+    related: ["lighting-connect", "lighting-run"],
+  },
+  {
+    id: "lighting-starter",
+    group: "Lighting",
+    title: "Starter looks",
+    aliases: ["no looks", "where do I start", "example looks", "default looks", "quick start lighting"],
+    body: `Build offers the usual moments of a service, made for your own lights: Walk in, Welcome, Worship, Worship quiet, Sermon, Prayer, Response, Announcements and Walk out.
+
+Pick the worship colours (or a season or your own theme) and press **Make starter looks**. Faces are lit warm, worship gets one colour and a gentle effect, and the house comes down while people are on stage. Change any of them in Build. Running it again adds only the ones you don't already have.`,
+    related: ["lighting-build", "lighting-start"],
+  },
+  {
+    id: "lighting-report",
+    group: "Lighting",
+    title: "The lighting report",
+    aliases: ["what did the lights do", "lighting log", "lighting history", "after the service lights", "lamp hours"],
+    body: `**Analytics** shows a **Lighting** card for each service run from this computer: every look that played and when, whether someone pressed it or it played by itself, what was changed by hand, how long the hazer ran, and anything worth a second look (a look that left the front light off, say).
+
+The log stays on the booth computer for about six weeks.
+
+**Test each light** (Setup, Lights) shows how long each light has been on, for lights with lamps that wear out.`,
+    related: ["lighting-run", "lighting-haze"],
   },
   {
     id: "lighting-dimming",

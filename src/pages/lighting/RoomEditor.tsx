@@ -8,7 +8,8 @@ import { PlanView, onFloor } from "./PlanView";
 import { AddLights } from "./AddLights";
 import { lineUp, mirrorPositions, newThing, spaceEvenly, stageFront, type Pos } from "../../lib/lighting/plan";
 import { PEOPLE, type PersonKind, type Room } from "../../lib/lighting/show";
-import { turnOf } from "../../lib/lighting/aim";
+import { aimToDmx, mountOf, turnOf } from "../../lib/lighting/aim";
+import { BEAM_LAYOUTS, type BeamLayout } from "../../lib/lighting/beams";
 import type { PatchedFixture } from "../../lib/lighting/types";
 import { askConfirm } from "../../lib/dialogs";
 import { IS_WEB } from "../../lib/tauri";
@@ -210,10 +211,10 @@ export function RoomEditor() {
           <button className="lx-chip" disabled={!selFx.length} onClick={() => apply(mirrorPositions(selFx))}>
             Mirror
           </button>
-          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights left" onClick={() => turn(-45)}>
+          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights anticlockwise" onClick={() => turn(45)}>
             Turn ⟲
           </button>
-          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights right" onClick={() => turn(45)}>
+          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights clockwise" onClick={() => turn(-45)}>
             Turn ⟳
           </button>
         </div>
@@ -340,7 +341,7 @@ export function RoomEditor() {
               <option value="truss">Hanging</option>
               <option value="floor">On the floor</option>
             </select>
-            {moves(one) && <span className="lx-muted">Faces {facingWords(turnOf(one.mount))}</span>}
+            <span className="lx-muted">Faces {facingWords(turnOf(one.mount))}</span>
             <span className="lx-spacer" />
             <button className="lx-link" onClick={() => apply({ [one.id]: null })}>
               Take it off the plan
@@ -356,6 +357,7 @@ export function RoomEditor() {
             >
               Remove from the rig
             </button>
+            <Orientation f={one} onCommit={commit} />
           </div>
         ) : selFx.length > 1 ? (
           <div className="lx-room-inspect">
@@ -498,4 +500,98 @@ function facingWords(t: number): string {
   const side = t > 0 ? "right" : "left";
   if (a >= 68 && a <= 112) return `the ${side} side`;
   return a < 90 ? `the room and ${side}` : `the back and ${side}`;
+}
+
+/** One light's orientation, the way it's really hung, and its type's beam:
+ *  which way it faces (drag the dot on the plan, or type degrees), whether
+ *  its pan and tilt run backwards, and a button that points it at the room
+ *  so anyone can check. */
+function Orientation({ f, onCommit }: { f: PatchedFixture; onCommit: () => void }) {
+  const L = useLighting();
+  const m = mountOf(f.mount);
+  const mover = moves(f);
+  const beam = L.beamFor(f);
+  const model = profileOf(f)?.model ?? "light";
+  const sameType = L.show.fixtures.filter((x) => x.profileId === f.profileId).length;
+  const [turnText, setTurnText] = useState(String(turnOf(f.mount)));
+  useEffect(() => setTurnText(String(turnOf(f.mount))), [f.id, f.mount?.turn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Point it the way "into the room, halfway up" means for how it's hung,
+  // so a wrong pan or tilt shows straight away.
+  const pointWith = (mount: typeof m) => L.setFor([f.id], { intensity: 1, color: { r: 255, g: 255, b: 255 }, ...aimToDmx(mount, { yaw: 0, tilt: 45 }) });
+  const flip = (k: "flipPan" | "flipTilt") => {
+    onCommit();
+    const next = { ...m, [k]: !m[k] };
+    L.setMount([f.id], { [k]: next[k] });
+    pointWith(next);
+  };
+  const setTurnFromText = () => {
+    const n = Number(turnText);
+    if (!Number.isFinite(n) || n === turnOf(f.mount)) return setTurnText(String(turnOf(f.mount)));
+    onCommit();
+    L.setTurn([f.id], n);
+  };
+  const cellsLabel = beam.layout === "strip" ? "cells" : "beams";
+  return (
+    <div className="lx-orient">
+      <div className="lx-row lx-wrap">
+        <label htmlFor="lx-turn-deg">Turned</label>
+        <input id="lx-turn-deg" className="lx-input lx-num-in" type="number" min={-180} max={180} step={15} value={turnText} onChange={(e) => setTurnText(e.target.value)} onBlur={setTurnFromText} onKeyDown={(e) => e.key === "Enter" && setTurnFromText()} />
+        <span className="lx-muted">degrees. 0 faces the room, 90 the right side, 180 the back. Or drag the dot by it on the plan.</span>
+      </div>
+      {mover && (
+        <div className="lx-row lx-wrap">
+          <button className="lx-chip" onClick={() => pointWith(m)}>
+            Point it at the room
+          </button>
+          <label className="lx-check">
+            <input type="checkbox" checked={m.flipPan} onChange={() => flip("flipPan")} />
+            <span>Pan reversed</span>
+          </label>
+          <label className="lx-check">
+            <input type="checkbox" checked={m.flipTilt} onChange={() => flip("flipTilt")} />
+            <span>Tilt reversed</span>
+          </label>
+          <span className="lx-muted">It should point out at the seats, halfway up. If it swings the other way, tick Pan reversed; if it points at the floor or ceiling instead, tick Tilt reversed.</span>
+        </div>
+      )}
+      <div className="lx-row lx-wrap">
+        <label htmlFor="lx-beam">Beam</label>
+        <select
+          id="lx-beam"
+          className="lx-select"
+          value={beam.layout}
+          onChange={(e) => {
+            const layout = e.target.value as BeamLayout;
+            L.setBeam(f.profileId, { layout, cells: layout === "single" ? 1 : layout === "none" ? 0 : Math.max(2, beam.cells || 4) });
+          }}
+        >
+          {BEAM_LAYOUTS.map((b) => (
+            <option key={b.layout} value={b.layout}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+        {(beam.layout === "strip" || beam.layout === "ring" || beam.layout === "rings") && (
+          <>
+            <input className="lx-input lx-num-in" type="number" min={2} max={64} aria-label={`How many ${cellsLabel}`} value={beam.cells} onChange={(e) => L.setBeam(f.profileId, { cells: Math.max(2, Math.min(64, parseInt(e.target.value) || 2)) })} />
+            <span className="lx-muted">{cellsLabel}</span>
+          </>
+        )}
+        {beam.layout !== "none" && (
+          <>
+            <input className="lx-input lx-num-in" type="number" min={1} max={90} aria-label="How wide the beam spreads, in degrees" value={beam.spread} onChange={(e) => L.setBeam(f.profileId, { spread: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })} />
+            <span className="lx-muted">degrees wide</span>
+          </>
+        )}
+        <span className="lx-muted">
+          For {sameType > 1 ? `all ${sameType} ${model} lights` : `every ${model}`}.
+        </span>
+        {L.show.beams[f.profileId] && (
+          <button className="lx-link" onClick={() => L.setBeam(f.profileId, null)}>
+            Back to the usual
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }

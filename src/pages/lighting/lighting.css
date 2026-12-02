@@ -597,3 +597,26 @@
 .lx-copies li { padding: 8px 10px; border-radius: 12px; background: var(--lx-ground); }
 .lx-copies li > span { display: flex; flex-direction: column; gap: 2px; }
 .lx-setup-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+/* Colours from the screens, the hazer's tank, starter looks */
+.lx-screen-sw { display: flex; gap: 6px; margin-top: 6px; }
+.lx-screen-sw span { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); }
+.lx-warn-line { color: var(--lx-warn, #c98a00); margin-top: 2px; }
+.lx-num-in { width: 72px; }
+.lx-starter { display: flex; flex-direction: column; gap: 6px; }
+.lx-starter.big { margin-bottom: 12px; }
+.lx-wrap { flex-wrap: wrap; gap: 6px; }
+
+/* Which way a light faces on the room plan. --turn is already negated
+   (CSS turns clockwise; a light turned to the right side faces right). */
+.lx-pfx.lx-pk-strip, .lx-pfx.lx-pk-batten, .lx-pfx.lx-pk-spot, .lx-pfx.lx-pk-wash, .lx-pfx.lx-pk-par, .lx-pfx.lx-pk-beam, .lx-pfx.lx-pk-other { transform: rotate(var(--turn, 0deg)); }
+.lx-turn-handle {
+  position: absolute; left: 50%; top: 9px; width: 12px; height: 12px; border-radius: 50%; pointer-events: auto; cursor: grab; touch-action: none;
+  background: var(--lx-ink, #e8eef6); box-shadow: 0 0 0 2px var(--lx-panel, #121821), 0 1px 4px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg)) translateY(26px);
+}
+.lx-turn-handle:active { cursor: grabbing; }
+.lx-orient { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--lx-line, rgba(255, 255, 255, 0.08)); }
+.lx-orient .lx-row { justify-content: flex-start; gap: 8px 12px; }
+.lx-orient .lx-row > .lx-muted:last-child { flex-basis: 100%; }
+.lx-orient .lx-row > .lx-muted:not(:last-child) { flex-basis: auto; }

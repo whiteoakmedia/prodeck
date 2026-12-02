@@ -440,6 +440,8 @@ pub struct AudioInner {
     /// the device rate; drained by the beat tracker and the guide listener.
     pub click: Mutex<Vec<f32>>,
     pub guide: Mutex<Vec<f32>>,
+    /// The kick drum's channel (Lighting's tempo without a click), raw.
+    pub kick: Mutex<Vec<f32>>,
     /// Autopilot's speech mics (lapel, MC), raw, for the speech meter and the
     /// feedback guard.
     pub lapel: Mutex<Vec<f32>>,
@@ -469,6 +471,7 @@ impl AudioInner {
             mono: Mutex::new(Vec::new()),
             click: Mutex::new(Vec::new()),
             guide: Mutex::new(Vec::new()),
+            kick: Mutex::new(Vec::new()),
             lapel: Mutex::new(Vec::new()),
             mc: Mutex::new(Vec::new()),
             stream: Mutex::new(Vec::new()),
@@ -491,6 +494,10 @@ impl AudioInner {
     }
     pub fn drain_stream(&self) -> (Vec<f32>, u32) {
         let mut buf = self.stream.lock().unwrap_or_else(|p| p.into_inner());
+        (std::mem::take(&mut *buf), self.sample_rate.load(Ordering::Relaxed))
+    }
+    pub fn drain_kick(&self) -> (Vec<f32>, u32) {
+        let mut buf = self.kick.lock().unwrap_or_else(|p| p.into_inner());
         (std::mem::take(&mut *buf), self.sample_rate.load(Ordering::Relaxed))
     }
     pub fn drain_guide(&self) -> (Vec<f32>, u32) {
@@ -699,10 +706,10 @@ pub async fn start_audio_capture(
             .filter(|&i| i < channels)
             .collect()
     };
-    let (click_idx, guide_idx, lapel_idx, mc_idx) = {
+    let (click_idx, guide_idx, lapel_idx, mc_idx, kick_idx) = {
         let s = settings.lock().unwrap_or_else(|p| p.into_inner());
         let one = |c: u32| (c as usize).checked_sub(1).filter(|&i| i < channels);
-        (one(s.follow_click_channel), one(s.follow_guide_channel), one(s.autopilot_lapel_audio), one(s.autopilot_mc_audio))
+        (one(s.follow_click_channel), one(s.follow_guide_channel), one(s.autopilot_lapel_audio), one(s.autopilot_mc_audio), one(s.lighting_kick_channel))
     };
     // The stream mix's left and right (one channel = mono, both sides).
     let stream_idx: Option<(usize, usize)> = {
@@ -788,6 +795,7 @@ pub async fn start_audio_capture(
                         let mut caption: Vec<f32> = Vec::with_capacity(if caption_idx.is_empty() { 0 } else { frames });
                         let mut click_s: Vec<f32> = Vec::with_capacity(if click_idx.is_some() { frames } else { 0 });
                         let mut guide_s: Vec<f32> = Vec::with_capacity(if guide_idx.is_some() { frames } else { 0 });
+                        let mut kick_s: Vec<f32> = Vec::with_capacity(if kick_idx.is_some() { frames } else { 0 });
                         let mut lapel_s: Vec<f32> = Vec::with_capacity(if lapel_idx.is_some() { frames } else { 0 });
                         let mut stream_s: Vec<f32> = Vec::with_capacity(if stream_idx.is_some() { frames * 2 } else { 0 });
                         let mut mc_s: Vec<f32> = Vec::with_capacity(if mc_idx.is_some() { frames } else { 0 });
@@ -838,6 +846,9 @@ pub async fn start_audio_capture(
                             }
                             if let Some(i) = guide_idx {
                                 guide_s.push(f32::from_sample(data[base + i]));
+                            }
+                            if let Some(i) = kick_idx {
+                                kick_s.push(f32::from_sample(data[base + i]));
                             }
                             if let Some(i) = lapel_idx {
                                 lapel_s.push(f32::from_sample(data[base + i]));
@@ -905,7 +916,7 @@ pub async fn start_audio_capture(
                                 b.drain(0..excess);
                             }
                         }
-                        for (dst, src) in [(&inner_cb.click, &click_s), (&inner_cb.guide, &guide_s), (&inner_cb.lapel, &lapel_s), (&inner_cb.mc, &mc_s)] {
+                        for (dst, src) in [(&inner_cb.click, &click_s), (&inner_cb.guide, &guide_s), (&inner_cb.kick, &kick_s), (&inner_cb.lapel, &lapel_s), (&inner_cb.mc, &mc_s)] {
                             if src.is_empty() {
                                 continue;
                             }

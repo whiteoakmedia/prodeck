@@ -28,7 +28,18 @@ import {
   lightingCopies,
   type LightingSnapshot,
   ppGet,
+  ndiStart,
+  ndiStop,
 } from "./lib/tauri";
+import { screenChanged, screenColours, withScreenColours } from "./lib/lighting/screen";
+import { beatTempo, keepBeats } from "./lib/lighting/beats";
+import { addEntry, readLog, type LogEntry, type LogKind } from "./lib/lighting/servicelog";
+import { countUsage, readUsage, tankLeft, type Usage } from "./lib/lighting/usage";
+import { faderFor, faderLevel, learnFader } from "./lib/lighting/faders";
+import { beamOf, type BeamShape } from "./lib/lighting/beams";
+import { starterLooks, type StarterColours } from "./lib/lighting/starter";
+import { lookWarnings } from "./lib/lighting/rehearse";
+import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
 import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
@@ -103,7 +114,7 @@ interface LightingStore {
   serviceOver: () => void;
   haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
   /** Beats a minute effects follow: tapped, else the live song's, else 72. */
-  tempo: { bpm: number; from: "tap" | "clock" | "song" | "default" };
+  tempo: { bpm: number; from: "tap" | "clock" | "click" | "band" | "song" | "default" };
   /** Seconds of MIDI timecode from a backing-track rig, while it runs. */
   timecode: number | null;
   /** What the schedule is doing now and next. */
@@ -159,7 +170,7 @@ interface LightingStore {
   previewFrame: number[] | null;
   /** A service is on now (Planning Center live, or inside a service time). */
   inService: boolean;
-  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger" | "then" | "cues" | "cueClock">) => Look | null;
+  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger" | "then" | "cues" | "cueClock" | "ownColours">) => Look | null;
   /** A look about to follow on by itself, and when. */
   followOn: { lookId: string; at: number } | null;
   /** A sequence playing: the look that started it, the cue it's on (-1 =
@@ -216,6 +227,21 @@ interface LightingStore {
   testLight: (id: string | null, level?: number) => void;
   /** What the lights would show for these values, for previews. */
   frameOf: (values: Record<string, FixtureValues>) => number[];
+
+  /** The stage's colours following ProPresenter's screens. */
+  screen: { on: boolean; colours: RGB[]; status: "off" | "waiting" | "ok" | "error"; error: string };
+  setScreenOn: (on: boolean) => void;
+  /** The starter looks for this rig, added to the end of the list. */
+  addStarterLooks: (colours?: StarterColours) => number;
+  /** The hazer's and lights' hours on this computer. */
+  usage: Usage;
+  /** How full the hazer's tank probably is, 0 to 1, or null when its size isn't set. */
+  tankLeft: number | null;
+  markHazerFilled: () => void;
+  /** How a light's beams look (its type's setting, else the default). */
+  beamFor: (f: PatchedFixture) => BeamShape;
+  /** Set (or with null, forget) how a light type's beams look. */
+  setBeam: (profileId: string, shape: Partial<BeamShape> | null) => void;
 }
 
 const Ctx = createContext<LightingStore | null>(null);
@@ -494,17 +520,23 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   }, [watching]);
 
   // Tempo for effects: tapped beats the tracks rig's MIDI clock, which
-  // beats the song's tempo in the plan, which beats the default.
+  // beats the beats heard on the desk's feed (the click, else the kick
+  // drum), which beat the song's tempo in the plan, which beats the default.
   const [clockBpm, setClockBpm] = useState<{ bpm: number; at: number } | null>(null);
   const clockLive = clockBpm && now - clockBpm.at < 5000 ? clockBpm.bpm : null;
+  const beatsRef = useRef<{ click: number[]; band: number[] }>({ click: [], band: [] });
+  const [beatBpm, setBeatBpm] = useState<{ bpm: number; from: "click" | "band"; at: number } | null>(null);
+  const beatLive = beatBpm && now - beatBpm.at < 6000 ? beatBpm : null;
   const songBpm = pco.items.find((i) => i.id === pco.liveItemId)?.bpm;
   const tempo = tapBpm
     ? { bpm: tapBpm, from: "tap" as const }
     : clockLive
       ? { bpm: Math.round(clockLive), from: "clock" as const }
-      : songBpm
-        ? { bpm: songBpm, from: "song" as const }
-        : { bpm: 72, from: "default" as const };
+      : beatLive
+        ? { bpm: beatLive.bpm, from: beatLive.from }
+        : songBpm
+          ? { bpm: songBpm, from: "song" as const }
+          : { bpm: 72, from: "default" as const };
   const sendLookEffects = (look: Look | null | undefined) => {
     if (IS_WEB) return;
     lightingSetEffects("look:", look ? toEngine(look.effects, byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
@@ -580,8 +612,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setHouseUp(false);
     setBlackout(false);
     setEffectsStopped(false);
-    if (!IS_WEB) lightingGo(toChannels(look.values), fadeOver ?? look.fade).catch(() => {});
+    if (!IS_WEB) lightingGo(toChannels(withScreen(look)), fadeOver ?? look.fade).catch(() => {});
     sendLookEffects(look);
+    log("look", look.name, by === "hand" ? "hand" : by === "cue" ? "sequence" : "auto");
+    if (inServiceRef.current) for (const w of lookWarnings(look, frontLights(showRef.current))) log("warning", `${look.name}: ${w}`);
   };
 
   // The sequence clock: from when its look started, or the time of the
@@ -679,6 +713,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setCurrentId(null);
     setSequence(null);
     setHouseUp(true);
+    log("house", "House lights up");
     setBlackout(false);
     if (!IS_WEB) lightingGo(toChannels(vals, "keep"), fade).catch(() => {});
     sendLookEffects(null);
@@ -784,10 +819,26 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (IS_WEB) return;
     const offs = [
       on<{ action: string; n: number; text: string }>("lighting:deck", (d) => actRef.current(d.action, d.n, d.text)),
-      on<{ kind: string; channel: number; data1: number }>("midi:message", (m) => {
+      on<{ kind: string; channel: number; data1: number; data2: number }>("midi:message", (m) => {
+        const learning = learnRef.current;
+        if (m.kind === "cc") {
+          const k = { channel: m.channel, cc: m.data1 };
+          if (learning?.startsWith("fader:")) {
+            setMidiLearn(null);
+            setShow((s) => ({ ...s, faders: learnFader(s.faders, learning.slice(6), k) }));
+            return;
+          }
+          const target = faderFor(showRef.current.faders, k);
+          if (!target) return;
+          const level = faderLevel(m.data2);
+          if (target === "all") setAllLights(level);
+          else if (target === "haze") setShow((s) => ({ ...s, haze: { ...s.haze, level } }));
+          else if (target.startsWith("area:")) setShow((s) => ({ ...s, areas: s.areas.map((a) => (a.id === target.slice(5) ? { ...a, level } : a)) }));
+          return;
+        }
         if (m.kind !== "note_on") return;
         const key: MidiKey = { channel: m.channel, note: m.data1 };
-        const learning = learnRef.current;
+        if (learning?.startsWith("fader:")) return;
         if (learning) {
           setMidiLearn(null);
           setShow((s) =>
@@ -805,6 +856,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         const l = showRef.current.looks.find((x) => sameMidi(x.midi, key));
         if (l) go(l.id, "auto");
       }),
+      on<{ t?: number }>("follow:beat", (b) => heardBeat("click", typeof b?.t === "number" ? b.t : Date.now())),
+      on<{ t?: number }>("lighting:beat", (b) => heardBeat("band", typeof b?.t === "number" ? b.t : Date.now())),
       on<number>("midi:tempo", (bpm) => setClockBpm((p) => (p && Math.abs(p.bpm - bpm) < 0.5 && Date.now() - p.at < 2000 ? p : { bpm, at: Date.now() }))),
       on<boolean>("midi:transport", (playing) => {
         if (!playing) setClockBpm(null);
@@ -839,6 +892,213 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     }).catch(() => {});
   }, [currentId, houseUp, blackout, hz.on, follow, show.looks]);
 
+  // ---- The lighting log (Analytics shows it after a service) ----
+  const logRef = useRef<LogEntry[]>([]);
+  const logSave = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (IS_WEB) return;
+    try {
+      logRef.current = readLog(localStorage.getItem("lx-log"));
+    } catch {
+      logRef.current = [];
+    }
+  }, []);
+  const log = (kind: LogKind, text: string, by?: string) => {
+    if (IS_WEB) return;
+    logRef.current = addEntry(logRef.current, { at: Date.now(), kind, text, ...(by ? { by } : {}) });
+    if (logSave.current) clearTimeout(logSave.current);
+    logSave.current = setTimeout(() => {
+      try {
+        localStorage.setItem("lx-log", JSON.stringify(logRef.current));
+      } catch {
+        /* storage full or blocked: the log is a nicety */
+      }
+    }, 1500);
+  };
+  const inServiceNow = !!pco.liveItemId || services.some((x) => now >= x.start - 30 * 60_000 && now < x.end);
+  const inServiceRef = useRef(inServiceNow);
+  inServiceRef.current = inServiceNow;
+  const firstLog = useRef(true);
+  useEffect(() => {
+    if (firstLog.current) return;
+    log("blackout", blackout ? "Blackout" : "Blackout off");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blackout]);
+  useEffect(() => {
+    if (firstLog.current) return;
+    log("haze", hz.on ? "on" : "off");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hz.on]);
+  // Changes by hand on Run: area sliders and live changes, once they settle.
+  const areaKey = show.areas.map((a) => `${a.id}:${a.level}`).join("|");
+  const lastAreas = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const prev = lastAreas.current;
+      const nowLv: Record<string, number> = {};
+      for (const a of showRef.current.areas) {
+        nowLv[a.id] = a.level;
+        if (!firstLog.current && prev[a.id] !== undefined && Math.abs(prev[a.id] - a.level) >= 0.05) log("hand", `${a.name} at ${Math.round(a.level * 100)}%`);
+      }
+      lastAreas.current = nowLv;
+    }, 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areaKey]);
+  const liveCount = buildOpen || editingId ? 0 : Object.keys(programmer).length;
+  useEffect(() => {
+    if (firstLog.current || !liveCount) return;
+    const t = setTimeout(() => log("hand", `Changed ${liveCount === 1 ? "a light" : `${liveCount} lights`} by hand`), 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveCount]);
+  useEffect(() => {
+    if (loaded) setTimeout(() => (firstLog.current = false), 4000);
+  }, [loaded]);
+
+  // ---- Beats heard on the desk's feed ----
+  function heardBeat(from: "click" | "band", t: number) {
+    const b = beatsRef.current;
+    // The click wins: a kick drum is only listened to without one.
+    if (from === "band" && b.click.length && t - b.click[b.click.length - 1] < 5000) return;
+    b[from] = keepBeats(b[from], t);
+    const bpm = beatTempo(b[from], t);
+    if (bpm) setBeatBpm((p) => (p && p.from === from && Math.abs(p.bpm - bpm) < 1 && Date.now() - p.at < 2000 ? p : { bpm, from, at: Date.now() }));
+  }
+
+  // ---- The screens' colours ----
+  const [screenOn, setScreenOnState] = useState(() => {
+    try {
+      return localStorage.getItem("lx-screen") === "on";
+    } catch {
+      return false;
+    }
+  });
+  const [screenCols, setScreenCols] = useState<RGB[]>([]);
+  const [screenStatus, setScreenStatus] = useState<{ status: "off" | "waiting" | "ok" | "error"; error: string }>({ status: "off", error: "" });
+  const screenActive = screenOn && !!show.screen.source && !IS_WEB;
+  const screenIds = useMemo(() => {
+    const front = new Set(frontLights(show));
+    const house = new Set(show.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
+    const chosen = show.screen.areaIds.length ? show.screen.areaIds : ["stage", "movers"];
+    const ids = new Set(show.areas.filter((a) => chosen.includes(a.id)).flatMap((a) => a.fixtureIds));
+    return show.fixtures
+      .filter((f) => ids.has(f.id) && !front.has(f.id) && !house.has(f.id))
+      .sort((a, b) => (a.plan?.x ?? a.x) - (b.plan?.x ?? b.x))
+      .map((f) => f.id);
+  }, [show.fixtures, show.areas, show.screen.areaIds, show.groups]);
+  const screenRef = useRef<{ cols: RGB[]; ids: string[] }>({ cols: [], ids: [] });
+  screenRef.current = { cols: screenActive ? screenCols : [], ids: screenIds };
+  function withScreen(look: Look): Record<string, FixtureValues> {
+    const sc = screenRef.current;
+    return look.ownColours || !sc.cols.length ? look.values : withScreenColours(look.values, sc.cols, sc.ids);
+  }
+  useEffect(() => {
+    if (!screenActive) {
+      setScreenCols([]);
+      setScreenStatus({ status: "off", error: "" });
+      return;
+    }
+    const source = show.screen.source;
+    let alive = true;
+    let port = 0;
+    let busy = false;
+    let pending: { cols: RGB[]; n: number } | null = null;
+    let current: RGB[] = [];
+    setScreenStatus({ status: "waiting", error: "" });
+    ndiStart(source)
+      .then((p) => {
+        port = p;
+      })
+      .catch((e) => alive && setScreenStatus({ status: "error", error: String(e) }));
+    const iv = setInterval(async () => {
+      if (!port || busy) return;
+      busy = true;
+      try {
+        const r = await fetch(`http://127.0.0.1:${port}/frame.jpg`, { cache: "no-store" });
+        if (!r.ok) throw new Error("no picture yet");
+        const bmp = await createImageBitmap(await r.blob(), { resizeWidth: 48, resizeHeight: 27 });
+        const c = new OffscreenCanvas(48, 27);
+        const ctx = c.getContext("2d");
+        if (!ctx) throw new Error("no canvas");
+        ctx.drawImage(bmp, 0, 0);
+        const cols = screenColours(ctx.getImageData(0, 0, 48, 27).data, 48, 27);
+        if (!alive) return;
+        setScreenStatus((st) => (st.status === "ok" ? st : { status: "ok", error: "" }));
+        // A new colour has to hold for two looks in a row: slide
+        // transitions and flashes don't move the stage.
+        if (!screenChanged(current, cols)) pending = null;
+        else if (pending && !screenChanged(pending.cols, cols)) {
+          if (++pending.n >= 2) {
+            current = cols;
+            pending = null;
+            setScreenCols(cols);
+          }
+        } else pending = { cols, n: 1 };
+      } catch {
+        /* the next frame will do */
+      } finally {
+        busy = false;
+      }
+    }, 500);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+      ndiStop(source).catch(() => {});
+    };
+  }, [screenActive, show.screen.source]);
+  // A new screen colour (or turning it off) recolours the look on stage.
+  const screenKey = screenActive ? screenCols.map((c) => `${c.r},${c.g},${c.b}`).join("|") : "off";
+  const firstScreen = useRef(true);
+  useEffect(() => {
+    if (firstScreen.current) {
+      firstScreen.current = false;
+      return;
+    }
+    if (IS_WEB || blackout || houseUp || !currentId) return;
+    const look = showRef.current.looks.find((l) => l.id === currentId);
+    if (look) lightingGo(toChannels(withScreen(look)), showRef.current.screen.fade).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screenKey]);
+
+  // ---- Hours: the hazer's tank and each light ----
+  const [usage, setUsage] = useState<Usage>(() => {
+    try {
+      return readUsage(localStorage.getItem("lx-usage"));
+    } catch {
+      return readUsage(null);
+    }
+  });
+  const usageRef = useRef(usage);
+  usageRef.current = usage;
+  const hazeOnRef = useRef(hz.on);
+  hazeOnRef.current = hz.on;
+  const snapRef = useRef(snapshot);
+  snapRef.current = snapshot;
+  useEffect(() => {
+    if (IS_WEB) return;
+    const iv = setInterval(() => {
+      const frame = snapRef.current?.frame ?? [];
+      const { intensity } = patchInfo(showRef.current.fixtures, modeOf);
+      const isI = new Set(intensity);
+      const lit: string[] = [];
+      for (const f of showRef.current.fixtures) {
+        const m = modeOf(f);
+        if (!m) continue;
+        const first = firstChannel(f);
+        if (m.channels.some((_, i) => isI.has(first + i) && (frame[first + i - 1] ?? 0) > 12)) lit.push(f.id);
+      }
+      const next = countUsage(usageRef.current, 60, hazeOnRef.current, lit);
+      setUsage(next);
+      try {
+        localStorage.setItem("lx-usage", JSON.stringify(next));
+      } catch {
+        /* blocked storage: hours are a nicety */
+      }
+    }, 60_000);
+    return () => clearInterval(iv);
+  }, []);
+
   const store: LightingStore = {
     show,
     updateShow: (fn, label, keys) => {
@@ -870,6 +1130,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     blackout,
     setBlackout,
     serviceOver: () => {
+      log("over", "Service over");
       houseUpNow(3);
       setHazeManualState({ on: false, since: Date.now() });
     },
@@ -991,9 +1252,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const values = JSON.parse(JSON.stringify(programmer)) as Record<string, FixtureValues>;
       const existing = editingId ? showRef.current.looks.find((l) => l.id === editingId) : null;
       const effects = editEffects.map((e) => ({ ...e }));
-      const { then, ...rest } = fields;
+      const { then, ownColours, ...rest } = fields;
       const base = existing ? { ...existing, ...rest, values, effects } : { id: `look${Date.now()}`, ...rest, values, effects };
-      const withThen: Look = then ? { ...base, then } : (({ then: _t, ...l }) => l)(base as Look);
+      const coloured: Look = ownColours ? { ...(base as Look), ownColours: true } : (({ ownColours: _o, ...l }) => l)(base as Look);
+      const withThen: Look = then ? { ...coloured, then } : (({ then: _t, ...l }) => l)(coloured);
       const look: Look = withThen.cues?.length ? (withThen.cueClock === "look" ? (({ cueClock: _c, ...l }) => l)(withThen) : withThen) : (({ cues: _q, cueClock: _c, ...l }) => l)(withThen);
       remember(`saving ${look.name}`);
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
@@ -1177,8 +1439,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     importLightkey: (file) => {
       const layout = readLightkeyLayout(file);
       const r = applyLightkey(showRef.current.fixtures, layout, moves);
-      remember("bringing in the Lightkey room plan", ["fixtures", "room"]);
-      setShow((s) => ({ ...s, fixtures: r.fixtures, room: layout.room }));
+      remember("bringing in the Lightkey room plan", ["fixtures", "room", "beams"]);
+      // Beam shapes come across for types the church hasn't set itself.
+      setShow((s) => ({ ...s, fixtures: r.fixtures, room: layout.room, beams: { ...r.beams, ...s.beams } }));
       return { placed: r.placed, parked: r.parked, missing: r.missing };
     },
     readLightkeyLooks: (file) => readLightkeyLooks(file, showRef.current.fixtures, modeOf),
@@ -1240,6 +1503,54 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       if (f && moves(f)) Object.assign(v, aimToDmx(f.mount, { yaw: 0, tilt: 0 }));
       setTesting(true);
       setProgrammer({ [id]: v });
+    },
+    screen: { on: screenOn, colours: screenActive ? screenCols : [], ...screenStatus },
+    setScreenOn: (b) => {
+      setScreenOnState(b);
+      try {
+        localStorage.setItem("lx-screen", b ? "on" : "off");
+      } catch {
+        /* private window */
+      }
+    },
+    addStarterLooks: (colours) => {
+      const cur = showRef.current;
+      const looks = starterLooks(
+        {
+          fixtures: cur.fixtures,
+          areas: cur.areas,
+          moves,
+          coloured: (f) => !!modeOf(f)?.channels.some((c) => ["red", "green", "blue", "white", "amber"].includes(c.attr)),
+          isHaze: (f) => kindOf(f) === "haze" || kindOf(f) === "fog",
+        },
+        colours,
+        cur.looks.map((l) => l.name),
+      );
+      if (!looks.length) return 0;
+      remember(`adding ${looks.length} starter looks`);
+      setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
+      return looks.length;
+    },
+    usage,
+    tankLeft: tankLeft(usage, show.haze.tankHours ?? 0),
+    markHazerFilled: () => {
+      const next = { ...usageRef.current, hazeSinceFill: 0, filledAt: Date.now() };
+      setUsage(next);
+      try {
+        localStorage.setItem("lx-usage", JSON.stringify(next));
+      } catch {
+        /* private window */
+      }
+    },
+    beamFor: (f) => beamOf(showRef.current.beams[f.profileId], kindOf(f), modeOf(f)),
+    setBeam: (profileId, shape) => {
+      remember("changing a beam", ["beams"]);
+      setShow((s) => {
+        const beams = { ...s.beams };
+        if (shape) beams[profileId] = { ...(beams[profileId] ?? {}), ...shape };
+        else delete beams[profileId];
+        return { ...s, beams };
+      });
     },
     frameOf: (values) => {
       const f = patchInfo(show.fixtures, modeOf).defaults.slice();

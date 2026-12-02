@@ -160,6 +160,9 @@ pub struct Settings {
     /// cues ("Verse 2", "Chorus") a bar before each section.
     pub follow_click_channel: u32,
     pub follow_guide_channel: u32,
+    /// The kick drum's channel on the audio input (1-based; 0 = not used):
+    /// Lighting takes the band's tempo from it when there's no click.
+    pub lighting_kick_channel: u32,
     /// MIDI input carrying Playback's MIDI Clock (e.g. "Network RTP Session 4").
     /// None = not used. ProDeck keeps its network session connected.
     pub follow_midi_port: Option<String>,
@@ -430,6 +433,7 @@ impl Default for Settings {
             caption_channels: Vec::new(),
             follow_click_channel: 0,
             follow_guide_channel: 0,
+            lighting_kick_channel: 0,
             follow_midi_port: None,
             autopilot_speech: false,
             autopilot_lapel: String::new(),
