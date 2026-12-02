@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyDesign, designPlan, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
+import { ASKS_FOR_DARK, FACES_MIN, applyDesign, designPlan, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
 import { readShow } from "../lib/lighting/show";
 import type { FixtureMode, PatchedFixture } from "../lib/lighting/types";
 
@@ -163,5 +163,18 @@ describe("notes for one plan item", () => {
     const forWelcome = bodies.find((b) => b.includes("this one plan item") && b.includes("Welcome (item"));
     expect(forA).toContain("deep red, no movers");
     expect(forWelcome).not.toContain("deep red, no movers");
+  });
+});
+
+describe("faces and the dark", () => {
+  it("keeps a front light set low on purpose, never below a glow", () => {
+    const low = applyDesign({ name: "Prayer", lights: [{ group: "Front light", level: 20 }] }, show, h);
+    expect(low.values.f1.intensity).toBe(0.2);
+    const tiny = applyDesign({ name: "Prayer", lights: [{ group: "Front light", level: 5 }] }, show, h);
+    expect(tiny.values.f1.intensity).toBe(FACES_MIN);
+  });
+  it("hears a dark stage, not a dark colour", () => {
+    for (const t of ["blackout for the prayer", "keep it dark", "all lights off", "go dark after the song", "pitch dark"]) expect(ASKS_FOR_DARK.test(t)).toBe(true);
+    for (const t of ["dark blue wash on the band", "deep dark red", "keep it dark blue", "warm and bright"]) expect(ASKS_FOR_DARK.test(t)).toBe(false);
   });
 });

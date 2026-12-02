@@ -101,6 +101,25 @@ export function cueAt(cues: Cue[], t: number): number {
   return best;
 }
 
+/** A sequence on ProPresenter's media clock follows one piece of media:
+ *  the one playing when it starts (or that starts in its first 4 seconds).
+ *  It ends when other media takes over, or nothing has played for 30 s. */
+export function followMedia(
+  was: { media: string | null; stoppedSince: number | null },
+  cur: { uuid?: string; is_playing?: boolean } | null,
+  now: number,
+  startedAt: number,
+): { media: string | null; stoppedSince: number | null; end: boolean } {
+  const uuid = cur?.uuid || null;
+  const playing = !!cur?.is_playing && !!uuid;
+  const young = now - startedAt < 4000;
+  let media = was.media;
+  if (playing && (media === null || (young && uuid !== media))) media = uuid;
+  else if (media !== null && uuid !== media && !young) return { media, stoppedSince: was.stoppedSince, end: true };
+  const stoppedSince = playing ? null : (was.stoppedSince ?? now);
+  return { media, stoppedSince, end: stoppedSince !== null && now - stoppedSince > 30_000 };
+}
+
 /** "1:05" or "65" or "1:05.5" to seconds; null when it isn't a time. */
 export function readTime(s: string): number | null {
   const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(s);

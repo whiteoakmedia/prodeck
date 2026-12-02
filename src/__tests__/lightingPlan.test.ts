@@ -234,3 +234,29 @@ describe("sequences", () => {
     expect(removeLooks(s.looks, ["drop"])[0].cues?.map((c) => c.lookId)).toEqual(["build", "calm"]);
   });
 });
+
+import { followMedia } from "../lib/lighting/show";
+
+describe("a sequence on ProPresenter's media clock", () => {
+  const s0 = { media: null, stoppedSince: null };
+  it("follows the media playing as it starts, and ends when other media takes over", () => {
+    let st = followMedia(s0, { uuid: "intro", is_playing: true }, 1_000, 0);
+    expect(st).toEqual({ media: "intro", stoppedSince: null, end: false });
+    st = followMedia(st, { uuid: "intro", is_playing: true }, 60_000, 0);
+    expect(st.end).toBe(false);
+    expect(followMedia(st, { uuid: "loop", is_playing: true }, 70_000, 0).end).toBe(true);
+  });
+  it("takes the video that starts just after its look, over the background before it", () => {
+    let st = followMedia(s0, { uuid: "background", is_playing: true }, 500, 0);
+    st = followMedia(st, { uuid: "intro", is_playing: true }, 2_000, 0);
+    expect(st.media).toBe("intro");
+  });
+  it("ends after half a minute with nothing playing, not on a short pause", () => {
+    let st = followMedia({ media: "intro", stoppedSince: null }, { uuid: "intro", is_playing: false }, 10_000, 0);
+    expect(st.end).toBe(false);
+    st = followMedia(st, { uuid: "intro", is_playing: true }, 20_000, 0);
+    expect(st.stoppedSince).toBeNull();
+    st = followMedia(st, { uuid: "intro", is_playing: false }, 30_000, 0);
+    expect(followMedia(st, { uuid: "intro", is_playing: false }, 61_000, 0).end).toBe(true);
+  });
+});

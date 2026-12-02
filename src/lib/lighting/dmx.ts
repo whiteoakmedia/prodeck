@@ -105,7 +105,11 @@ export function nearestWheelSlot(caps: { from: number; to: number; label: string
 }
 
 /** The channel values one fixture needs for `v`: [absolute channel, value]. */
-export function channelsFor(f: PatchedFixture, m: FixtureMode, v: FixtureValues): [number, number][] {
+/** `bare` says what a light told only how bright does with its colour:
+ *  "white" for looks (a colour light with a dimmer would otherwise sit dark),
+ *  "keep" for levels layered over a look (the schedule, house up), which
+ *  must leave the look's colour alone. */
+export function channelsFor(f: PatchedFixture, m: FixtureMode, v: FixtureValues, bare: "white" | "keep" = "white"): [number, number][] {
   const out = new Map<number, number>();
   const set = (i: number, val: number) => {
     if (inUniverse(f, i)) out.set(firstChannel(f) + i, clamp(val));
@@ -119,7 +123,7 @@ export function channelsFor(f: PatchedFixture, m: FixtureMode, v: FixtureValues)
   // has a white LED; a wheel picks its nearest slot.
   // Told only how bright: white, as on any console. (A colour light with a
   // dimmer and no colour would otherwise sit dark.)
-  const col = v.color ?? (level !== undefined ? { r: 255, g: 255, b: 255 } : undefined);
+  const col = v.color ?? (level !== undefined && (bare === "white" || !dimmer) ? { r: 255, g: 255, b: 255 } : undefined);
   if (col) {
     let { r, g, b } = col;
     let w = 0;

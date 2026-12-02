@@ -28,8 +28,8 @@ import {
   ppGet,
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
-import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, groupKey, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, groupKey, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -270,12 +270,12 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   }, [show, loaded]);
 
   const byId = useMemo(() => new Map(show.fixtures.map((f) => [f.id, f])), [show.fixtures]);
-  const toChannels = (vals: Record<string, FixtureValues>): [number, number][] => {
+  const toChannels = (vals: Record<string, FixtureValues>, bare: "white" | "keep" = "white"): [number, number][] => {
     const out: [number, number][] = [];
     for (const [id, v] of Object.entries(vals)) {
       const f = byId.get(id);
       const m = f && modeOf(f);
-      if (f && m) out.push(...channelsFor(f, m, resolveAim(v, id, showRef.current.aims)));
+      if (f && m) out.push(...channelsFor(f, m, resolveAim(v, id, showRef.current.aims), bare));
     }
     return out;
   };
@@ -287,7 +287,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const snap: number[] = [];
     for (const f of show.fixtures) {
       modeOf(f)?.channels.forEach((c, i) => {
-        if (["colorWheel", "colorMacro", "gobo", "gobo2", "prism", "effect", "control", "shutter", "strobe"].includes(c.attr)) snap.push(f.address + i);
+        if (["colorWheel", "colorMacro", "gobo", "gobo2", "prism", "effect", "control", "shutter", "strobe"].includes(c.attr)) snap.push(firstChannel(f) + i);
       });
     }
     lightingSetPatch({ ...info, snap }).catch(() => {});
@@ -304,7 +304,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         const f = byId.get(id);
         const m = f && modeOf(f);
         if (!f || !m) continue;
-        m.channels.forEach((_, i) => isI.has(f.address + i) && scale.push([f.address + i, a.level]));
+        m.channels.forEach((_, i) => isI.has(firstChannel(f) + i) && scale.push([firstChannel(f) + i, a.level]));
       }
     }
     lightingSetScale(scale).catch(() => {});
@@ -366,7 +366,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       for (const id of ids) vals[id] = { intensity: item.what.level };
       const id = `sched:${item.id}`;
       want.add(id);
-      lightingSetPlayback(id, 1, toChannels(vals)).catch(() => {});
+      lightingSetPlayback(id, 1, toChannels(vals, "keep")).catch(() => {});
     }
     for (const id of schedFaders.current) if (!want.has(id)) lightingRemovePlayback(id).catch(() => {});
     schedFaders.current = want;
@@ -390,6 +390,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       if (item.what.kind === "look") go(item.what.lookId, "auto");
       if (item.what.kind === "off") {
         cancelFollowOn();
+        setSequence(null);
         setCurrentId(null);
         setHouseUp(false);
         lightingGo([], 3).catch(() => {});
@@ -480,6 +481,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setEditEffects([]);
     }
   };
+  const armThen = (look: Look) => {
+    if (!look.then) return;
+    const target = look.then.lookId ?? nextLook(showRef.current.looks, look.id)?.id ?? null;
+    if (!target || target === look.id) return;
+    const at = Date.now() + look.then.after * 1000;
+    followTimer.current = setTimeout(() => goRef.current(target, "auto"), look.then.after * 1000);
+    setFollowOn({ lookId: target, at });
+  };
   const go = (lookId: string, by: "hand" | "auto" | "cue" = "hand", fadeOver?: number) => {
     const look = showRef.current.looks.find((l) => l.id === lookId);
     if (!look) return;
@@ -487,14 +496,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     // A look with cues starts its sequence; any other look (not played by
     // the sequence itself) ends the one running.
     if (by !== "cue") setSequence(look.cues?.length && !IS_WEB ? { ownerId: look.id, idx: -1, t: 0, clock: look.cueClock ?? "look", startedAt: Date.now() } : null);
-    if (look.then) {
-      const target = look.then.lookId ?? nextLook(showRef.current.looks, look.id)?.id ?? null;
-      if (target && target !== look.id) {
-        const at = Date.now() + look.then.after * 1000;
-        followTimer.current = setTimeout(() => go(target, "auto"), look.then.after * 1000);
-        setFollowOn({ lookId: target, at });
-      }
-    }
+    // Then counts from the look starting; for a sequence, from its end
+    // (armed by the sequence), and a look a cue plays never starts one.
+    if (by !== "cue" && !look.cues?.length) armThen(look);
     if (by === "hand") lastByHand.current = Date.now();
     setCurrentId(lookId);
     setHouseUp(false);
@@ -512,9 +516,24 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   seqRef.current = sequence;
   const blackoutRef = useRef(blackout);
   blackoutRef.current = blackout;
+  // The runner calls the latest go (fixtures, tempo), not the one from when
+  // the sequence started.
+  const goRef = useRef(go);
+  goRef.current = go;
   useEffect(() => {
     if (!sequence || IS_WEB) return;
+    const layer = sequence.clock === "audio" ? "audio" : "presentation";
+    // Media clock: follow the media that's playing when the sequence starts
+    // (or starts within its first few seconds), and end when that media is
+    // gone or has stopped for half a minute.
+    let media: string | null = null;
+    let stoppedSince: number | null = null;
+    let ticks = 0;
     let busy = false;
+    const end = (owner: Look | undefined) => {
+      setSequence(null);
+      if (owner) armThen(owner);
+    };
     const timer = setInterval(async () => {
       const sq = seqRef.current;
       if (!sq || busy) return;
@@ -524,7 +543,21 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       if (sq.clock !== "look") {
         busy = true;
         try {
-          const r = await ppGet(`transport/${sq.clock === "audio" ? "audio" : "presentation"}/time`);
+          if (ticks++ % 5 === 0 || media === null) {
+            const cur = (await ppGet(`transport/${layer}/current`)) as { uuid?: string; is_playing?: boolean } | null;
+            const f = followMedia({ media, stoppedSince }, cur, Date.now(), sq.startedAt);
+            media = f.media;
+            stoppedSince = f.stoppedSince;
+            if (f.end) {
+              busy = false;
+              return end(owner);
+            }
+          }
+          if (media === null) {
+            busy = false;
+            return;
+          }
+          const r = await ppGet(`transport/${layer}/time`);
           t = typeof r === "number" ? r : Number.NaN;
         } catch {
           t = Number.NaN;
@@ -533,14 +566,16 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         }
         if (!Number.isFinite(t) || seqRef.current !== sq) return;
       }
-      const idx = cueAt(owner.cues, t);
-      if (idx !== sq.idx && !blackoutRef.current) {
-        if (idx < 0) go(owner.id, "cue");
-        else go(owner.cues[idx].lookId, "cue", owner.cues[idx].fade);
+      let idx = cueAt(owner.cues, t);
+      if (idx !== sq.idx) {
+        // In a blackout the cue waits; it plays when the blackout lifts.
+        if (blackoutRef.current) idx = sq.idx;
+        else if (idx < 0) goRef.current(owner.id, "cue");
+        else goRef.current(owner.cues[idx].lookId, "cue", owner.cues[idx].fade);
       }
       const last = Math.max(...owner.cues.map((c) => c.at));
       // Counting from the look: done once the last cue has played.
-      if (sq.clock === "look" && t > last + 1) return setSequence(null);
+      if (sq.clock === "look" && t > last + 1 && idx === cueAt(owner.cues, last)) return end(owner);
       if (idx !== sq.idx || Math.floor(t) !== Math.floor(sq.t)) setSequence({ ...sq, idx, t });
     }, 200);
     return () => clearInterval(timer);
@@ -557,7 +592,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setSequence(null);
     setHouseUp(true);
     setBlackout(false);
-    if (!IS_WEB) lightingGo(toChannels(vals), fade).catch(() => {});
+    if (!IS_WEB) lightingGo(toChannels(vals, "keep"), fade).catch(() => {});
     sendLookEffects(null);
   };
 
@@ -642,7 +677,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const p = prevLook(looks, currentId);
       if (p) go(p.id);
     } else if (what === "look") {
-      const l = n > 0 ? looks[n - 1] : looks.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
+      // Numbered as Run shows them: a song's parts don't take numbers.
+      const l = n > 0 ? lookOutline(looks)[n - 1]?.look : looks.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
       if (l) go(l.id);
     } else if (what === "blackout") setBlackout((b) => !b);
     else if (what === "blackout-on") setBlackout(true);
@@ -689,15 +725,16 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (IS_WEB) return;
     const look = show.looks.find((l) => l.id === currentId);
-    const idx = show.looks.findIndex((l) => l.id === currentId);
+    const outline = lookOutline(show.looks);
+    const idx = outline.findIndex((o) => o.look.id === currentId || o.parts.some((p) => p.id === currentId));
     lightingSetDeckState({
       look: look?.name ?? (houseUp ? "House up" : ""),
       number: idx >= 0 ? idx + 1 : 0,
-      next: (nextLook(show.looks, currentId) ?? (currentId ? null : show.looks[0]))?.name ?? "",
+      next: nextLook(show.looks, currentId)?.name ?? "",
       blackout,
       haze: hz.on,
       follow,
-      looks: show.looks.map((l) => l.name),
+      looks: outline.map((o) => o.look.name),
     }).catch(() => {});
   }, [currentId, houseUp, blackout, hz.on, follow, show.looks]);
 
@@ -922,10 +959,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       // A re-import keeps what it can: each light's mounting and its spot on
       // the room plan, matched by
       // address and fixture type.
-      const old = new Map(showRef.current.fixtures.map((f) => [`${f.address}|${f.profileId}|${f.mode}`, f]));
+      const old = new Map(showRef.current.fixtures.map((f) => [`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`, f]));
       const laidNew = autoLayout(fixtures, kindOf, moves);
       const laid = laidNew.map((f) => {
-        const o = old.get(`${f.address}|${f.profileId}|${f.mode}`);
+        const o = old.get(`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`);
         return o ? { ...f, ...(o.mount ? { mount: o.mount } : {}), ...(o.plan ? { plan: o.plan } : {}) } : f;
       });
       setShow((s) => ({

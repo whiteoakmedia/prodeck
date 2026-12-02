@@ -132,6 +132,13 @@ export function parseColour(c: string | undefined): { r: number; g: number; b: n
   return { r, g, b };
 }
 
+/** Words that ask for the stage itself to be dark ("blackout", "lights
+ *  off", "keep it dark"), not a dark colour ("dark blue"). */
+export const ASKS_FOR_DARK = /\b(black ?out|darkness|lights? (?:off|out)|all off|everything off|(?:go|goes|going|keep it|keep everything|stays?|all|fully|completely|totally|pitch) dark|in the dark|dark stage|stage dark)\b(?!\s*(?:red|blue|green|purple|amber|orange|pink|teal|cyan|gold|yellow|magenta|violet|white))/i;
+
+/** The least a drafted front light gives the people on stage. */
+export const FACES_MIN = 0.15;
+
 /** The look Build should show for a designed look: lights, effects and
  *  settings, with every name checked against this rig. */
 export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { faces?: boolean } = {}): {
@@ -207,8 +214,16 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { 
   // warm white, whatever the answer said.
   if (opts.faces !== false) {
     const front = [...show.areas, ...show.groups].find((g) => g.id === "front" || norm(g.name) === "front light")?.fixtureIds ?? [];
-    if (front.length && !front.some((id) => (values[id]?.intensity ?? 0) >= 0.3)) {
-      for (const id of front) values[id] = { ...(values[id] ?? {}), intensity: 0.7, color: { r: 255, g: 214, b: 170 } };
+    // A front light left off comes on warm; one set low on purpose (prayer,
+    // communion) keeps its level, never below a glow faces still show in.
+    const warm = { r: 255, g: 214, b: 170 };
+    if (front.length && !front.some((id) => (values[id]?.intensity ?? 0) > 0)) {
+      for (const id of front) values[id] = { ...(values[id] ?? {}), intensity: 0.6, color: values[id]?.color ?? warm };
+    } else {
+      for (const id of front) {
+        const v = values[id];
+        if (v && (v.intensity ?? 0) > 0 && (v.intensity ?? 0) < FACES_MIN) values[id] = { ...v, intensity: FACES_MIN };
+      }
     }
   }
   const category = (CATEGORIES as readonly string[]).includes(d.category ?? "") ? (d.category as LookCategory) : "Worship";

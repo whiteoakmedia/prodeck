@@ -21,7 +21,7 @@ import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry }
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, ppGet, type Json } from "../lib/tauri";
-import { PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
+import { ASKS_FOR_DARK, PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -637,7 +637,7 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
             try {
               const d = await designLook(text, L.show, RIG_HELPERS, (body) => assistComplete(body as Json));
               // Faces stay lit unless they asked for dark.
-              const r = applyDesign(d, L.show, RIG_HELPERS, { faces: !/\b(black ?out|dark|darkness|lights? off|all off)\b/i.test(text) });
+              const r = applyDesign(d, L.show, RIG_HELPERS, { faces: !ASKS_FOR_DARK.test(text) });
               onDraft(r);
               setMsg(`${d.why ? `${d.why} ` : ""}Drafted on the stage${L.buildMode === "preview" ? " picture" : ""}. Change anything, then Save look.${r.unknown.length ? ` It mentioned ${r.unknown.join(", ")}, which aren't in this rig.` : ""}`);
             } catch (e) {
@@ -766,8 +766,8 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
       </div>
       <span className="lx-muted">
         {clock === "look"
-          ? "Times count from when this look starts, however it's started: a tap, the plan, or a slide. Save look to keep the cues."
-          : "Times follow the media playing in ProPresenter, so jumping it back or forward lands on the right cue. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
+          ? "Times count from when this look starts, however it's started: a tap, the plan, or a slide. Then, if set, counts from the end of the sequence. Save look to keep the cues."
+          : "Times follow the media that's playing when this look starts, so jumping it back or forward lands on the right cue. The sequence ends when that media is replaced or stops for half a minute; Then, if set, counts from there. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
       </span>
       {msg && <span className="lx-err">{msg}</span>}
     </div>
@@ -807,7 +807,7 @@ function DeleteLook({ look }: { look: Look }) {
         className="lx-link danger"
         onClick={async () => {
           if (parts.length) setAsking(true);
-          else if (await askConfirm(`Delete the look ${look.name}?`, "Delete")) L.deleteLook(look.id);
+          else if (await askConfirm(`Delete the look ${look.name}?${scheduleNote(L.show, [look.id])}`, "Delete")) L.deleteLook(look.id);
         }}
       >
         Delete this look
@@ -817,7 +817,7 @@ function DeleteLook({ look }: { look: Look }) {
     <div className="lx-delete-song" role="group" aria-label={`Delete ${look.name}`}>
       <span className="lx-strong">Delete {look.name}?</span>
       <span className="lx-muted">
-        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. This can't be undone.
+        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. This can't be undone.{scheduleNote(L.show, [look.id, ...parts.map((p) => p.id)])}
       </span>
       <button className="lx-btn danger" onClick={() => L.deleteLooks([look.id, ...parts.map((p) => p.id)])}>
         Delete the song and its parts
@@ -830,6 +830,12 @@ function DeleteLook({ look }: { look: Look }) {
       </button>
     </div>
   );
+}
+
+/** A line for a delete confirmation when the schedule plays any of these. */
+function scheduleNote(show: { schedule: { what: { kind: string; lookId?: string } }[] }, ids: string[]): string {
+  const n = show.schedule.filter((x) => x.what.kind === "look" && ids.includes(x.what.lookId ?? "")).length;
+  return n ? ` The schedule plays ${ids.length === 1 ? "it" : "some of them"}: ${n === 1 ? "that entry" : `those ${n} entries`} will need another look.` : "";
 }
 
 /** Build: draft looks for the Planning Center plan. Pick how many looks a
@@ -1034,7 +1040,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
               onClick={() => {
                 // Redoing a song replaces its old looks rather than doubling them.
                 const redone = new Set(kept.filter((d) => d.look.song).map((d) => d.look.song!.trim().toLowerCase()));
-                if (redone.size) L.updateShow((sh) => ({ ...sh, looks: sh.looks.filter((l) => !(l.song && redone.has(l.song.trim().toLowerCase()))) }));
+                if (redone.size) L.deleteLooks(L.show.looks.filter((l) => l.song && redone.has(l.song.trim().toLowerCase())).map((l) => l.id));
                 L.addLooks(kept.map((d) => d.look));
                 setDrafts(null);
                 setMsg(`Added ${kept.length} looks to the end of the list.`);
@@ -1327,7 +1333,7 @@ function Build() {
                 disabled={!picking.size}
                 onClick={async () => {
                   const n = picking.size;
-                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? This can't be undone. Setup, Backup saves a copy first.`, n === 1 ? "Delete" : `Delete ${n}`))) return;
+                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? This can't be undone. Setup, Backup saves a copy first.${scheduleNote(show, [...picking])}`, n === 1 ? "Delete" : `Delete ${n}`))) return;
                   L.deleteLooks([...picking]);
                   setPicking(null);
                 }}
