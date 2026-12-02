@@ -21,7 +21,7 @@ import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry }
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, describeMidi, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, type Json } from "../lib/tauri";
-import { applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
+import { PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -356,7 +356,7 @@ function lookPreview(l: Look): string {
 function triggerText(t: Trigger, fade: number) {
   if (t.kind === "pco") return `Plan: ${t.title}`;
   if (t.kind === "pro") return `Pro: ${t.presentation}, slide ${t.slide + 1}`;
-  if (t.kind === "group") return `Every ${t.name}`;
+  if (t.kind === "group") return t.song ? `${t.song}: every ${t.name}` : `Every ${t.name}`;
   return `Fade ${fade}s`;
 }
 
@@ -617,15 +617,19 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
   );
 }
 
-/** Build: draft a look for each item in the Planning Center plan. */
+/** Build: draft looks for the Planning Center plan. Pick how many looks a
+ *  song gets, see what will be made and what fires each one, keep the ones
+ *  you want. */
 function PlanDraft({ onClose }: { onClose: () => void }) {
   const L = useLighting();
   const pco = usePco();
   const ready = useDesigner();
   const items = pco.items.filter((i) => i.type !== "header");
   const [direction, setDirection] = useState("");
+  const [perSong, setPerSong] = useState<PerSong>("vcb");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [drafts, setDrafts] = useState<{ look: Look; why: string; keep: boolean }[] | null>(null);
   const draft = async () => {
     setBusy(true);
     setMsg("");
@@ -636,58 +640,101 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
         L.show,
         RIG_HELPERS,
         (body) => assistComplete(body as Json),
+        perSong,
       );
       const unknown = new Set<string>();
-      const looks: Look[] = designed.map((d, n) => {
-        const r = applyDesign(d, L.show, RIG_HELPERS);
-        r.unknown.forEach((u) => unknown.add(u));
-        return { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects };
-      });
-      L.addLooks(looks);
-      setMsg(`Drafted ${looks.length} looks, each linked to its plan item: ${looks.map((l) => l.name).join(", ")}. Open each one to check it before Sunday.${unknown.size ? ` Not in this rig: ${[...unknown].join(", ")}.` : ""}`);
+      setDrafts(
+        designed.map((d, n) => {
+          const r = applyDesign(d, L.show, RIG_HELPERS);
+          r.unknown.forEach((u) => unknown.add(u));
+          return { look: { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects }, why: d.why ?? "", keep: true };
+        }),
+      );
+      if (unknown.size) setMsg(`Not in this rig, so left out: ${[...unknown].join(", ")}.`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
+  const kept = drafts?.filter((d) => d.keep) ?? [];
+  const firesOn = (t: Trigger) => (t.kind === "pco" ? `When the plan reaches ${t.title}` : t.kind === "group" ? (t.song ? `${t.song}'s ${t.name} slides` : `Every ${t.name}`) : "When someone taps it");
   return (
     <div className="lx-modal" role="dialog" aria-modal="true" aria-labelledby="lx-plandraft-title" onClick={onClose}>
       <div className="lx-modal-card lx-plandraft" onClick={(e) => e.stopPropagation()}>
         <div className="lx-h1" id="lx-plandraft-title">
           Draft looks from the plan
         </div>
-        {items.length ? (
+        {!items.length && <span className="lx-muted">No plan is loaded from Planning Center yet.</span>}
+        {items.length > 0 && !drafts && (
           <>
             <span className="lx-muted">
               {(() => {
                 const t = pco.plans.find((p) => p.id === pco.selectedPlanId)?.title;
                 return t ? `${t}: ` : "";
               })()}
-              {items.length} items. Each look is linked to its item, so it plays when the plan gets there.
+              {items.length} items. It reads each item's title, type, notes, tempo and song sections, and your rig. It doesn't see lyrics or slides.
             </span>
-            <ol className="lx-plandraft-items">
-              {items.map((i) => (
-                <li key={i.id}>
-                  {i.title}
-                  <span className="lx-muted"> · {i.type}</span>
+            <span className="lx-cap">Looks for each song</span>
+            <div className="lx-perSong">
+              {PER_SONG.map((p) => (
+                <button key={p.id} className={`lx-perSong-opt${perSong === p.id ? " on" : ""}`} aria-pressed={perSong === p.id} onClick={() => setPerSong(p.id)}>
+                  <span className="lx-strong">{p.name}</span>
+                  <span className="lx-muted">{p.what}</span>
+                </button>
+              ))}
+            </div>
+            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the looks" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            <span className="lx-muted">Section looks fire on that song's slides in ProPresenter, so the song's name in Pro needs to match the plan. Follow has to be on in Run.</span>
+          </>
+        )}
+        {drafts && (
+          <>
+            <span className="lx-muted">
+              {drafts.length} looks drafted. Untick any you don't want, then add them. You can change any of them in Build afterwards.
+            </span>
+            <ul className="lx-drafts">
+              {drafts.map((d, n) => (
+                <li key={d.look.id}>
+                  <label className="lx-check">
+                    <input type="checkbox" checked={d.keep} onChange={(e) => setDrafts(drafts.map((x, k) => (k === n ? { ...x, keep: e.target.checked } : x)))} />
+                    <span>
+                      <span className="lx-strong">{d.look.name}</span>
+                      <span className="lx-muted">
+                        {firesOn(d.look.trigger)} · {Object.keys(d.look.values).length} lights{d.look.effects.length ? ` · ${d.look.effects.length === 1 ? "1 effect" : `${d.look.effects.length} effects`}` : ""}
+                      </span>
+                      {d.why && <span className="lx-muted lx-draft-why">{d.why}</span>}
+                    </span>
+                  </label>
                 </li>
               ))}
-            </ol>
-            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the looks" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            </ul>
           </>
-        ) : (
-          <span className="lx-muted">No plan is loaded from Planning Center yet.</span>
         )}
         {ready === false && <span className="lx-muted">This uses Ask ProDeck. Set it up in Settings, then come back.</span>}
         {msg && <span className="lx-muted">{msg}</span>}
         <div className="lx-modal-btns">
-          <button className="lx-btn" onClick={onClose}>
-            {msg && !busy ? "Done" : "Cancel"}
+          <button className="lx-btn" onClick={drafts ? () => setDrafts(null) : onClose}>
+            {drafts ? "Start over" : "Cancel"}
           </button>
-          <button className="lx-btn primary" disabled={!items.length || busy || ready === false} onClick={() => void draft()}>
-            {busy ? "Drafting..." : "Draft looks"}
-          </button>
+          {drafts ? (
+            <button
+              className="lx-btn primary"
+              disabled={!kept.length}
+              onClick={() => {
+                L.addLooks(kept.map((d) => d.look));
+                setDrafts(null);
+                setMsg(`Added ${kept.length} looks to the end of the list.`);
+                onClose();
+              }}
+            >
+              Add {kept.length === 1 ? "this look" : `these ${kept.length} looks`}
+            </button>
+          ) : (
+            <button className="lx-btn primary" disabled={!items.length || busy || ready === false} onClick={() => void draft()}>
+              {busy ? "Drafting, this takes a minute..." : "Draft looks"}
+            </button>
+          )}
         </div>
       </div>
     </div>

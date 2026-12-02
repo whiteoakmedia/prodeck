@@ -28,8 +28,16 @@ export interface DesignedLook {
   why?: string;
   lights: { group?: string; lights?: string[]; level: number; colour?: string; point?: { across: number; out: number } | string }[];
   effects?: { kind: string; group?: string; lights?: string[]; size?: number; beats?: number }[];
-  plays_on?: { plan_item?: string; slide_group?: string };
+  plays_on?: { plan_item?: string; slide_group?: string; song?: string };
 }
+
+/** How many looks a song gets when drafting from the plan. */
+export type PerSong = "one" | "vcb" | "sections";
+export const PER_SONG: { id: PerSong; name: string; what: string }[] = [
+  { id: "one", name: "One look", what: "One look per song, playing when the plan reaches it." },
+  { id: "vcb", name: "Verse, Chorus, Bridge", what: "A look for the song, plus its verses, choruses and bridge, each firing on that song's slides." },
+  { id: "sections", name: "Every section", what: "A look for each section in the song's arrangement, each firing on that song's slides." },
+];
 
 /** Where a light is, in words a designer uses. */
 function placeWords(f: PatchedFixture, show: Show): string {
@@ -161,7 +169,11 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers): {
     effects.push(fx);
   }
   const category = (CATEGORIES as readonly string[]).includes(d.category ?? "") ? (d.category as LookCategory) : "Worship";
-  const trigger: Trigger = d.plays_on?.slide_group ? { kind: "group", name: d.plays_on.slide_group } : d.plays_on?.plan_item ? { kind: "pco", title: d.plays_on.plan_item } : { kind: "tap" };
+  const trigger: Trigger = d.plays_on?.slide_group
+    ? { kind: "group", name: d.plays_on.slide_group, ...(d.plays_on.song ? { song: d.plays_on.song } : {}) }
+    : d.plays_on?.plan_item
+      ? { kind: "pco", title: d.plays_on.plan_item }
+      : { kind: "tap" };
   return { name: (d.name || "New look").slice(0, 60), category, fade: Math.max(0, Math.min(30, d.fade ?? 3)), values, effects, trigger, unknown };
 }
 
@@ -209,7 +221,11 @@ const lookSchema = {
     },
     plays_on: {
       type: "object",
-      properties: { plan_item: { type: "string", description: "Exact plan item title" }, slide_group: { type: "string", description: "Verse, Chorus, Bridge..." } },
+      properties: {
+        plan_item: { type: "string", description: "Exact plan item title" },
+        slide_group: { type: "string", description: "Verse, Chorus, Bridge..." },
+        song: { type: "string", description: "With slide_group: the song's exact plan item title, so it fires only on that song's slides." },
+      },
     },
   },
   required: ["name", "lights"],
@@ -259,16 +275,23 @@ export async function designPlan(
   show: Show,
   h: RigHelpers,
   complete: Complete,
+  perSong: PerSong = "one",
 ): Promise<DesignedLook[]> {
   const plan = items
     .map((i, n) => `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`)
     .join("\n");
+  const songRule =
+    perSong === "one"
+      ? "Each song gets one look."
+      : perSong === "vcb"
+        ? "Each song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Build energy through the song: verses gentler, choruses bigger, the bridge the biggest."
+        : "Each song gets a main look plus a look for each different section in its arrangement (from 'sections'; one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Build energy through the song.";
   const res = await complete({
-    system: `${DESIGNER_SYSTEM}\n\nFor a plan, draft one look per item that needs its own (merge items that would look the same), in order, and set plays_on.plan_item to the item's exact title.\n\n${rigBrief(show, h)}`,
+    system: `${DESIGNER_SYSTEM}\n\nFor a plan: draft looks in service order. Every item that isn't a song gets its own look (merge neighbours that would look the same) with plays_on.plan_item set to its exact title. A song's main look also sets plays_on.plan_item to its title. ${songRule}\n\n${rigBrief(show, h)}`,
     messages: [{ role: "user", content: `${direction ? `Direction: ${direction}\n\n` : ""}The plan:\n${plan}` }],
     tools: [LOOKS_TOOL],
     tool_choice: { type: "tool", name: "make_looks" },
-    max_tokens: 12000,
+    max_tokens: perSong === "one" ? 12000 : 24000,
   });
   const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };
   return Array.isArray(out.looks) ? out.looks : [];

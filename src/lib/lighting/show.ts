@@ -29,9 +29,17 @@ export type Trigger =
   | { kind: "tap" }
   | { kind: "pco"; title: string }
   | { kind: "pro"; presentation: string; slide: number }
-  /** Whenever ProPresenter reaches a slide group with this name, in any
-   *  song ("Chorus" also matches "Chorus 2"). */
-  | { kind: "group"; name: string };
+  /** Whenever ProPresenter reaches a slide group with this name ("Chorus"
+   *  also matches "Chorus 2"): in one song when `song` is set, else in any. */
+  | { kind: "group"; name: string; song?: string };
+
+/** A ProPresenter presentation is this song: names compared loosely, so
+ *  "Way Maker (Key of E)" is Way Maker. */
+export function sameSong(presentation: string, song: string): boolean {
+  const n = (x: string) => x.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "");
+  const a = n(presentation), b = n(song);
+  return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
 
 /** Slide group names compared without case or numbers: "Chorus 2" is a Chorus. */
 export const groupKey = (name: string) =>

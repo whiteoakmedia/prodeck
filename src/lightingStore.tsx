@@ -28,7 +28,7 @@ import {
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, sameMidi, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -557,7 +557,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const key = liveGroup ? `${proName}|${groupKey(liveGroup)}` : null;
     if (!key || key === lastGroup.current) return;
     lastGroup.current = key;
-    const byGroup = showRef.current.looks.find((x) => x.trigger.kind === "group" && groupKey(x.trigger.name) === groupKey(liveGroup!));
+    // This song's own look for the group wins over an every-song one.
+    const groupLooks = showRef.current.looks.filter((x) => x.trigger.kind === "group" && groupKey(x.trigger.name) === groupKey(liveGroup!));
+    const byGroup =
+      groupLooks.find((x) => x.trigger.kind === "group" && x.trigger.song && sameSong(proName, x.trigger.song)) ??
+      groupLooks.find((x) => x.trigger.kind === "group" && !x.trigger.song);
     if (byGroup) go(byGroup.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proName, proSlide, liveGroup]);

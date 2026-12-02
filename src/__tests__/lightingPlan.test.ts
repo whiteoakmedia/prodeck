@@ -123,3 +123,14 @@ describe("adding looks from a file", () => {
     expect(r.show.looks[1].values.a1.intensity).toBe(0.8);
   });
 });
+
+import { sameSong } from "../lib/lighting/show";
+
+describe("section looks for one song", () => {
+  it("knows a ProPresenter presentation is the plan's song", () => {
+    expect(sameSong("Way Maker (Key of E)", "Way Maker")).toBe(true);
+    expect(sameSong("WAY MAKER", "Way Maker")).toBe(true);
+    expect(sameSong("Goodness of God", "Way Maker")).toBe(false);
+    expect(sameSong("", "Way Maker")).toBe(false);
+  });
+});
