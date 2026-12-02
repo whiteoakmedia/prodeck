@@ -452,3 +452,4 @@
 .lx-seg-sm button { white-space: nowrap; }
 .lx-range { display: inline-flex; align-items: center; gap: 2px; }
 .lx-range .lx-input.tiny { width: 50px; margin-left: 0; text-align: right; }
+.lx-lightup { white-space: nowrap; font-size: 13px; }

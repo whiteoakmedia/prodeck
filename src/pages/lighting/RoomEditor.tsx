@@ -31,6 +31,23 @@ export function RoomEditor() {
   // Picking lights here shouldn't leave the last Build session's lights on.
   useEffect(() => () => setSelected([]), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Light up what's picked, here or in the tray, so it can be found in the
+  // room. Off for working during a service; remembered on this computer.
+  const [lightUp, setLightUp] = useState(() => {
+    try {
+      return localStorage.getItem("lx-light-up") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const lit = lightUp ? [...new Set([...placing, ...selected])] : [];
+  const litKey = lit.join(",");
+  useEffect(() => {
+    L.setHighlight(lit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [litKey]);
+  useEffect(() => () => L.setHighlight([]), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const commit = () => {
     history.current = [...history.current.slice(-49), { room: show.room, fixtures: new Map(show.fixtures.map((f) => [f.id, { plan: f.plan, mount: f.mount }])) }];
     bump((n) => n + 1);
@@ -200,6 +217,21 @@ export function RoomEditor() {
         </div>
 
         <span className="lx-spacer" />
+        <label className="lx-check lx-lightup" title="Light up the lights you pick, so you can find them in the room">
+          <input
+            type="checkbox"
+            checked={lightUp}
+            onChange={(e) => {
+              setLightUp(e.target.checked);
+              try {
+                localStorage.setItem("lx-light-up", e.target.checked ? "on" : "off");
+              } catch {
+                /* private window */
+              }
+            }}
+          />{" "}
+          Light up what I pick
+        </label>
         <button className="lx-chip" disabled={!history.current.length} onClick={undo}>
           Undo
         </button>
@@ -340,7 +372,13 @@ export function RoomEditor() {
             <span className="lx-cap">
               Not on the plan yet · {unplaced.length}
             </span>
-            <span className="lx-muted">{placing.length ? `Now click the plan where ${placing.length === 1 ? "it goes" : "they go"}.` : "Pick some, then click the plan where they go."}</span>
+            <span className="lx-muted">
+              {placing.length
+                ? `${lightUp ? (placing.length === 1 ? "It's lit so you can find it. " : "They're lit so you can find them. ") : ""}Now click the plan where ${placing.length === 1 ? "it goes" : "they go"}.`
+                : lightUp
+                  ? "Press one and it lights up in the room. Then click the plan where it goes."
+                  : "Pick some, then click the plan where they go."}
+            </span>
             <span className="lx-spacer" />
             {placing.length > 0 && (
               <button className="lx-link" onClick={() => setPlacing([])}>

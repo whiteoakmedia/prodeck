@@ -27,7 +27,7 @@ import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } fr
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
 import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
-import { wrapDeg } from "./lib/lighting/aim";
+import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeNow } from "./lib/lighting/haze";
 import { firedBetween, nextStart, runningNow, type ScheduleItem } from "./lib/lighting/schedule";
@@ -121,6 +121,9 @@ interface LightingStore {
   setForSelected: (v: FixtureValues) => void;
   /** Set values on these lights, whatever is picked. */
   setFor: (ids: string[], v: FixtureValues) => void;
+  /** Setup: light just these, full and open white, moving lights straight
+   *  down, so they can be found in the room. An empty list turns them off. */
+  setHighlight: (ids: string[]) => void;
   editingId: string | null;
   /** Start editing a look (null = a new one): its values go live on stage. */
   editLook: (id: string | null) => void;
@@ -519,6 +522,17 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     programmer,
     setForSelected: (v) => setFor(selected, v),
     setFor,
+    setHighlight: (ids) =>
+      setProgrammer(
+        Object.fromEntries(
+          ids.map((id) => {
+            const f = byId.get(id);
+            const v: FixtureValues = { intensity: 1, color: { r: 255, g: 255, b: 255 } };
+            if (f && moves(f)) Object.assign(v, aimToDmx(f.mount, { yaw: 0, tilt: 0 }));
+            return [id, v];
+          }),
+        ),
+      ),
     editingId,
     editLook: (id) => {
       const look = id ? showRef.current.looks.find((l) => l.id === id) : null;
