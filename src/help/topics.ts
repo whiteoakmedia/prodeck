@@ -1214,6 +1214,8 @@ If ProDeck restarts, it comes back on the look that was on.`,
 - **Describe it instead** drafts a look from words; **Draft looks from the plan** drafts looks for each plan item. Both use Ask ProDeck. Check every draft before Sunday.
 - **Songs hold their looks.** A song's own look plays when the plan reaches it; its parts (Verse, Chorus, Bridge) play on that song's slides and sit under it in Build and on its tile in Run, out of the GO order. Next time the song is in a plan its looks come back, and drafting leaves it alone unless you ask to redo it.
 - Drafts keep one colour per song and always keep the front light on the people on stage. A look you make yourself can be as dark as you like.
+- **Sequences:** under **Then**, **Make this a sequence** adds timed cues: at each time, another look plays (with its own fade, or one you set). Times count from when the look starts, however it was started, or follow the video or audio playing in ProPresenter, so jumping the media back or forward lands on the right cue. With the media playing, **Add one at ProPresenter's time now** catches the moment. Run shows the sequence while it plays, with **Stop**; tapping any other look ends it.
+- **Drafting from the plan:** add a note to any song or moment (it wins for that item), and pick fade times from item to item and between a song's parts. Each draft's fade can be changed before you add it.
 - **Deleting:** pick a look, then **Delete this look** under Save look. Deleting a song asks whether its parts go too. To delete several, tap **Select** at the top of the list, tick them (a song brings its parts), then **Delete**. Save a copy in **Setup, Backup** first if you might want them back.`,
     related: ["lighting-effects", "lighting-movers", "lighting-run"],
   },

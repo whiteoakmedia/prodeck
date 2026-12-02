@@ -25,10 +25,11 @@ import {
   loadLighting,
   saveLighting,
   type LightingSnapshot,
+  ppGet,
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, groupKey, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -149,9 +150,13 @@ interface LightingStore {
   previewFrame: number[] | null;
   /** A service is on now (Planning Center live, or inside a service time). */
   inService: boolean;
-  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger" | "then">) => Look | null;
+  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger" | "then" | "cues" | "cueClock">) => Look | null;
   /** A look about to follow on by itself, and when. */
   followOn: { lookId: string; at: number } | null;
+  /** A sequence playing: the look that started it, the cue it's on (-1 =
+   *  before the first) and its clock in seconds. */
+  sequence: { ownerId: string; idx: number; t: number; clock: CueClock } | null;
+  stopSequence: () => void;
   /** Effects in the look being built, running live on stage. */
   editEffects: LookEffect[];
   setEditEffects: (fx: LookEffect[]) => void;
@@ -475,10 +480,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setEditEffects([]);
     }
   };
-  const go = (lookId: string, by: "hand" | "auto" = "hand") => {
+  const go = (lookId: string, by: "hand" | "auto" | "cue" = "hand", fadeOver?: number) => {
     const look = showRef.current.looks.find((l) => l.id === lookId);
     if (!look) return;
     cancelFollowOn();
+    // A look with cues starts its sequence; any other look (not played by
+    // the sequence itself) ends the one running.
+    if (by !== "cue") setSequence(look.cues?.length && !IS_WEB ? { ownerId: look.id, idx: -1, t: 0, clock: look.cueClock ?? "look", startedAt: Date.now() } : null);
     if (look.then) {
       const target = look.then.lookId ?? nextLook(showRef.current.looks, look.id)?.id ?? null;
       if (target && target !== look.id) {
@@ -492,9 +500,52 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setHouseUp(false);
     setBlackout(false);
     setEffectsStopped(false);
-    if (!IS_WEB) lightingGo(toChannels(look.values), look.fade).catch(() => {});
+    if (!IS_WEB) lightingGo(toChannels(look.values), fadeOver ?? look.fade).catch(() => {});
     sendLookEffects(look);
   };
+
+  // The sequence clock: from when its look started, or the time of the
+  // video or audio playing in ProPresenter. Each tick plays the cue whose
+  // time has come, so jumping the media back or forward lands right too.
+  const [sequence, setSequence] = useState<{ ownerId: string; idx: number; t: number; clock: CueClock; startedAt: number } | null>(null);
+  const seqRef = useRef(sequence);
+  seqRef.current = sequence;
+  const blackoutRef = useRef(blackout);
+  blackoutRef.current = blackout;
+  useEffect(() => {
+    if (!sequence || IS_WEB) return;
+    let busy = false;
+    const timer = setInterval(async () => {
+      const sq = seqRef.current;
+      if (!sq || busy) return;
+      const owner = showRef.current.looks.find((l) => l.id === sq.ownerId);
+      if (!owner?.cues?.length) return setSequence(null);
+      let t = (Date.now() - sq.startedAt) / 1000;
+      if (sq.clock !== "look") {
+        busy = true;
+        try {
+          const r = await ppGet(`transport/${sq.clock === "audio" ? "audio" : "presentation"}/time`);
+          t = typeof r === "number" ? r : Number.NaN;
+        } catch {
+          t = Number.NaN;
+        } finally {
+          busy = false;
+        }
+        if (!Number.isFinite(t) || seqRef.current !== sq) return;
+      }
+      const idx = cueAt(owner.cues, t);
+      if (idx !== sq.idx && !blackoutRef.current) {
+        if (idx < 0) go(owner.id, "cue");
+        else go(owner.cues[idx].lookId, "cue", owner.cues[idx].fade);
+      }
+      const last = Math.max(...owner.cues.map((c) => c.at));
+      // Counting from the look: done once the last cue has played.
+      if (sq.clock === "look" && t > last + 1) return setSequence(null);
+      if (idx !== sq.idx || Math.floor(t) !== Math.floor(sq.t)) setSequence({ ...sq, idx, t });
+    }, 200);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sequence?.ownerId, sequence?.startedAt]);
 
   // House up, everything else down: the room left the same way every time.
   const houseUpNow = (fade: number) => {
@@ -503,6 +554,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const vals: Record<string, FixtureValues> = {};
     for (const f of showRef.current.fixtures) vals[f.id] = { intensity: house.has(f.id) ? 1 : 0 };
     setCurrentId(null);
+    setSequence(null);
     setHouseUp(true);
     setBlackout(false);
     if (!IS_WEB) lightingGo(toChannels(vals), fade).catch(() => {});
@@ -584,11 +636,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   actRef.current = (what, n = 0, text = "") => {
     const looks = showRef.current.looks;
     if (what === "go") {
-      const nx = nextLook(looks, currentId) ?? (currentId ? null : looks[0]);
+      const nx = nextLook(looks, currentId);
       if (nx) go(nx.id);
     } else if (what === "back") {
-      const i = looks.findIndex((l) => l.id === currentId);
-      if (i > 0) go(looks[i - 1].id);
+      const p = prevLook(looks, currentId);
+      if (p) go(p.id);
     } else if (what === "look") {
       const l = n > 0 ? looks[n - 1] : looks.find((x) => x.name.trim().toLowerCase() === text.trim().toLowerCase());
       if (l) go(l.id);
@@ -705,6 +757,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
 
     selected,
     followOn,
+    sequence: sequence ? { ownerId: sequence.ownerId, idx: sequence.idx, t: sequence.t, clock: sequence.clock } : null,
+    stopSequence: () => setSequence(null),
     scheduleNow: (() => {
       const running = show.schedule.flatMap((item) => {
         const r = runningNow(item, services, now);
@@ -791,7 +845,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const effects = editEffects.map((e) => ({ ...e }));
       const { then, ...rest } = fields;
       const base = existing ? { ...existing, ...rest, values, effects } : { id: `look${Date.now()}`, ...rest, values, effects };
-      const look: Look = then ? { ...base, then } : (({ then: _t, ...l }) => l)(base as Look);
+      const withThen: Look = then ? { ...base, then } : (({ then: _t, ...l }) => l)(base as Look);
+      const look: Look = withThen.cues?.length ? (withThen.cueClock === "look" ? (({ cueClock: _c, ...l }) => l)(withThen) : withThen) : (({ cues: _q, cueClock: _c, ...l }) => l)(withThen);
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
       setEditingId(look.id);
       return look;

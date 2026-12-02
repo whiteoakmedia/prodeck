@@ -19,8 +19,8 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, COMMON_GROUPS, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, resolveAim, songLooks, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
-import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, type Json } from "../lib/tauri";
+import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
+import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, ppGet, type Json } from "../lib/tauri";
 import { PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
@@ -186,6 +186,28 @@ function Run() {
                 GO
               </button>
             </div>
+            {L.sequence &&
+              (() => {
+                const owner = show.looks.find((l) => l.id === L.sequence!.ownerId);
+                if (!owner?.cues?.length) return null;
+                const sorted = [...owner.cues].sort((a, b) => a.at - b.at);
+                const upcoming = sorted.find((c) => c.at > L.sequence!.t + 0.05);
+                const name = (id: string) => show.looks.find((l) => l.id === id)?.name ?? "a look";
+                return (
+                  <div className="lx-seqbar" role="status">
+                    <span className="lx-cap">{L.sequence.clock === "look" ? "Sequence" : "Following ProPresenter"}</span>
+                    <span className="lx-strong">
+                      {owner.name} <span className="lx-num lx-muted">{showTime(Math.floor(L.sequence.t))}</span>
+                    </span>
+                    <span className="lx-muted">
+                      {upcoming ? `Next: ${name(upcoming.lookId)} at ${showTime(upcoming.at)}` : "Last cue"} · cue {Math.max(0, cueAt(owner.cues, L.sequence.t) + 1)} of {owner.cues.length}
+                    </span>
+                    <button className="lx-link" onClick={L.stopSequence}>
+                      Stop
+                    </button>
+                  </div>
+                );
+              })()}
       {placed && (
         <div className="lx-seg small lx-viewpick" role="group" aria-label="Show the stage as">
           <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => pickRun("room")}>
@@ -634,6 +656,124 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
   );
 }
 
+const CLOCKS: { id: CueClock; name: string }[] = [
+  { id: "look", name: "From when this look starts" },
+  { id: "media", name: "ProPresenter video time" },
+  { id: "audio", name: "ProPresenter audio time" },
+];
+
+/** Build: a sequence of timed cues inside a look. Each cue plays another
+ *  look at its time; the clock is this look's start or ProPresenter's media. */
+function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string | null; cues: Cue[]; setCues: (c: Cue[]) => void; clock: CueClock; setClock: (c: CueClock) => void }) {
+  const L = useLighting();
+  const [msg, setMsg] = useState("");
+  const others = L.show.looks.filter((l) => l.id !== lookId);
+  const set = (i: number, patch: Partial<Cue>) => setCues(cues.map((c, k) => (k === i ? { ...c, ...patch } : c)));
+  const add = (at: number) => {
+    const after = [...cues].sort((a, b) => b.at - a.at)[0];
+    const pick = others.find((l) => !cues.some((c) => c.lookId === l.id)) ?? others[0];
+    if (!pick) return setMsg("Make another look first: a cue plays a different look.");
+    setMsg("");
+    setCues([...cues, { at: Math.round(at * 10) / 10, lookId: after && after.at >= at ? after.lookId : pick.id }]);
+  };
+  const addNow = async () => {
+    try {
+      const t = await ppGet(`transport/${clock === "audio" ? "audio" : "presentation"}/time`);
+      if (typeof t !== "number") throw new Error();
+      add(t);
+    } catch {
+      setMsg("ProPresenter didn't give a time. Is it connected, with the media playing?");
+    }
+  };
+  if (!cues.length)
+    return (
+      <div className="lx-row">
+        <span>Timed cues</span>
+        <span className="lx-then">
+          <button className="lx-link" onClick={() => add(10)} disabled={!others.length}>
+            Make this a sequence
+          </button>
+          <span className="lx-muted">{others.length ? "Play other looks at set times" : "Needs another look first"}</span>
+        </span>
+      </div>
+    );
+  return (
+    <div className="lx-cues">
+      <div className="lx-row">
+        <span>Timed cues</span>
+        <select className="lx-select" aria-label="What the cue times count from" value={clock} onChange={(e) => setClock(e.target.value as CueClock)}>
+          {CLOCKS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ol className="lx-cue-rows">
+        <li className="lx-muted">
+          <span className="lx-num">0:00</span> This look
+        </li>
+        {cues.map((c, i) => (
+          <li key={`${i}-${c.at}`}>
+            <input
+              className="lx-input tiny lx-num"
+              aria-label={`Cue ${i + 1} time, minutes and seconds`}
+              defaultValue={showTime(c.at)}
+              onBlur={(e) => {
+                const t = readTime(e.target.value);
+                if (t === null) e.target.value = showTime(c.at);
+                else set(i, { at: t });
+              }}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+            <select className="lx-select" aria-label={`Cue ${i + 1} look`} value={c.lookId} onChange={(e) => set(i, { lookId: e.target.value })}>
+              {others.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <label className="lx-muted lx-cue-fade">
+              fade
+              <input
+                className="lx-input tiny"
+                type="number"
+                min={0}
+                max={30}
+                step={0.5}
+                aria-label={`Cue ${i + 1} fade, in seconds`}
+                placeholder={String(L.show.looks.find((l) => l.id === c.lookId)?.fade ?? 3)}
+                value={c.fade ?? ""}
+                onChange={(e) => set(i, e.target.value === "" ? { fade: undefined } : { fade: Math.max(0, Math.min(30, Number(e.target.value))) })}
+              />
+              s
+            </label>
+            <button className="lx-x small" aria-label={`Remove cue ${i + 1}`} onClick={() => setCues(cues.filter((_, k) => k !== i))}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="lx-row lx-cue-add">
+        <button className="lx-chip" onClick={() => add((cues.length ? Math.max(...cues.map((c) => c.at)) : 0) + 10)}>
+          Add a cue
+        </button>
+        {clock !== "look" && (
+          <button className="lx-chip" onClick={() => void addNow()}>
+            Add one at ProPresenter's time now
+          </button>
+        )}
+      </div>
+      <span className="lx-muted">
+        {clock === "look"
+          ? "Times count from when this look starts, however it's started: a tap, the plan, or a slide. Save look to keep the cues."
+          : "Times follow the media playing in ProPresenter, so jumping it back or forward lands on the right cue. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
+      </span>
+      {msg && <span className="lx-err">{msg}</span>}
+    </div>
+  );
+}
+
 const FADES = [0, 1, 2, 3, 5, 8];
 /** Pick a fade time for drafted looks, or let the drafter choose. */
 function FadePick({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
@@ -1047,6 +1187,8 @@ function Build() {
   const [fade, setFade] = useState(3);
   const [trigger, setTrigger] = useState<Trigger>({ kind: "tap" });
   const [then, setThen] = useState<Look["then"]>(undefined);
+  const [cues, setCues] = useState<Cue[]>([]);
+  const [cueClock, setCueClock] = useState<CueClock>("look");
   const [planDraft, setPlanDraft] = useState(false);
   const [openSongs, setOpenSongs] = useState<Set<string>>(new Set());
   const [picking, setPicking] = useState<Set<string> | null>(null);
@@ -1064,6 +1206,8 @@ function Build() {
     setFade(editing?.fade ?? 3);
     setTrigger(editing?.trigger ?? { kind: "tap" });
     setThen(editing?.then);
+    setCues(editing?.cues ?? []);
+    setCueClock(editing?.cueClock ?? "look");
     setNote("");
   }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving Build takes the programmer off the stage, and the stage goes
@@ -1407,6 +1551,7 @@ function Build() {
               )}
             </span>
           </div>
+          <CuesEditor lookId={editingId} cues={cues} setCues={setCues} clock={cueClock} setClock={setCueClock} />
           <div className="lx-row">
             <span>MIDI note</span>
             <MidiLearnRow target={editingId ? `look:${editingId}` : null} current={editing?.midi} onClear={() => editingId && L.updateShow((sh) => ({ ...sh, looks: sh.looks.map((l) => (l.id === editingId ? (({ midi: _m, ...rest }) => rest)(l) : l)) }))} />
@@ -1422,7 +1567,7 @@ function Build() {
             className="lx-btn primary"
             disabled={!editingId && !Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
-              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then });
+              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then, cues: [...cues].sort((a, b) => a.at - b.at), cueClock });
               if (l) setNote(`Saved ${l.name}.`);
             }}
           >

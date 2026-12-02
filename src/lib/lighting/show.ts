@@ -66,6 +66,11 @@ export interface Look {
   /** Play another look by itself after this many seconds: the next one in
    *  the list (lookId null) or a chosen one. For walk-in and countdowns. */
   then?: { after: number; lookId: string | null };
+  /** A sequence: once this look starts, play other looks at set times.
+   *  Times count from when this look starts, or follow the video or audio
+   *  playing in ProPresenter (`cueClock` "media"), so scrubbing it works. */
+  cues?: Cue[];
+  cueClock?: CueClock;
   /** A MIDI note that plays this look (learned in Build). */
   midi?: MidiKey;
   /** The song this look belongs to (its title in the plan). A song's looks
@@ -76,6 +81,33 @@ export interface Look {
    *  Without: the song's own look. */
   section?: string;
 }
+
+/** One step of a sequence: at `at` seconds, play this look (with its own
+ *  fade unless `fade` is set). */
+export interface Cue {
+  at: number;
+  lookId: string;
+  fade?: number;
+}
+export type CueClock = "look" | "media" | "audio";
+
+/** Which cue should be playing at `t` seconds: the last one whose time has
+ *  come, or -1 before the first. Cues needn't be in order. */
+export function cueAt(cues: Cue[], t: number): number {
+  let best = -1;
+  cues.forEach((c, i) => {
+    if (c.at <= t + 0.05 && (best < 0 || c.at >= cues[best].at)) best = i;
+  });
+  return best;
+}
+
+/** "1:05" or "65" or "1:05.5" to seconds; null when it isn't a time. */
+export function readTime(s: string): number | null {
+  const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(s);
+  if (!m) return null;
+  return (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
+}
+export const showTime = (t: number) => `${Math.floor(t / 60)}:${(t % 60 < 10 ? "0" : "") + (Math.round((t % 60) * 10) / 10)}`;
 
 /** A section of a song: plays on its slides, not in the GO order. */
 export const isSection = (l: Look) => !!l.song && !!l.section;
@@ -109,7 +141,8 @@ export function removeLooks(looks: Look[], ids: string[]): Look[] {
   const gone = new Set(ids);
   return looks
     .filter((l) => !gone.has(l.id))
-    .map((l) => (l.then?.lookId && gone.has(l.then.lookId) ? (({ then: _t, ...rest }) => rest)(l) : l));
+    .map((l) => (l.then?.lookId && gone.has(l.then.lookId) ? (({ then: _t, ...rest }) => rest)(l) : l))
+    .map((l) => (l.cues?.some((c) => gone.has(c.lookId)) ? { ...l, cues: l.cues.filter((c) => !gone.has(c.lookId)) } : l));
 }
 
 /** Move a look one place earlier or later in the list as people see it: a
@@ -286,6 +319,10 @@ export function readShow(raw: unknown): Show {
         values: l.values!,
         effects: Array.isArray(l.effects) ? l.effects : [],
         ...(l.then && typeof l.then.after === "number" ? { then: { after: Math.max(1, l.then.after), lookId: l.then.lookId ?? null } } : {}),
+        ...(Array.isArray(l.cues) && l.cues.length
+          ? { cues: l.cues.filter((c) => c && typeof c.at === "number" && typeof c.lookId === "string").map((c) => ({ at: Math.max(0, c.at), lookId: c.lookId, ...(typeof c.fade === "number" ? { fade: Math.max(0, Math.min(30, c.fade)) } : {}) })) }
+          : {}),
+        ...(l.cueClock === "media" || l.cueClock === "audio" ? { cueClock: l.cueClock } : {}),
         ...(l.midi && typeof l.midi.note === "number" ? { midi: l.midi } : {}),
         ...(typeof l.song === "string" && l.song ? { song: l.song } : {}),
         ...(typeof l.section === "string" && l.section ? { section: l.section } : {}),

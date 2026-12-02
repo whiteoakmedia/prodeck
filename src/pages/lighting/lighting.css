@@ -532,3 +532,16 @@
 .lx-make-rest { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .lx-keepu { font-size: 12.5px; color: var(--lx-muted); white-space: nowrap; }
 .lx-actions { flex-wrap: wrap; align-items: center; }
+
+/* ------------------------------------------------------------ sequences */
+.lx-cues { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); }
+.lx-cues .lx-row { justify-content: space-between; gap: 8px; }
+.lx-cues .lx-select { max-width: 230px; }
+.lx-cue-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lx-cue-rows li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; }
+.lx-cue-rows li.lx-muted { display: flex; gap: 10px; font-size: 13px; padding-left: 4px; }
+.lx-cue-rows .lx-select { max-width: none; width: 100%; min-width: 0; }
+.lx-cue-fade { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.lx-cue-add { justify-content: flex-start !important; flex-wrap: wrap; }
+.lx-seqbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); box-shadow: inset 0 0 0 1px var(--lx-line-hi); }
+.lx-seqbar .lx-link { margin-left: auto; }

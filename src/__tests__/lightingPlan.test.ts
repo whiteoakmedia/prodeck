@@ -203,3 +203,34 @@ describe("deleting looks", () => {
     expect(left[1].then).toEqual({ after: 5, lookId: null });
   });
 });
+
+import { cueAt, readTime, showTime } from "../lib/lighting/show";
+
+describe("sequences", () => {
+  const cues = [
+    { at: 32, lookId: "drop" },
+    { at: 5, lookId: "build" },
+    { at: 65, lookId: "calm", fade: 4 },
+  ];
+  it("plays the cue whose time has come, wherever the clock jumps", () => {
+    expect(cueAt(cues, 0)).toBe(-1);
+    expect(cueAt(cues, 5)).toBe(1);
+    expect(cueAt(cues, 40)).toBe(0);
+    expect(cueAt(cues, 600)).toBe(2);
+    expect(cueAt(cues, 10)).toBe(1); // scrubbed back
+  });
+  it("reads and shows times as minutes and seconds", () => {
+    expect(readTime("1:05")).toBe(65);
+    expect(readTime("32")).toBe(32);
+    expect(readTime("0:07.5")).toBe(7.5);
+    expect(readTime("soon")).toBeNull();
+    expect(showTime(65)).toBe("1:05");
+    expect(showTime(7.5)).toBe("0:07.5");
+  });
+  it("keeps cues through a save and drops cues to deleted looks", () => {
+    const s = readShow({ looks: [{ id: "a", name: "Intro", category: "Worship", fade: 2, trigger: { kind: "tap" }, values: {}, effects: [], cues, cueClock: "media" }] });
+    expect(s.looks[0].cues).toHaveLength(3);
+    expect(s.looks[0].cueClock).toBe("media");
+    expect(removeLooks(s.looks, ["drop"])[0].cues?.map((c) => c.lookId)).toEqual(["build", "calm"]);
+  });
+});
