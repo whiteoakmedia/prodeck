@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyDesign, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
+import { applyDesign, designPlan, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
 import { readShow } from "../lib/lighting/show";
 import type { FixtureMode, PatchedFixture } from "../lib/lighting/types";
 
@@ -69,5 +69,59 @@ describe("the lighting designer", () => {
     expect(parseColour("#FF8000")).toEqual({ r: 255, g: 128, b: 0 });
     expect(parseColour("Warm White")).toEqual({ r: 255, g: 200, b: 140 });
     expect(parseColour("plaid")).toBeUndefined();
+  });
+
+  it("never leaves the people on stage in the dark", () => {
+    const r = applyDesign({ name: "Blue", lights: [{ group: "Pars", level: 80, colour: "blue" }] }, show, h);
+    expect(r.values.f1.intensity).toBeGreaterThanOrEqual(0.6);
+    const lit = applyDesign({ name: "Lit", lights: [{ group: "Front light", level: 50 }] }, show, h);
+    expect(lit.values.f1.intensity).toBe(0.5);
+    const dark = applyDesign({ name: "Blackout", lights: [] }, show, h, { faces: false });
+    expect(dark.values.f1).toBeUndefined();
+  });
+
+  it("drafts a song's looks as one song, and skips songs that already have looks", async () => {
+    const calls: string[] = [];
+    const complete = async (body: unknown) => {
+      const b = JSON.stringify(body);
+      calls.push(b);
+      if (b.includes("sketch_service")) return { content: [{ type: "tool_use", name: "sketch_service", input: { overall: "warm", items: [] } }] };
+      return {
+        content: [
+          {
+            type: "tool_use",
+            name: "make_looks",
+            input: {
+              looks: [
+                { name: "Chorus", lights: [{ group: "Pars", level: 90, colour: "blue" }], plays_on: { slide_group: "Chorus", song: "wrong title" } },
+                { name: "Main", lights: [{ group: "Pars", level: 60, colour: "blue" }], plays_on: { plan_item: "Holy Forever" } },
+              ],
+            },
+          },
+        ],
+      };
+    };
+    const looks = await designPlan(
+      [
+        { title: "Holy Forever", type: "song" },
+        { title: "Way Maker", type: "song" },
+      ],
+      "",
+      show,
+      h,
+      complete,
+      "vcb",
+      undefined,
+      ["way maker"],
+    );
+    expect(calls).toHaveLength(2); // the sketch, then Holy Forever only
+    expect(looks.map((l) => [l.song, l.section ?? null])).toEqual([
+      ["Holy Forever", null],
+      ["Holy Forever", "Chorus"],
+    ]);
+    const chorus = applyDesign(looks[1], show, h);
+    expect(chorus.trigger).toEqual({ kind: "group", name: "Chorus", song: "Holy Forever" });
+    expect(chorus.section).toBe("Chorus");
+    expect(applyDesign(looks[0], show, h).trigger).toEqual({ kind: "pco", title: "Holy Forever" });
   });
 });

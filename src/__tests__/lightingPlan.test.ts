@@ -134,3 +134,59 @@ describe("section looks for one song", () => {
     expect(sameSong("", "Way Maker")).toBe(false);
   });
 });
+
+import { lookOutline, moveInOutline, nextLook, prevLook, songLooks, type Look } from "../lib/lighting/show";
+
+describe("songs hold their looks", () => {
+  const lk = (id: string, extra: Partial<Look> = {}): Look => ({ id, name: id, category: "Worship", fade: 2, trigger: { kind: "tap" }, values: {}, effects: [], ...extra });
+  const looks = [
+    lk("walk"),
+    lk("wm", { song: "Way Maker", trigger: { kind: "pco", title: "Way Maker" } }),
+    lk("wmV", { song: "Way Maker", section: "Verse" }),
+    lk("wmC", { song: "way maker", section: "Chorus" }),
+    lk("talk"),
+    lk("lost", { song: "Gone Song", section: "Bridge" }),
+  ];
+
+  it("nests a song's parts under its own look", () => {
+    const o = lookOutline(looks);
+    expect(o.map((x) => [x.look.id, x.parts.map((p) => p.id)])).toEqual([
+      ["walk", []],
+      ["wm", ["wmV", "wmC"]],
+      ["talk", []],
+      ["lost", []],
+    ]);
+    expect(songLooks(looks, "WAY MAKER").map((l) => l.id)).toEqual(["wm", "wmV", "wmC"]);
+  });
+
+  it("GO and Back step over song parts", () => {
+    expect(nextLook(looks, "wm")?.id).toBe("talk");
+    expect(nextLook(looks, "wmC")?.id).toBe("talk");
+    expect(nextLook(looks, null)?.id).toBe("walk");
+    expect(prevLook(looks, "talk")?.id).toBe("wm");
+    expect(prevLook(looks, "wmV")?.id).toBe("wm");
+    expect(prevLook(looks, "walk")).toBeNull();
+  });
+
+  it("moves a song with its parts, and a part within its song", () => {
+    expect(moveInOutline(looks, "wm", 1).map((l) => l.id)).toEqual(["walk", "talk", "wm", "wmV", "wmC", "lost"]);
+    expect(moveInOutline(looks, "talk", -1).map((l) => l.id)).toEqual(["walk", "talk", "wm", "wmV", "wmC", "lost"]);
+    expect(moveInOutline(looks, "wmC", -1).map((l) => l.id)).toEqual(["walk", "wm", "wmC", "wmV", "talk", "lost"]);
+    expect(moveInOutline(looks, "wmV", -1)).toBe(looks);
+  });
+
+  it("finds the songs in looks saved before songs held them", () => {
+    const s = readShow({
+      looks: [
+        { id: "a", name: "Way Maker", category: "Worship", fade: 2, trigger: { kind: "pco", title: "Way Maker" }, values: {}, effects: [] },
+        { id: "b", name: "Way Maker, Chorus", category: "Worship", fade: 2, trigger: { kind: "group", name: "Chorus", song: "Way Maker" }, values: {}, effects: [] },
+        { id: "c", name: "Every chorus", category: "Worship", fade: 2, trigger: { kind: "group", name: "Chorus" }, values: {}, effects: [] },
+      ],
+    });
+    expect(s.looks.map((l) => [l.song ?? null, l.section ?? null])).toEqual([
+      ["Way Maker", null],
+      ["Way Maker", "Chorus"],
+      [null, null],
+    ]);
+  });
+});

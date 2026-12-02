@@ -1211,7 +1211,9 @@ If ProDeck restarts, it comes back on the look that was on.`,
 - **Plays on:** only when tapped, a plan item, a ProPresenter slide, or **every Chorus** (or Verse, Bridge) in any song.
 - **Then:** after a few seconds, play the next look or a chosen one. Good for walk in and countdowns.
 - **⧉** next to a look duplicates it.
-- **Describe it instead** drafts a look from words; **Draft looks from the plan** drafts one per plan item. Both use Ask ProDeck. Check every draft before Sunday.`,
+- **Describe it instead** drafts a look from words; **Draft looks from the plan** drafts looks for each plan item. Both use Ask ProDeck. Check every draft before Sunday.
+- **Songs hold their looks.** A song's own look plays when the plan reaches it; its parts (Verse, Chorus, Bridge) play on that song's slides and sit under it in Build and on its tile in Run, out of the GO order. Next time the song is in a plan its looks come back, and drafting leaves it alone unless you ask to redo it.
+- Drafts keep one colour per song and always keep the front light on the people on stage. A look you make yourself can be as dark as you like.`,
     related: ["lighting-effects", "lighting-movers", "lighting-run"],
   },
   {

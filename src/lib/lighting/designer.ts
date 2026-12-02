@@ -29,6 +29,10 @@ export interface DesignedLook {
   lights: { group?: string; lights?: string[]; level: number; colour?: string; point?: { across: number; out: number } | string }[];
   effects?: { kind: string; group?: string; lights?: string[]; size?: number; beats?: number }[];
   plays_on?: { plan_item?: string; slide_group?: string; song?: string };
+  /** Set by designPlan, not the model: the song this look belongs to, and
+   *  the part of it. */
+  song?: string;
+  section?: string;
 }
 
 /** How many looks a song gets when drafting from the plan. */
@@ -108,7 +112,7 @@ export function parseColour(c: string | undefined): { r: number; g: number; b: n
 
 /** The look Build should show for a designed look: lights, effects and
  *  settings, with every name checked against this rig. */
-export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers): {
+export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { faces?: boolean } = {}): {
   name: string;
   category: LookCategory;
   fade: number;
@@ -116,6 +120,8 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers): {
   effects: LookEffect[];
   trigger: Trigger;
   unknown: string[];
+  song?: string;
+  section?: string;
 } {
   const norm = (s: string) => s.trim().toLowerCase();
   const groupIds = (name: string) => [...show.areas, ...show.groups].find((g) => norm(g.name) === norm(name))?.fixtureIds;
@@ -168,13 +174,31 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers): {
     if (typeof e.beats === "number") fx.beats = Math.max(0.5, Math.min(64, e.beats));
     effects.push(fx);
   }
+  // Faces stay lit: if the front light isn't on the people, put it on,
+  // warm white, whatever the answer said.
+  if (opts.faces !== false) {
+    const front = [...show.areas, ...show.groups].find((g) => g.id === "front" || norm(g.name) === "front light")?.fixtureIds ?? [];
+    if (front.length && !front.some((id) => (values[id]?.intensity ?? 0) >= 0.3)) {
+      for (const id of front) values[id] = { ...(values[id] ?? {}), intensity: 0.7, color: { r: 255, g: 214, b: 170 } };
+    }
+  }
   const category = (CATEGORIES as readonly string[]).includes(d.category ?? "") ? (d.category as LookCategory) : "Worship";
   const trigger: Trigger = d.plays_on?.slide_group
     ? { kind: "group", name: d.plays_on.slide_group, ...(d.plays_on.song ? { song: d.plays_on.song } : {}) }
     : d.plays_on?.plan_item
       ? { kind: "pco", title: d.plays_on.plan_item }
       : { kind: "tap" };
-  return { name: (d.name || "New look").slice(0, 60), category, fade: Math.max(0, Math.min(30, d.fade ?? 3)), values, effects, trigger, unknown };
+  return {
+    name: (d.name || "New look").slice(0, 60),
+    category,
+    fade: Math.max(0, Math.min(30, d.fade ?? 3)),
+    values,
+    effects,
+    trigger,
+    unknown,
+    ...(d.song ? { song: d.song } : {}),
+    ...(d.song && d.section ? { section: d.section } : {}),
+  };
 }
 
 const lookSchema = {
@@ -239,8 +263,9 @@ export const LOOKS_TOOL = {
 };
 
 export const DESIGNER_SYSTEM = `You light church services with the rig described below. Draft looks a volunteer will check and adjust.
-- Only use the group and light names in the brief. Lights you don't mention are off.
-- Faces first: anyone speaking or leading needs front light, warm white, 60 to 90.
+- Only use the group and light names in the brief. Lights you don't mention are off, so every look lists everything that should be on.
+- Faces first: the front light stays on the people on stage in every look, warm white, 60 to 90. Never leave the stage dark and never end a song or item in a blackout.
+- A song keeps one colour (or one colour with one accent) all the way through. Its parts change brightness, focus, movement and effects, not the colour.
 - Keep the house lights low during worship and up for walk in, announcements and dismissal.
 - Colour on the stage wash and the back lights; keep front light white or warm.
 - Moving lights: point them with across and out angles, or an aim point by name.
@@ -327,7 +352,12 @@ export async function designPlan(
   complete: Complete,
   perSong: PerSong = "one",
   progress?: (done: number, total: number) => void,
+  /** Songs that already have looks: left out, so their looks are reused. */
+  skipSongs: string[] = [],
 ): Promise<DesignedLook[]> {
+  const skip = new Set(skipSongs.map((x) => x.trim().toLowerCase()));
+  items = items.filter((i) => !(/song/i.test(i.type) && skip.has(i.title.trim().toLowerCase())));
+  if (!items.length) return [];
   const brief = rigBrief(show, h);
   const describe = (i: PlanItem, n: number) =>
     `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`;
@@ -340,8 +370,8 @@ export async function designPlan(
     perSong === "one"
       ? "A song gets one look."
       : perSong === "vcb"
-        ? "A song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Verses gentler, choruses bigger, the bridge the biggest."
-        : "A song gets a main look plus a look for each different section in its arrangement (one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'.";
+        ? "A song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Same colour throughout: verses gentler, choruses fuller, the bridge the most movement. Front light on the people in every one."
+        : "A song gets a main look plus a look for each different section in its arrangement (one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Same colour throughout; sections change brightness and movement. Front light on the people in every one.";
   let done = 0;
   const per = await pool(items, 4, async (item, n) => {
     const song = /song/i.test(item.type);
@@ -349,7 +379,18 @@ export async function designPlan(
     try {
       const res = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, user, LOOKS_TOOL, 7000));
       const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };
-      return Array.isArray(out.looks) ? out.looks : [];
+      const looks = Array.isArray(out.looks) ? out.looks : [];
+      // A song's looks belong to it, whatever the answer called them.
+      if (song)
+        for (const l of looks) {
+          l.song = item.title;
+          if (l.plays_on?.slide_group) {
+            l.section = l.plays_on.slide_group;
+            l.plays_on.song = item.title;
+          } else l.plays_on = { plan_item: item.title };
+        }
+      // The song's own look first, then its parts.
+      return song ? [...looks.filter((l) => !l.section), ...looks.filter((l) => l.section)] : looks;
     } catch {
       return [];
     } finally {

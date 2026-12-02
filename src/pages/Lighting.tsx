@@ -19,7 +19,7 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, COMMON_GROUPS, describeMidi, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, COMMON_GROUPS, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, resolveAim, songLooks, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, type Json } from "../lib/tauri";
 import { PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
@@ -135,10 +135,10 @@ function Run() {
   const { show, currentId } = L;
   const [cat, setCat] = useState<LookCategory | "All">("All");
   const cur = show.looks.find((l) => l.id === currentId);
-  const idx = show.looks.findIndex((l) => l.id === currentId);
-  const next = idx >= 0 ? show.looks[idx + 1] : show.looks[0];
-  const cats = ["All", ...CATEGORIES.filter((c) => show.looks.some((l) => l.category === c))] as (LookCategory | "All")[];
-  const shown = show.looks.filter((l) => cat === "All" || l.category === cat);
+  const next = nextLook(show.looks, currentId);
+  const outline = lookOutline(show.looks);
+  const cats = ["All", ...CATEGORIES.filter((c) => outline.some((o) => o.look.category === c))] as (LookCategory | "All")[];
+  const shown = outline.filter((o) => cat === "All" || o.look.category === cat);
   // A follow-on counting down: redraw each second.
   const [, setSec] = useState(0);
   useEffect(() => {
@@ -179,7 +179,7 @@ function Run() {
                 <span className="lx-cap">{followSecs !== null ? `Next in ${followSecs}s` : "Next"}</span>
                 <span>{followSecs !== null ? show.looks.find((l) => l.id === L.followOn!.lookId)?.name : next?.name ?? "End of the list"}</span>
               </div>
-              <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={idx <= 0}>
+              <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={!prevLook(show.looks, currentId)}>
                 ‹
               </button>
               <button className="lx-go" onClick={L.goNext} disabled={!next}>
@@ -317,18 +317,34 @@ function Run() {
           <p className="lx-empty">No looks yet. Make your first one in Build.</p>
         ) : (
           <div className="lx-tiles">
-            {shown.map((l) => (
-              <button key={l.id} className={`lx-tile${l.id === currentId && !L.blackout ? " live" : ""}`} aria-pressed={l.id === currentId} onClick={() => L.go(l.id)}>
-                <span className="lx-tile-preview" style={{ background: lookPreview(l) }} />
-                <span className="lx-tile-body">
-                  <span>
-                    <span className="lx-tile-name">{l.name}</span>
-                    <span className="lx-tile-meta">{triggerText(l.trigger, l.fade)}</span>
-                  </span>
-                  {l.id === currentId && !L.blackout && <span className="lx-live-tag">Live</span>}
-                </span>
-              </button>
-            ))}
+            {shown.map(({ look: l, parts }) => {
+              const livePart = parts.find((p) => p.id === currentId);
+              const live = (l.id === currentId || !!livePart) && !L.blackout;
+              return (
+                <div key={l.id} className={`lx-tile${live ? " live" : ""}${parts.length ? " song" : ""}`}>
+                  <button className="lx-tile-main" aria-pressed={l.id === currentId} onClick={() => L.go(l.id)}>
+                    <span className="lx-tile-preview" style={{ background: lookPreview(l) }} />
+                    <span className="lx-tile-body">
+                      <span>
+                        <span className="lx-tile-name">{l.name}</span>
+                        <span className="lx-tile-meta">{triggerText(l.trigger, l.fade)}</span>
+                      </span>
+                      {live && <span className="lx-live-tag">{livePart ? livePart.section : "Live"}</span>}
+                    </span>
+                  </button>
+                  {parts.length > 0 && (
+                    <span className="lx-tile-parts" role="group" aria-label={`${l.name} parts, they play on the song's slides`}>
+                      {parts.map((p) => (
+                        <button key={p.id} className={`lx-part${p.id === currentId && !L.blackout ? " on" : ""}`} aria-pressed={p.id === currentId} title={`Play ${p.name} now`} onClick={() => L.go(p.id)}>
+                          <span className="lx-part-sw" style={{ background: lookPreview(p) }} />
+                          {p.section}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>
@@ -598,7 +614,8 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
             setMsg("");
             try {
               const d = await designLook(text, L.show, RIG_HELPERS, (body) => assistComplete(body as Json));
-              const r = applyDesign(d, L.show, RIG_HELPERS);
+              // Faces stay lit unless they asked for dark.
+              const r = applyDesign(d, L.show, RIG_HELPERS, { faces: !/\b(black ?out|dark|darkness|lights? off|all off)\b/i.test(text) });
               onDraft(r);
               setMsg(`${d.why ? `${d.why} ` : ""}Drafted on the stage${L.buildMode === "preview" ? " picture" : ""}. Change anything, then Save look.${r.unknown.length ? ` It mentioned ${r.unknown.join(", ")}, which aren't in this rig.` : ""}`);
             } catch (e) {
@@ -631,6 +648,10 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState("");
   const [drafts, setDrafts] = useState<{ look: Look; why: string; keep: boolean }[] | null>(null);
   const [step, setStep] = useState<{ done: number; total: number } | null>(null);
+  const [redo, setRedo] = useState(false);
+  // Songs that already have looks keep them: their looks come back on their own.
+  const haveLooks = items.filter((i) => /song/i.test(i.type) && songLooks(L.show.looks, i.title).length > 0).map((i) => i.title);
+  const toDraft = redo ? items : items.filter((i) => !haveLooks.includes(i.title));
   const draft = async () => {
     setBusy(true);
     setMsg("");
@@ -643,13 +664,15 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
         (body) => assistComplete(body as Json),
         perSong,
         (done, total) => setStep({ done, total }),
+        redo ? [] : haveLooks,
       );
       const unknown = new Set<string>();
       setDrafts(
         designed.map((d, n) => {
           const r = applyDesign(d, L.show, RIG_HELPERS);
           r.unknown.forEach((u) => unknown.add(u));
-          return { look: { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects }, why: d.why ?? "", keep: true };
+          const look: Look = { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects, ...(r.song ? { song: r.song } : {}), ...(r.section ? { section: r.section } : {}) };
+          return { look, why: d.why ?? "", keep: true };
         }),
       );
       if (unknown.size) setMsg(`Not in this rig, so left out: ${[...unknown].join(", ")}.`);
@@ -675,8 +698,20 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 const t = pco.plans.find((p) => p.id === pco.selectedPlanId)?.title;
                 return t ? `${t}: ` : "";
               })()}
-              {items.length} items. It reads each item's title, type, notes, tempo and song sections, and your rig. It doesn't see lyrics or slides.
+              {items.length} items. It reads each item's title, type, notes, tempo and song sections, and your rig. It doesn't see lyrics or slides. Each song keeps one colour, and the front light stays on the people on stage.
             </span>
+            {haveLooks.length > 0 && (
+              <div className="lx-reuse">
+                <span className="lx-muted">
+                  {redo ? "Drafting new looks for every song, including " : "Already have looks, so they're used again: "}
+                  {haveLooks.join(", ")}.
+                </span>
+                <label className="lx-check">
+                  <input type="checkbox" checked={redo} onChange={(e) => setRedo(e.target.checked)} />
+                  <span>Redo songs that already have looks (their old looks are replaced)</span>
+                </label>
+              </div>
+            )}
             <span className="lx-cap">Looks for each song</span>
             <div className="lx-perSong">
               {PER_SONG.map((p) => (
@@ -697,7 +732,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
             </span>
             <ul className="lx-drafts">
               {drafts.map((d, n) => (
-                <li key={d.look.id}>
+                <li key={d.look.id} className={d.look.section ? "part" : undefined}>
                   <label className="lx-check">
                     <input type="checkbox" checked={d.keep} onChange={(e) => setDrafts(drafts.map((x, k) => (k === n ? { ...x, keep: e.target.checked } : x)))} />
                     <span>
@@ -724,6 +759,9 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
               className="lx-btn primary"
               disabled={!kept.length}
               onClick={() => {
+                // Redoing a song replaces its old looks rather than doubling them.
+                const redone = new Set(kept.filter((d) => d.look.song).map((d) => d.look.song!.trim().toLowerCase()));
+                if (redone.size) L.updateShow((sh) => ({ ...sh, looks: sh.looks.filter((l) => !(l.song && redone.has(l.song.trim().toLowerCase()))) }));
                 L.addLooks(kept.map((d) => d.look));
                 setDrafts(null);
                 setMsg(`Added ${kept.length} looks to the end of the list.`);
@@ -733,7 +771,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
               Add {kept.length === 1 ? "this look" : `these ${kept.length} looks`}
             </button>
           ) : (
-            <button className="lx-btn primary" disabled={!items.length || busy || ready === false} onClick={() => void draft()}>
+            <button className="lx-btn primary" disabled={!toDraft.length || busy || ready === false} onClick={() => void draft()}>
               {busy ? (step ? (step.done === 0 ? "Sketching the service..." : `Drafting ${step.done} of ${step.total}...`) : "Drafting...") : "Draft looks"}
             </button>
           )}
@@ -877,6 +915,7 @@ function Build() {
   const [trigger, setTrigger] = useState<Trigger>({ kind: "tap" });
   const [then, setThen] = useState<Look["then"]>(undefined);
   const [planDraft, setPlanDraft] = useState(false);
+  const [openSongs, setOpenSongs] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
   const pco = usePco();
   const { status } = useProDeck();
@@ -921,25 +960,54 @@ function Build() {
     <div className="lx-build">
       <nav className="lx-looklist" aria-label="Looks">
         <span className="lx-cap">Looks, in service order</span>
-        {show.looks.map((l, i) => (
-          <div key={l.id} className={`lx-looklist-row${l.id === editingId ? " on" : ""}`}>
-            <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
-              <span className="lx-sw" style={{ background: lookPreview(l) }} />
-              {l.name}
-            </button>
-            <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
-              ⧉
-            </button>
-            <span className="lx-order">
-              <button aria-label={`Move ${l.name} earlier`} disabled={i === 0} onClick={() => L.moveLook(l.id, -1)}>
-                ↑
+        {(() => {
+          const outline = lookOutline(show.looks);
+          const row = (l: Look, first: boolean, last: boolean, part: boolean) => (
+            <div key={l.id} className={`lx-looklist-row${l.id === editingId ? " on" : ""}${part ? " part" : ""}`}>
+              <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
+                <span className="lx-sw" style={{ background: lookPreview(l) }} />
+                {part ? l.section : l.name}
               </button>
-              <button aria-label={`Move ${l.name} later`} disabled={i === show.looks.length - 1} onClick={() => L.moveLook(l.id, 1)}>
-                ↓
+              <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
+                ⧉
               </button>
-            </span>
-          </div>
-        ))}
+              <span className="lx-order">
+                <button aria-label={`Move ${l.name} earlier`} disabled={first} onClick={() => L.moveLook(l.id, -1)}>
+                  ↑
+                </button>
+                <button aria-label={`Move ${l.name} later`} disabled={last} onClick={() => L.moveLook(l.id, 1)}>
+                  ↓
+                </button>
+              </span>
+            </div>
+          );
+          return outline.map((o, i) => {
+            if (!o.parts.length) return row(o.look, i === 0, i === outline.length - 1, false);
+            const inside = o.look.id === editingId || o.parts.some((p) => p.id === editingId);
+            const open = openSongs.has(o.look.id) || inside;
+            return (
+              <div key={o.look.id} className={`lx-looklist-song${open ? " open" : ""}`}>
+                <div className="lx-looklist-songhead">
+                  <button
+                    className="lx-fold"
+                    aria-expanded={open}
+                    aria-label={`${open ? "Hide" : "Show"} ${o.look.name}'s parts`}
+                    disabled={inside}
+                    onClick={() => setOpenSongs((s) => (s.has(o.look.id) ? new Set([...s].filter((x) => x !== o.look.id)) : new Set([...s, o.look.id])))}
+                  >
+                    {open ? "▾" : "▸"}
+                  </button>
+                  {row(o.look, i === 0, i === outline.length - 1, false)}
+                </div>
+                {open ? (
+                  <div className="lx-looklist-parts">{o.parts.map((p, k) => row(p, k === 0, k === o.parts.length - 1, true))}</div>
+                ) : (
+                  <span className="lx-looklist-partnames">{o.parts.map((p) => p.section).join(", ")}</span>
+                )}
+              </div>
+            );
+          });
+        })()}
         <button className="lx-newlook" onClick={() => L.editLook(null)}>
           New look
         </button>

@@ -28,7 +28,7 @@ import {
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, moveInOutline, nextLook, prevLook, readShow, resolveAim, sameMidi, sameSong, type Aim, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -653,13 +653,12 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     houseUp,
     go: (id) => go(id),
     goNext: () => {
-      const n = nextLook(showRef.current.looks, currentId) ?? (currentId ? null : showRef.current.looks[0]);
+      const n = nextLook(showRef.current.looks, currentId);
       if (n) go(n.id);
     },
     goBack: () => {
-      const ls = showRef.current.looks;
-      const i = ls.findIndex((l) => l.id === currentId);
-      if (i > 0) go(ls[i - 1].id);
+      const p = prevLook(showRef.current.looks, currentId);
+      if (p) go(p.id);
     },
     follow,
     setFollow,
@@ -739,7 +738,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     duplicateLook: (id) => {
       const src = showRef.current.looks.find((l) => l.id === id);
       if (!src) return;
-      const copy: Look = { ...JSON.parse(JSON.stringify(src)), id: `look${Date.now()}`, name: `${src.name} copy`, trigger: { kind: "tap" } };
+      // The copy fires only when tapped. A copy of a song's own look stands
+      // alone (a song has one); a copy of a part stays in the song.
+      const { song: _s, section: _p, ...plain } = JSON.parse(JSON.stringify(src)) as Look;
+      const copy: Look = { ...(src.section ? { ...plain, song: src.song, section: `${src.section} copy` } : plain), id: `look${Date.now()}`, name: `${src.name} copy`, trigger: { kind: "tap" } };
       setShow((s) => {
         const i = s.looks.findIndex((l) => l.id === id);
         const looks = [...s.looks];
@@ -798,15 +800,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         setProgrammer({});
       }
     },
-    moveLook: (id, by) =>
-      setShow((s) => {
-        const ls = [...s.looks];
-        const i = ls.findIndex((l) => l.id === id);
-        const j = i + by;
-        if (i < 0 || j < 0 || j >= ls.length) return s;
-        [ls[i], ls[j]] = [ls[j], ls[i]];
-        return { ...s, looks: ls };
-      }),
+    moveLook: (id, by) => setShow((s) => ({ ...s, looks: moveInOutline(s.looks, id, by) })),
 
     teachAim: (name, ids) => {
       const positions: Aim["positions"] = {};

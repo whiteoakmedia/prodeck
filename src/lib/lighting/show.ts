@@ -68,6 +68,59 @@ export interface Look {
   then?: { after: number; lookId: string | null };
   /** A MIDI note that plays this look (learned in Build). */
   midi?: MidiKey;
+  /** The song this look belongs to (its title in the plan). A song's looks
+   *  live together and come back whenever the song does. */
+  song?: string;
+  /** With `song`: the part of the song it's for (Verse, Chorus...). These
+   *  play by themselves on the song's slides and stay out of the GO order.
+   *  Without: the song's own look. */
+  section?: string;
+}
+
+/** A section of a song: plays on its slides, not in the GO order. */
+export const isSection = (l: Look) => !!l.song && !!l.section;
+
+/** A song's looks: its own look first, then its parts. */
+export function songLooks(looks: Look[], song: string): Look[] {
+  const mine = looks.filter((l) => l.song && sameSongTitle(l.song, song));
+  return [...mine.filter((l) => !l.section), ...mine.filter((l) => l.section)];
+}
+const sameSongTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** The looks list as people see it: each song's own look with its parts
+ *  under it. A part whose song has no look of its own stands alone. */
+export function lookOutline(looks: Look[]): { look: Look; parts: Look[] }[] {
+  const mains = new Set(looks.filter((l) => l.song && !l.section).map((l) => l.song!.trim().toLowerCase()));
+  const nested = (l: Look) => isSection(l) && mains.has(l.song!.trim().toLowerCase());
+  const claimed = new Set<string>();
+  const out: { look: Look; parts: Look[] }[] = [];
+  for (const l of looks) {
+    if (nested(l)) continue;
+    const parts = l.song && !l.section ? looks.filter((p) => nested(p) && !claimed.has(p.id) && sameSongTitle(p.song!, l.song!)) : [];
+    parts.forEach((p) => claimed.add(p.id));
+    out.push({ look: l, parts });
+  }
+  return out;
+}
+
+/** Move a look one place earlier or later in the list as people see it: a
+ *  song moves with its parts, a part moves within its song. */
+export function moveInOutline(looks: Look[], id: string, by: -1 | 1): Look[] {
+  const outline = lookOutline(looks);
+  const top = outline.findIndex((o) => o.look.id === id);
+  if (top >= 0) {
+    const j = top + by;
+    if (j < 0 || j >= outline.length) return looks;
+    [outline[top], outline[j]] = [outline[j], outline[top]];
+  } else {
+    const o = outline.find((x) => x.parts.some((p) => p.id === id));
+    if (!o) return looks;
+    const i = o.parts.findIndex((p) => p.id === id);
+    const j = i + by;
+    if (j < 0 || j >= o.parts.length) return looks;
+    [o.parts[i], o.parts[j]] = [o.parts[j], o.parts[i]];
+  }
+  return outline.flatMap((o) => [o.look, ...o.parts]);
 }
 
 /** A MIDI note, as learned: its channel (1 to 16) and note number. */
@@ -225,7 +278,20 @@ export function readShow(raw: unknown): Show {
         effects: Array.isArray(l.effects) ? l.effects : [],
         ...(l.then && typeof l.then.after === "number" ? { then: { after: Math.max(1, l.then.after), lookId: l.then.lookId ?? null } } : {}),
         ...(l.midi && typeof l.midi.note === "number" ? { midi: l.midi } : {}),
+        ...(typeof l.song === "string" && l.song ? { song: l.song } : {}),
+        ...(typeof l.section === "string" && l.section ? { section: l.section } : {}),
       }));
+    // Looks drafted before songs held their looks: a look that fires on one
+    // song's slide group is that song's part, and the look that fires on the
+    // song's plan item is the song's own.
+    const songs = new Set<string>();
+    for (const l of s.looks)
+      if (!l.song && l.trigger.kind === "group" && l.trigger.song) {
+        l.song = l.trigger.song;
+        l.section = l.trigger.name;
+        songs.add(l.trigger.song.toLowerCase());
+      }
+    for (const l of s.looks) if (!l.song && l.trigger.kind === "pco" && songs.has(l.trigger.title.toLowerCase())) l.song = l.trigger.title;
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
   s.schedule = Array.isArray(r.schedule) ? r.schedule.filter((x) => x && x.id && x.what && x.when) : fromHazeTimes(s.haze.times);
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;
@@ -340,9 +406,20 @@ export function autoAreas(fixtures: PatchedFixture[], kindOf: (f: PatchedFixture
 
 /** The look after `id` in service order, wrapping to nothing at the end. */
 export function nextLook(looks: Look[], id: string | null): Look | null {
-  if (!looks.length) return null;
-  const i = looks.findIndex((l) => l.id === id);
-  return looks[i + 1] ?? null;
+  // Song sections play on the song's slides; GO steps over them.
+  const list = looks.filter((l) => !isSection(l) || l.id === id);
+  if (!list.length) return null;
+  const i = list.findIndex((l) => l.id === id);
+  const after = list.slice(i + 1).find((l) => !isSection(l));
+  return after ?? null;
+}
+
+/** The look before this one in the GO order (song parts stepped over). */
+export function prevLook(looks: Look[], id: string | null): Look | null {
+  const list = looks.filter((l) => !isSection(l) || l.id === id);
+  const i = list.findIndex((l) => l.id === id);
+  if (i <= 0) return null;
+  return [...list.slice(0, i)].reverse().find((l) => !isSection(l)) ?? null;
 }
 
 /** The first address in a universe (1 by default) where `size` channels are all free, or 0. */
