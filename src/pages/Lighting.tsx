@@ -32,6 +32,7 @@ import { useProDeck } from "../store";
 import { activePresentation, currentSlideIndex, currentTotalCues } from "../lib/status";
 import { slidesForActivePresentation } from "../lib/slideOrder";
 import { askConfirm } from "../lib/dialogs";
+import { openHelp } from "../help/nav";
 import "./lighting/lighting.css";
 
 type Mode = "run" | "build" | "setup";
@@ -55,6 +56,9 @@ export function LightingPage() {
           ))}
         </nav>
         <div className="lx-spacer" />
+        <button className="lx-link" onClick={() => openHelp(mode === "run" ? "lighting-run" : mode === "build" ? "lighting-build" : "lighting-start")}>
+          Help
+        </button>
         <span className={`lx-status ${outputLive(st) ? "good" : "warn"}`}>
           <span className="lx-dot" />
           {outputLive(st) ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : show.output.net.length ? "Not reaching the lights" : "No DMX box"}

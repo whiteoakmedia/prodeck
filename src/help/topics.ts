@@ -26,6 +26,7 @@ export type HelpGroup =
   | "Crew"
   | "TapLink"
   | "Sound console"
+  | "Lighting"
   | "Video"
   | "Audio"
   | "Dashboards"
@@ -42,6 +43,7 @@ export const HELP_GROUP_ORDER: HelpGroup[] = [
   "Phones & kiosks",
   "Dashboards",
   "Sound console",
+  "Lighting",
   "Video",
   "Audio",
   "Updates & backup",
@@ -75,6 +77,7 @@ export const HELP_TOPICS: HelpTopic[] = [
 - **ProPresenter:** the live slide, timers, layers, stage messages, macros and child calls. Read and control, or view only.
 - **Planning Center Services:** the plan, the team, call times, chord charts and LIVE control.
 - **Sound console:** Allen & Heath Avantis, dLive, SQ and Qu; Behringer X32, Midas M32 and Behringer WING; Yamaha CL, QL and TF (view only for now). Mutes, faders, names and scenes.
+- **Lighting:** a DMX lighting console made for volunteers: looks, GO, a schedule, the hazer, moving lights and a room plan, through a USB DMX box or Art-Net and sACN.
 - **Video:** Blackmagic ATEM switchers (Program, Preview, keys, macros), camera tally on any phone or iPad, OBS Studio, NDI cameras and your Resi stream.
 - **Church Online Platform:** your online service's countdown, who watched and chatted, prayer requests and salvation responses, with pages to the prayer team.
 - **Your crew:** the ProDeck Crew app (iPhone, iPad and Android), or the same thing in a phone's browser. Check in, chat, pages that ring until someone answers, comms, a tally light, chord charts and checklists.
@@ -1118,6 +1121,191 @@ Setup lives in **Settings, Sound, Song Key**: the MIDI output (your Network MIDI
     related: ["console", "ask-prodeck"],
   },
 
+  // ----------------------------------------------------------------- lighting
+  {
+    id: "lighting-start",
+    group: "Lighting",
+    title: "Lighting: getting started",
+    aliases: ["how do I set up lights", "dmx", "lighting console", "control my lights", "replace lightkey", "lighting software"],
+    body: `**Lighting** in the sidebar is a lighting console for volunteers. It has three parts:
+
+- **Run:** the Sunday screen. Tap a look, press **GO** for the next one, ride the area sliders, hold for blackout, and **Service over** at the end.
+- **Build:** make and change looks: pick lights, then colour, brightness, position, beam and effects.
+- **Setup:** your lights, the room plan, how the lights connect, the schedule, the lock and backups.
+
+To get going:
+1. **Setup, Lights:** add your lights by searching for them, or import a patch list.
+2. **Setup, Connections:** plug in a USB DMX box, or add Art-Net or sACN for lights on the network.
+3. **Setup, Room plan:** put each light where it really hangs.
+4. **Build:** make a few looks. Then use them in **Run**.
+
+> Lighting runs on the booth computer only. Phones and kiosks don't change the lights.`,
+    related: ["lighting-lights", "lighting-connect", "lighting-run"],
+  },
+  {
+    id: "lighting-lights",
+    group: "Lighting",
+    title: "Adding your lights",
+    aliases: ["add a light", "fixture library", "my light isn't listed", "patch list", "import lightkey", "wrong fixture type", "change fixture"],
+    body: `**Setup, Lights, Add lights** searches about 2,400 lights: the ones built into ProDeck, the Open Fixture Library and the QLC+ library. Pick yours, then:
+- **Mode:** the one set on the light's own menu. It decides how many channels it uses.
+- **How many** and **First address:** ProDeck suggests the next free address and won't let two lights overlap. Set each light's address on the light to match.
+
+**Import patch list** reads the tab or comma separated list most lighting apps export, Lightkey's included. If it names lights ProDeck doesn't know, **Find them** looks them up in the libraries.
+
+**Change** on a light type (or **Change what it is** for one light in the room plan) fixes a light patched as the wrong model. It keeps its address, place and looks.`,
+    related: ["lighting-room", "lighting-start"],
+  },
+  {
+    id: "lighting-room",
+    group: "Lighting",
+    title: "The room plan",
+    aliases: ["lay out lights", "where are my lights", "stage plot", "import lightkey layout", "which light is which", "find a light"],
+    body: `**Setup, Room plan** is your room from above, the stage at the top. Run and Build draw your stage from it.
+
+- **Drag** lights where they hang. Drag across empty floor to pick several, then **Line up**, **Space evenly**, **Mirror** or **Turn** them. Arrow keys nudge; Command Z undoes.
+- **Add** platforms, people (singers, band, the pulpit) and labels.
+- **Not on the plan yet:** press a light and it lights up in the room so you can find it, then click the plan where it goes. Turn off **Light up what I pick** during a service.
+- **Import from Lightkey** brings your Lightkey stage across: where each light sits, platforms, people and labels.`,
+    related: ["lighting-lights", "lighting-movers"],
+  },
+  {
+    id: "lighting-connect",
+    group: "Lighting",
+    title: "Connecting the lights: USB box, Art-Net and sACN",
+    aliases: ["enttec", "dmx box", "usb dmx", "art-net", "artnet", "sacn", "e1.31", "network lighting", "no dmx box", "lights not responding"],
+    body: `**Setup, Connections** shows where the lighting goes.
+- **USB box:** an Enttec DMX USB Pro, or a box that speaks its language. Plug it into the booth computer and ProDeck finds it. Turn it off for a network only rig.
+- **Add Art-Net** or **Add sACN** for lights or DMX nodes on the network. Put the node's address in **Send to** when you can; blank sends to everyone, which is harder on Wi-Fi.
+
+Every output carries the same 512 channels.
+
+**Lights go dark when ProDeck quits** is on by default. Turn it off to leave the lights as they are when ProDeck closes.
+
+> "Another app is using the DMX box": quit Lightkey, QLC+ or any other lighting app and ProDeck takes the box over by itself.`,
+    related: ["lighting-trouble", "lighting-start"],
+  },
+  {
+    id: "lighting-run",
+    group: "Lighting",
+    title: "Running lights on Sunday",
+    aliases: ["go button", "next look", "blackout", "service over", "house lights up", "change a light during the service", "live changes"],
+    body: `**Lighting, Run** is all a volunteer needs.
+- **Tap a look** to fade to it, or press **GO** (or the space bar) for the next one in the list.
+- **All lights** and the area sliders turn whole areas up and down.
+- **Following ProPresenter and the plan:** looks linked to plan items, slides or slide groups play by themselves. **Pause** stops that until you resume.
+- **Tap lights** on the stage to change them on top of the look. They stay changed until **Clear live changes**.
+- **Hold for blackout** takes everything dark while held. **Service over** brings the house up and the stage down.
+
+If ProDeck restarts, it comes back on the look that was on.`,
+    related: ["lighting-build", "lighting-schedule"],
+  },
+  {
+    id: "lighting-build",
+    group: "Lighting",
+    title: "Making looks",
+    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song"],
+    body: `**Lighting, Build:** pick lights on the stage or with the group buttons, then use **Colour**, **Brightness**, **Move**, **Beam** and **Effect**. Name the look and **Save look**.
+
+- **Live:** the stage shows only the look you're making, starting from black. **Preview only:** the stage isn't touched and the picture shows the look. During a service Build starts in Preview only.
+- **Plays on:** only when tapped, a plan item, a ProPresenter slide, or **every Chorus** (or Verse, Bridge) in any song.
+- **Then:** after a few seconds, play the next look or a chosen one. Good for walk in and countdowns.
+- **⧉** next to a look duplicates it.
+- **Describe it instead** drafts a look from words; **Draft looks from the plan** drafts one per plan item. Both use Ask ProDeck. Check every draft before Sunday.`,
+    related: ["lighting-effects", "lighting-movers", "lighting-run"],
+  },
+  {
+    id: "lighting-effects",
+    group: "Lighting",
+    title: "Effects",
+    aliases: ["chase", "pulse", "rainbow", "strobe", "remove an effect", "stop an effect", "effect won't go away"],
+    body: `In **Build, Effect** pick lights, then an effect: Pulse, Chase, Bounce, Sparkle, Rainbow, Colour jump, Sweep, Circle, Figure eight, Nod, Flicker, Lightning or Strobe. Speed follows the song's tempo from the plan, or **Tap** on Run.
+
+- **Remove** takes one effect out of the look; **Remove all** takes them all. Save the look to keep the change.
+- On **Run**, **Effects running** shows what's moving, with **Stop** until the next look plays.
+
+> Strobe and Lightning never flash more than 3 times a second.`,
+    related: ["lighting-build"],
+  },
+  {
+    id: "lighting-movers",
+    group: "Lighting",
+    title: "Moving lights: pointing, mounting and aim points",
+    aliases: ["moving head", "pan tilt", "point a light", "mover goes the wrong way", "aim point", "pulpit position", "invert pan"],
+    body: `**Setup, Lights, Moving lights:** set how each one is hung (**Hanging** or **Floor**), which way its front faces, and flip pan or tilt if it still goes the wrong way. **Find it** lights one straight down so you can check.
+
+In **Build, Move**:
+- The round pad points the picked lights: the middle is straight down, drag the way the beam should go. The edge is as far as they tilt.
+- **Each light** nudges one degree a click; Shift for ten, Option for a tenth.
+- **Aim points:** point at the pulpit once and **Save aim point**. Looks use it by name, so re-aiming it later moves every look.`,
+    related: ["lighting-build", "lighting-room"],
+  },
+  {
+    id: "lighting-schedule",
+    group: "Lighting",
+    title: "The lighting schedule",
+    aliases: ["schedule house lights", "lights on a timer", "hazer schedule", "turn lights off at night", "automatic lights"],
+    body: `**Setup, Schedule** runs things by themselves, on this computer, whichever page is open.
+
+- **Lights at a level** or the **Hazer** for a stretch of time: house lights at 60% on Sunday mornings, or the hazer from 20 minutes before each service until 15 after.
+- **Play a look** or **All lights off** at a moment: walk in 15 minutes before each service, everything off at 11 PM.
+- **When:** every week on chosen days, around each service (from Planning Center's service times), or one date.
+- Looks and all off can **skip it if someone has run the lights by hand** in the last 15 minutes.
+
+Run shows what's on now and what's next.`,
+    related: ["lighting-haze", "lighting-run"],
+  },
+  {
+    id: "lighting-haze",
+    group: "Lighting",
+    title: "The hazer",
+    aliases: ["haze not working", "hazer won't turn on", "pea soup", "fog machine", "haze level", "hazer warm up"],
+    body: `**Haze** on Run turns the hazer on; by hand it goes off by itself after 45 minutes. **Setup, Schedule** runs it around services.
+
+If nothing comes out:
+1. **Warm up:** most hazers need several minutes after power on before they make haze. Look for the hazer's ready light.
+2. **The right light type:** Setup, Lights. A hazer patched as the wrong model gets the wrong channels. Use **Change** to pick the real one.
+3. **On or off hazers:** some (like the Pea Soup Phantom with its DMX box) only switch fully on or off. ProDeck sends them full when on.
+4. **Hazer output** in Setup, Schedule sets the level for hazers that have one.`,
+    related: ["lighting-schedule", "lighting-lights"],
+  },
+  {
+    id: "lighting-dimming",
+    group: "Lighting",
+    title: "House lights that don't dim evenly",
+    aliases: ["house lights flicker", "lights only on or off", "led bulbs on dimmer", "lights jump", "dimming curve", "minimum level"],
+    body: `In **Setup, Room plan**, pick the lights, then use **Dimming**:
+- **Test** them at Off, 10%, 25%, 50% and Full to see where they really start to glow and stop getting brighter.
+- **Glows from** and **Full at** rescale every fade and slider for just those lamps.
+- **Only switches on and off** is for circuits that can't dim (non dim channels, or lamps that aren't dimmable). They switch at half way instead of flickering through fades.
+
+> If they behave the same in every lighting app, the cause is the lamps or the dimmer pack's channel settings. ProDeck can work around it, but can't make a non dimmable lamp dim.`,
+    related: ["lighting-room"],
+  },
+  {
+    id: "lighting-backup",
+    group: "Lighting",
+    title: "Backing up and sharing looks",
+    aliases: ["export lighting", "backup looks", "share looks with another church", "import looks", "restore lighting"],
+    body: `**Setup, Backup:**
+- **Export** saves the whole lighting setup (lights, room plan, looks, schedule and settings) to the Desktop.
+- **Add looks** brings in another file's looks and keeps everything here, matching lights by name or address.
+- **Replace** restores a whole backup. Export first if you might want this one back.`,
+    related: ["lighting-start"],
+  },
+  {
+    id: "lighting-trouble",
+    group: "Lighting",
+    title: "Lighting troubleshooting",
+    aliases: ["lights not working", "dmx not sending", "box isn't answering", "lights frozen", "lights stuck on", "no dmx box"],
+    body: `- **"No DMX box":** plug the box into the booth computer. ProDeck finds it within a few seconds.
+- **"Another app is using the DMX box":** quit the other lighting app.
+- **"The DMX box isn't answering":** unplug it from the computer and plug it back in.
+- **A light does nothing:** check its address on the light matches Setup, and its **mode** matches what the light's menu is set to. **Find it** in Moving lights, or pick it in the room plan, lights just that one.
+- **Network lights do nothing:** check **Send to** has the node's address, and the universe number matches the node.
+- **The stage changed when I opened Build:** Build was in **Live**. Use **Preview only** during a service.`,
+    related: ["lighting-connect", "lighting-lights"],
+  },
   // -------------------------------------------------------------------- video
   {
     id: "ndi",
