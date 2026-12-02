@@ -368,7 +368,7 @@ const SKETCH_TOOL = {
   },
 };
 
-type PlanItem = { title: string; type: string; description?: string; bpm?: number; sections?: string[] };
+type PlanItem = { title: string; type: string; description?: string; bpm?: number; sections?: string[]; /** What the person wants for this item; it wins. */ ask?: string };
 
 /** Looks for a service plan: first a sketch of the whole service so it hangs
  *  together, then each item's looks in a call of its own (four at a time),
@@ -389,7 +389,7 @@ export async function designPlan(
   if (!items.length) return [];
   const brief = rigBrief(show, h);
   const describe = (i: PlanItem, n: number) =>
-    `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`;
+    `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}${i.ask?.trim() ? `\n   WHAT THEY WANT HERE (follow this): ${i.ask.trim().slice(0, 400)}` : ""}`;
   const plan = items.map(describe).join("\n");
   progress?.(0, items.length);
   const sketchRes = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, `${direction ? `Direction: ${direction}\n\n` : ""}Sketch the lighting for this service plan:\n${plan}`, SKETCH_TOOL, 6000));

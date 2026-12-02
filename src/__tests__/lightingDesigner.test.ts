@@ -138,3 +138,30 @@ describe("the lighting designer", () => {
     expect(applyDesign(looks[0], show, h).trigger).toEqual({ kind: "pco", title: "Holy Forever" });
   });
 });
+
+describe("notes for one plan item", () => {
+  it("puts a song's own note in front of the drafter, for that song only", async () => {
+    const bodies: string[] = [];
+    const complete = async (body: unknown) => {
+      const b = JSON.stringify(body);
+      bodies.push(b);
+      if (b.includes("sketch_service")) return { content: [{ type: "tool_use", name: "sketch_service", input: { overall: "", items: [] } }] };
+      return { content: [{ type: "tool_use", name: "make_looks", input: { looks: [{ name: "x", lights: [] }] } }] };
+    };
+    await designPlan(
+      [
+        { title: "Song A", type: "song", ask: "deep red, no movers" },
+        { title: "Welcome", type: "item" },
+      ],
+      "",
+      show,
+      h,
+      complete,
+      "one",
+    );
+    const forA = bodies.find((b) => b.includes("this one plan item") && b.includes("Song A") && !b.includes("Welcome (item"));
+    const forWelcome = bodies.find((b) => b.includes("this one plan item") && b.includes("Welcome (item"));
+    expect(forA).toContain("deep red, no movers");
+    expect(forWelcome).not.toContain("deep red, no movers");
+  });
+});

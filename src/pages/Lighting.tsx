@@ -634,6 +634,26 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
   );
 }
 
+const FADES = [0, 1, 2, 3, 5, 8];
+/** Pick a fade time for drafted looks, or let the drafter choose. */
+function FadePick({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="lx-fadepick-row" role="group" aria-label={label}>
+      <span className="lx-muted">{label}</span>
+      <div className="lx-row">
+        {FADES.map((f) => (
+          <button key={f} className={`lx-chip${value === f ? " on" : ""}`} aria-pressed={value === f} onClick={() => onChange(f)}>
+            {f === 0 ? "Snap" : `${f}s`}
+          </button>
+        ))}
+        <button className={`lx-chip${value === null ? " on" : ""}`} aria-pressed={value === null} onClick={() => onChange(null)}>
+          Let it choose
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Build: delete the look being edited. A song's own look asks about its
  *  parts, so deleting a song doesn't leave them behind. */
 function DeleteLook({ look }: { look: Look }) {
@@ -687,6 +707,27 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
   const [drafts, setDrafts] = useState<{ look: Look; why: string; keep: boolean }[] | null>(null);
   const [step, setStep] = useState<{ done: number; total: number } | null>(null);
   const [redo, setRedo] = useState(false);
+  // A note for any song or moment, kept per plan item so reopening keeps it.
+  const [asks, setAsks] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("lx-plan-asks") ?? "{}") as Record<string, string>;
+    } catch {
+      return {};
+    }
+  });
+  const setAsk = (id: string, text: string) => {
+    const next = { ...asks, [id]: text };
+    if (!text) delete next[id];
+    setAsks(next);
+    try {
+      localStorage.setItem("lx-plan-asks", JSON.stringify(next));
+    } catch {
+      /* fine: the note just isn't kept */
+    }
+  };
+  const [noteOpen, setNoteOpen] = useState<string | null>(null);
+  const [fadeItems, setFadeItems] = useState<number | null>(3);
+  const [fadeParts, setFadeParts] = useState<number | null>(1);
   // Songs that already have looks keep them: their looks come back on their own.
   const haveLooks = items.filter((i) => /song/i.test(i.type) && songLooks(L.show.looks, i.title).length > 0).map((i) => i.title);
   const toDraft = redo ? items : items.filter((i) => !haveLooks.includes(i.title));
@@ -695,7 +736,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
     setMsg("");
     try {
       const designed = await designPlan(
-        items.map((i) => ({ title: i.title, type: i.type, description: i.description, bpm: i.bpm, sections: i.sections })),
+        items.map((i) => ({ title: i.title, type: i.type, description: i.description, bpm: i.bpm, sections: i.sections, ask: asks[i.id] })),
         direction,
         L.show,
         RIG_HELPERS,
@@ -709,7 +750,8 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
         designed.map((d, n) => {
           const r = applyDesign(d, L.show, RIG_HELPERS);
           r.unknown.forEach((u) => unknown.add(u));
-          const look: Look = { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects, ...(r.song ? { song: r.song } : {}), ...(r.section ? { section: r.section } : {}) };
+          const fade = r.section ? (fadeParts ?? r.fade) : (fadeItems ?? r.fade);
+          const look: Look = { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade, trigger: r.trigger, values: r.values, effects: r.effects, ...(r.song ? { song: r.song } : {}), ...(r.section ? { section: r.section } : {}) };
           return { look, why: d.why ?? "", keep: true };
         }),
       );
@@ -759,7 +801,46 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
-            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the looks" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            <span className="lx-cap">The whole service</span>
+            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the whole service" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            <span className="lx-cap">Each song or moment</span>
+            <ul className="lx-plan-items">
+              {toDraft.map((i) => {
+                const ask = asks[i.id] ?? "";
+                const open = noteOpen === i.id;
+                return (
+                  <li key={i.id}>
+                    <div className="lx-row">
+                      <span className="lx-plan-item-name">
+                        <span className="lx-strong">{i.title}</span>
+                        <span className="lx-muted">{/song/i.test(i.type) ? "Song" : i.type === "media" ? "Media" : "Item"}</span>
+                      </span>
+                      <button className="lx-link" aria-expanded={open} onClick={() => setNoteOpen(open ? null : i.id)}>
+                        {ask ? "Edit note" : "Add a note"}
+                      </button>
+                    </div>
+                    {open ? (
+                      <textarea
+                        className="lx-input"
+                        rows={2}
+                        autoFocus
+                        aria-label={`What you want for ${i.title}`}
+                        placeholder={/song/i.test(i.type) ? "Deep red, haze on, keep it still until the bridge" : "House at half, warm on the speaker only"}
+                        value={ask}
+                        onChange={(e) => setAsk(i.id, e.target.value)}
+                      />
+                    ) : (
+                      ask && <span className="lx-muted lx-plan-ask">{ask}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <span className="lx-cap">Fade times</span>
+            <div className="lx-fadepick">
+              <FadePick label="From one song or moment to the next" value={fadeItems} onChange={setFadeItems} />
+              <FadePick label="Between parts of a song" value={fadeParts} onChange={setFadeParts} />
+            </div>
             <span className="lx-muted">Section looks fire on that song's slides in ProPresenter, so the song's name in Pro needs to match the plan. Follow has to be on in Run.</span>
           </>
         )}
@@ -775,6 +856,20 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                     <input type="checkbox" checked={d.keep} onChange={(e) => setDrafts(drafts.map((x, k) => (k === n ? { ...x, keep: e.target.checked } : x)))} />
                     <span>
                       <span className="lx-strong">{d.look.name}</span>
+                      <span className="lx-draft-fade">
+                        <span className="lx-muted">Fade</span>
+                        <input
+                          className="lx-input tiny"
+                          type="number"
+                          min={0}
+                          max={30}
+                          step={0.5}
+                          aria-label={`Fade into ${d.look.name}, in seconds`}
+                          value={d.look.fade}
+                          onChange={(e) => setDrafts(drafts.map((x, k) => (k === n ? { ...x, look: { ...x.look, fade: Math.max(0, Math.min(30, Number(e.target.value) || 0)) } } : x)))}
+                        />
+                        <span className="lx-muted">s</span>
+                      </span>
                       <span className="lx-muted">
                         {firesOn(d.look.trigger)} · {Object.keys(d.look.values).length} lights{d.look.effects.length ? ` · ${d.look.effects.length === 1 ? "1 effect" : `${d.look.effects.length} effects`}` : ""}
                       </span>

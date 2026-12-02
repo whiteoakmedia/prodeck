@@ -490,7 +490,7 @@
 .lx-describe-open { align-self: flex-start; font-size: 13px; }
 .lx-describe { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--lx-ground); }
 .lx-describe textarea, .lx-plandraft textarea { resize: vertical; min-height: 60px; padding: 10px; font: inherit; font-size: 14px; height: auto; }
-.lx-modal-card.lx-plandraft { max-width: 620px; }
+.lx-modal-card.lx-plandraft { max-width: 620px; max-height: calc(100vh - 48px); overflow-y: auto; }
 .lx-plandraft-items { margin: 0; padding-left: 22px; max-height: 260px; overflow-y: auto; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 .lx-welcome { display: flex; flex-direction: column; gap: 18px; max-width: 1100px; }
 .lx-welcome .lx-muted { font-size: 15px; max-width: 70ch; }
@@ -510,6 +510,17 @@
 .lx-drafts .lx-check > span { display: flex; flex-direction: column; gap: 2px; }
 .lx-draft-why { font-style: italic; }
 .lx-drafts li.part { margin-left: 26px; padding-left: 10px; border-left: 1px solid var(--lx-line-hi); }
+.lx-plan-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; border-radius: 12px; background: var(--lx-ground); }
+.lx-plan-items li { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; }
+.lx-plan-items li + li { border-top: 1px solid var(--lx-line); }
+.lx-plan-items .lx-row { justify-content: space-between; }
+.lx-plan-item-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.lx-plan-item-name .lx-strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-plan-ask { font-style: italic; }
+.lx-fadepick { display: flex; flex-direction: column; gap: 10px; }
+.lx-fadepick-row { display: flex; flex-direction: column; gap: 6px; }
+.lx-fadepick-row .lx-row { flex-wrap: wrap; gap: 6px; }
+.lx-draft-fade { display: inline-flex; align-items: center; gap: 6px; }
 .lx-reuse { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); }
 @media (max-width: 640px) { .lx-perSong { grid-template-columns: 1fr; } }
 .lx-make { display: flex; flex-direction: column; gap: 10px; }
