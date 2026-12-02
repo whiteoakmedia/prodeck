@@ -330,3 +330,47 @@ export function freeAddress(fixtures: PatchedFixture[], footprint: (f: PatchedFi
   }
   return 0;
 }
+
+/** Looks from another lighting file, added to this show. Each light is
+ *  matched by its id, then its name, then its address and type; values for
+ *  lights that aren't here are dropped, and a look left with nothing is
+ *  skipped. Aim points the file uses become plain positions. */
+export function mergeLooks(show: Show, raw: unknown): { show: Show; added: string[]; skipped: string[]; unmatched: string[] } {
+  const inc = readShow(raw);
+  const byId = new Map(show.fixtures.map((f) => [f.id, f.id]));
+  const byName = new Map(show.fixtures.map((f) => [f.name.trim().toLowerCase(), f.id]));
+  const byAddr = new Map(show.fixtures.map((f) => [`${f.universe}.${f.address}.${f.profileId}`, f.id]));
+  const map = new Map<string, string>();
+  const unmatched: string[] = [];
+  for (const f of inc.fixtures) {
+    const to = byId.get(f.id) ?? byName.get(f.name.trim().toLowerCase()) ?? byAddr.get(`${f.universe}.${f.address}.${f.profileId}`);
+    if (to) map.set(f.id, to);
+    else unmatched.push(f.name);
+  }
+  // A file with looks but no rig (written by hand) uses this show's ids.
+  const id = (x: string) => map.get(x) ?? (inc.fixtures.length ? undefined : byId.get(x));
+  const names = new Set(show.looks.map((l) => l.name.toLowerCase()));
+  const added: string[] = [], skipped: string[] = [];
+  const looks: Look[] = [];
+  for (const l of inc.looks) {
+    const values: Record<string, FixtureValues> = {};
+    for (const [fid, v0] of Object.entries(l.values)) {
+      const to = id(fid);
+      if (!to) continue;
+      const v = v0.aim ? (({ aim: _a, ...rest }) => rest)(resolveAim(v0, fid, inc.aims)) : v0;
+      values[to] = v;
+    }
+    const effects = l.effects.map((e) => ({ ...e, fixtureIds: e.fixtureIds.map(id).filter((x): x is string => !!x) })).filter((e) => e.fixtureIds.length);
+    if (!Object.keys(values).length && !effects.length) {
+      skipped.push(l.name);
+      continue;
+    }
+    let name = l.name;
+    while (names.has(name.toLowerCase())) name = `${name} (imported)`;
+    names.add(name.toLowerCase());
+    const then = l.then?.lookId ? undefined : l.then;
+    looks.push({ ...l, id: `look${Date.now().toString(36)}${looks.length}`, name, values, effects, ...(then ? { then } : {}) });
+    added.push(name);
+  }
+  return { show: { ...show, looks: [...show.looks, ...looks] }, added, skipped, unmatched };
+}

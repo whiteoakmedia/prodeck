@@ -94,3 +94,32 @@ describe("looks that follow the song", () => {
     expect(groupKey("Verse 1")).toBe("verse");
   });
 });
+
+import { mergeLooks } from "../lib/lighting/show";
+
+describe("adding looks from a file", () => {
+  const here = { ...readShow({}), fixtures: [fx("a1", { x: 0.2, y: 0.2 }), { ...fx("b1"), name: "Front 2", address: 20 }] };
+  here.looks = [{ id: "l0", name: "Walk in", category: "Other", fade: 3, trigger: { kind: "tap" }, effects: [], values: {} }];
+
+  it("matches lights by id or name, drops the rest, and never clobbers a look's name", () => {
+    const file = {
+      fixtures: [{ ...fx("zz"), name: "front 2", address: 99 }, fx("a1"), { ...fx("gone"), name: "Gone", address: 300 }],
+      looks: [
+        { id: "x", name: "Walk in", category: "Other", fade: 2, trigger: { kind: "tap" }, effects: [], values: { zz: { intensity: 0.5 }, a1: { intensity: 1 }, gone: { intensity: 1 } } },
+        { id: "y", name: "Nothing here", category: "Other", fade: 2, trigger: { kind: "tap" }, effects: [], values: { gone: { intensity: 1 } } },
+      ],
+    };
+    const r = mergeLooks(here, file);
+    expect(r.added).toEqual(["Walk in (imported)"]);
+    expect(r.skipped).toEqual(["Nothing here"]);
+    expect(r.unmatched).toEqual(["Gone"]);
+    const look = r.show.looks[1];
+    expect(look.values).toEqual({ b1: { intensity: 0.5 }, a1: { intensity: 1 } });
+  });
+
+  it("takes a hand-written file of looks that uses this show's light ids", () => {
+    const r = mergeLooks(here, { looks: [{ id: "q", name: "Sermon", category: "Speaking", fade: 4, trigger: { kind: "tap" }, effects: [], values: { a1: { intensity: 0.8, color: { r: 255, g: 200, b: 150 } } } }] });
+    expect(r.added).toEqual(["Sermon"]);
+    expect(r.show.looks[1].values.a1.intensity).toBe(0.8);
+  });
+});

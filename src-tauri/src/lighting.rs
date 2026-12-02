@@ -819,6 +819,19 @@ pub fn lighting_read_lightkey(path: String) -> Result<tauri::ipc::Response, Stri
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// Save the lighting setup to a file on the Desktop and show it in Finder.
+#[tauri::command]
+pub fn lighting_export(app: tauri::AppHandle, text: String) -> Result<String, String> {
+    use tauri_plugin_opener::OpenerExt;
+    let desk = dirs::desktop_dir().or_else(dirs::home_dir).ok_or("no home directory")?;
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let (y, m, d) = crate::backup::civil_from_days((secs / 86_400) as i64);
+    let path = desk.join(format!("ProDeck-lighting-{y:04}{m:02}{d:02}.json"));
+    std::fs::write(&path, text).map_err(|e| format!("Couldn't save it: {e}"))?;
+    let _ = app.opener().reveal_item_in_dir(&path);
+    Ok(path.display().to_string())
+}
+
 /// Build's Live mode: only the look being built goes out, from black.
 #[tauri::command]
 pub fn lighting_set_solo(on: bool, state: tauri::State<'_, LightingState>) {

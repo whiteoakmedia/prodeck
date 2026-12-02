@@ -19,7 +19,8 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, COMMON_GROUPS, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, COMMON_GROUPS, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { IS_WEB as IS_WEB_CLIENT, lightingExport } from "../lib/tauri";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -435,6 +436,120 @@ function LivePanel() {
         )}
       </div>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Backup */
+
+/** Save the whole lighting setup, add looks from another file (one a church
+ *  shares, or one written for this rig), or restore everything. */
+function BackupPanel() {
+  const L = useLighting();
+  const [msg, setMsg] = useState("");
+  const addRef = useRef<HTMLInputElement>(null);
+  const allRef = useRef<HTMLInputElement>(null);
+  const read = async (f: File) => {
+    try {
+      return JSON.parse(await f.text()) as unknown;
+    } catch {
+      throw new Error("That file isn't a ProDeck lighting file.");
+    }
+  };
+  const exportIt = async () => {
+    const text = JSON.stringify(L.show, null, 2);
+    if (IS_WEB_CLIENT) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      a.download = "ProDeck-lighting.json";
+      a.click();
+      setMsg("Saved ProDeck-lighting.json.");
+      return;
+    }
+    try {
+      const where = await lightingExport(text);
+      setMsg(`Saved to ${where.replace(/^.*\/Desktop\//, "the Desktop: ")}.`);
+    } catch (e) {
+      setMsg(String(e));
+    }
+  };
+  return (
+    <section className="lx-panel">
+      <span className="lx-cap">Backup</span>
+      <div className="lx-row">
+        <span>
+          <span className="lx-strong">Save the lighting setup</span>
+          <span className="lx-muted">Every light, the room plan, looks, schedule and settings, in one file.</span>
+        </span>
+        <button className="lx-btn" onClick={() => void exportIt()}>
+          Export
+        </button>
+      </div>
+      <div className="lx-row">
+        <span>
+          <span className="lx-strong">Add looks from a file</span>
+          <span className="lx-muted">Keeps everything here and adds the file's looks, matching lights by name or address.</span>
+        </span>
+        <button className="lx-btn" onClick={() => addRef.current?.click()}>
+          Add looks
+        </button>
+      </div>
+      <div className="lx-row">
+        <span>
+          <span className="lx-strong">Replace everything from a file</span>
+          <span className="lx-muted">For restoring a backup. What's here now is replaced.</span>
+        </span>
+        <button className="lx-btn" onClick={() => allRef.current?.click()}>
+          Replace
+        </button>
+      </div>
+      <input
+        ref={addRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const r = mergeLooks(L.show, await read(f));
+            L.updateShow(() => r.show);
+            setMsg(
+              [
+                r.added.length ? `Added ${r.added.length === 1 ? "1 look" : `${r.added.length} looks`}: ${r.added.join(", ")}.` : "No looks in that file use lights in this rig.",
+                r.skipped.length ? `Skipped ${r.skipped.join(", ")} (none of its lights are here).` : "",
+                r.unmatched.length ? `${r.unmatched.length} of the file's lights aren't in this rig.` : "",
+              ]
+                .filter(Boolean)
+                .join(" "),
+            );
+          } catch (err) {
+            setMsg(err instanceof Error ? err.message : String(err));
+          }
+        }}
+      />
+      <input
+        ref={allRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          try {
+            const next = readShow(await read(f));
+            if (!next.fixtures.length && !next.looks.length) throw new Error("That file has no lights or looks in it.");
+            if (!(await askConfirm(`Replace this lighting setup with the file's ${next.fixtures.length} lights and ${next.looks.length} looks? Export first if you might want this one back.`, "Replace"))) return;
+            L.updateShow(() => next);
+            setMsg(`Replaced: ${next.fixtures.length} lights, ${next.looks.length} looks.`);
+          } catch (err) {
+            setMsg(err instanceof Error ? err.message : String(err));
+          }
+        }}
+      />
+      {msg && <p className="lx-muted">{msg}</p>}
+    </section>
   );
 }
 
@@ -1168,6 +1283,7 @@ const SETUP_PARTS = [
   { id: "connect", name: "Connections" },
   { id: "schedule", name: "Schedule" },
   { id: "lock", name: "Lock" },
+  { id: "backup", name: "Backup" },
 ] as const;
 type SetupPart = (typeof SETUP_PARTS)[number]["id"];
 
@@ -1404,6 +1520,11 @@ function Setup() {
       {part === "schedule" && (
         <div className="lx-setup-narrow">
           <SchedulePanel />
+        </div>
+      )}
+      {part === "backup" && (
+        <div className="lx-setup-narrow">
+          <BackupPanel />
         </div>
       )}
       {part === "lock" && (
