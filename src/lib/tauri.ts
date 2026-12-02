@@ -1849,6 +1849,8 @@ export interface NetOutput {
   /** A node's address, or empty for everyone on the network. */
   target: string;
   on: boolean;
+  /** Which of ProDeck's universes it carries; 1 when missing. */
+  source?: number;
 }
 export interface NetState {
   id: string;

@@ -407,7 +407,7 @@
 .lx-add-hit:hover { background: var(--lx-raised); }
 .lx-add-hit:disabled { opacity: 0.5; cursor: default; }
 .lx-add-form { display: flex; flex-direction: column; gap: 12px; }
-.lx-add-grid { display: grid; grid-template-columns: 120px 140px minmax(0, 1fr); gap: 10px; }
+.lx-add-grid { display: grid; grid-template-columns: 110px 100px 130px minmax(0, 1fr); gap: 10px; }
 .lx-add-field { display: flex; flex-direction: column; gap: 6px; }
 .lx-fx-remove { padding: 0 10px; font-size: 13px; }
 .lx-dot.off { background: #3a4a5e; box-shadow: none; }
@@ -491,3 +491,5 @@
 .lx-make-rows li { display: grid; grid-template-columns: 28px minmax(140px, 1fr) minmax(120px, 1fr) auto 28px; gap: 8px; align-items: center; }
 .lx-make-n { text-align: right; color: var(--lx-muted); }
 .lx-make-rest { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lx-keepu { font-size: 12.5px; color: var(--lx-muted); white-space: nowrap; }
+.lx-actions { flex-wrap: wrap; align-items: center; }

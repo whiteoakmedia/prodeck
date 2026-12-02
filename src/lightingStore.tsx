@@ -168,11 +168,13 @@ interface LightingStore {
   setMount: (ids: string[], patch: Partial<Mount>) => void;
 
   // Setup
-  importList: (text: string) => ImportResult & { unknown: UnknownType[] };
+  /** `keepUniverses`: each light stays in its own universe instead of
+   *  everything fitting into universe 1. */
+  importList: (text: string, keepUniverses?: boolean) => ImportResult & { unknown: UnknownType[] };
   /** Keep a profile from the fixture libraries in this show. */
   addProfile: (p: FixtureProfile) => void;
   /** Add `count` of a light from the next free address (or `start`). */
-  addLights: (o: { profile: FixtureProfile; mode: string; count: number; start: number; name: string }) => PatchedFixture[];
+  addLights: (o: { profile: FixtureProfile; mode: string; count: number; start: number; name: string; universe?: number }) => PatchedFixture[];
   removeLights: (ids: string[]) => void;
   /** Lights the patch list named but ProDeck didn't know: use this profile. */
   adoptProfile: (ids: string[], profile: FixtureProfile, mode: string) => void;
@@ -755,7 +757,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     previewFrame: previewing
       ? (() => {
           const f = patchInfo(show.fixtures, modeOf).defaults.slice();
-          for (const [ch, v] of toChannels(programmer)) if (ch >= 1 && ch <= 512) f[ch - 1] = v;
+          for (const [ch, v] of toChannels(programmer)) if (ch >= 1 && ch <= f.length) f[ch - 1] = v;
           return f;
         })()
       : null,
@@ -844,8 +846,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setMount: (ids, patch) =>
       setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), ...patch } } : f)) })),
 
-    importList: (text) => {
-      const result = importPatch(parsePatchList(text), (r) => r.name || r.model);
+    importList: (text, keepUniverses = false) => {
+      const result = importPatch(parsePatchList(text), (r) => r.name || r.model, keepUniverses);
       const fixtures = result.fixtures.map((f) => {
         const [maker, ...rest] = f.profileId.split("/");
         const p = findProfile(maker, rest.join("/"));
@@ -888,7 +890,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setShowProfiles([p, ...showRef.current.profiles.filter((x) => x.id !== p.id)]);
       setShow((s) => ({ ...s, profiles: [p, ...s.profiles.filter((x) => x.id !== p.id)] }));
     },
-    addLights: ({ profile, mode, count, start, name }) => {
+    addLights: ({ profile, mode, count, start, name, universe = 1 }) => {
       const m = modeOfProfile(profile, mode);
       if (!m) return [];
       const base = Date.now().toString(36);
@@ -897,7 +899,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         name: count === 1 ? name : `${name} ${i + 1}`,
         profileId: profile.id,
         mode: m.name,
-        universe: 1,
+        universe,
         address: start + i * m.channels.length,
         x: 0.5,
         y: 0.5,

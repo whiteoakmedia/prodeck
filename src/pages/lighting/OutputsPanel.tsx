@@ -16,6 +16,7 @@ export function OutputsPanel() {
   const L = useLighting();
   const st = L.snapshot?.status;
   const out = L.show.output;
+  const universes = Math.max(1, ...L.show.fixtures.map((f) => f.universe || 1));
   const set = (fn: (o: typeof out) => typeof out) => L.updateShow((s) => ({ ...s, output: fn(s.output) }));
   const setNet = (id: string, patch: Partial<NetOutput>) => set((o) => ({ ...o, net: o.net.map((n) => (n.id === id ? { ...n, ...patch } : n)) }));
   const add = (kind: NetOutput["kind"]) =>
@@ -23,7 +24,7 @@ export function OutputsPanel() {
       const used = o.net.filter((n) => n.kind === kind).map((n) => n.universe);
       let u = kind === "sacn" ? 1 : 0;
       while (used.includes(u)) u++;
-      return { ...o, net: [...o.net, { id: `net${Date.now().toString(36)}`, kind, universe: u, target: "", on: true }] };
+      return { ...o, net: [...o.net, { id: `net${Date.now().toString(36)}`, kind, universe: u, target: "", on: true, source: 1 }] };
     });
 
   return (
@@ -34,7 +35,7 @@ export function OutputsPanel() {
         <span className="lx-box">
           <span className={`lx-dot ${out.usb ? (st?.connected ? "good" : "warn") : "off"}`} />
           <span>
-            <span className="lx-strong">USB box</span>
+            <span className="lx-strong">USB box{universes > 1 ? ", universe 1" : ""}</span>
             <span className="lx-muted">{!out.usb ? "Not used" : st?.connected ? "Enttec DMX USB Pro, sending" : st?.error ?? "Plug it into this computer"}</span>
           </span>
         </span>
@@ -52,6 +53,7 @@ export function OutputsPanel() {
                 <span className={`lx-dot ${!n.on ? "off" : s?.ok ? "good" : "warn"}`} />
                 <span>
                   <span className="lx-strong">
+                    {universes > 1 ? `ProDeck universe ${n.source ?? 1} as ` : ""}
                     {KIND_NAME[n.kind]} universe {n.universe}
                   </span>
                   <span className="lx-muted">{!n.on ? "Off" : s?.error ? s.error : s?.ok ? `Sending to ${n.target ? s.to : n.kind === "sacn" ? "everyone (multicast)" : "everyone (broadcast)"}` : "Starting..."}</span>
@@ -62,8 +64,20 @@ export function OutputsPanel() {
               </button>
             </div>
             <div className="lx-net-fields">
+              {universes > 1 && (
+                <label>
+                  <span className="lx-muted">Carries</span>
+                  <select className="lx-select" aria-label="Which ProDeck universe it carries" value={n.source ?? 1} onChange={(e) => setNet(n.id, { source: Number(e.target.value) })}>
+                    {Array.from({ length: universes }, (_, i) => i + 1).map((u) => (
+                      <option key={u} value={u}>
+                        Universe {u}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
-                <span className="lx-muted">Universe</span>
+                <span className="lx-muted">{universes > 1 ? "As universe" : "Universe"}</span>
                 <input
                   className="lx-input tiny"
                   type="number"
@@ -94,7 +108,7 @@ export function OutputsPanel() {
         </button>
       </div>
       <span className="lx-muted">
-        For lights or DMX nodes on the network. Put the node's address in Send to when you can: it's kinder to a Wi-Fi network than sending to everyone. Every output carries the same 512 channels.
+        For lights or DMX nodes on the network. Put the node's address in Send to when you can: it's kinder to a Wi-Fi network than sending to everyone. {universes > 1 ? "The USB box sends universe 1; each network output sends the universe you pick." : "Every output carries the same 512 channels."}
       </span>
     </section>
   );

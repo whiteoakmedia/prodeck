@@ -22,7 +22,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub const UNIVERSE: usize = 512;
+/// One DMX universe.
+pub const DMX: usize = 512;
+/// Universes ProDeck mixes. Channel numbers run through them end to end:
+/// universe 2's channel 1 is 513.
+pub const UNIVERSES: usize = 8;
+/// Every channel the engine mixes (`UNIVERSES` universes, end to end).
+pub const UNIVERSE: usize = DMX * UNIVERSES;
 /// Frames a second. DMX tops out near 44; 40 leaves the box headroom.
 const FPS: u64 = 40;
 
@@ -142,6 +148,8 @@ pub struct Engine {
     /// as long as it has power, so without this the rig stays frozen.
     release: bool,
     released: bool,
+    /// How many universes the patch uses: the screens only need those.
+    universes: usize,
     /// Build's Live mode: only the look being built goes out (the programmer
     /// and its effects, over the defaults), starting from black.
     solo: bool,
@@ -185,6 +193,7 @@ impl Default for Engine {
             status: OutStatus { usb_on: true, ..OutStatus::default() },
             release: false,
             released: false,
+            universes: 1,
             solo: false,
             usb_on: true,
             net: Vec::new(),
@@ -461,8 +470,9 @@ pub fn new_state() -> LightingState {
 
 /// An Enttec DMX USB Pro "Output Only Send DMX" message (label 6): start
 /// code 0 then the 512 channels, framed 0x7E .. 0xE7.
-pub fn enttec_packet(frame: &[u8; UNIVERSE]) -> Vec<u8> {
-    let len = UNIVERSE + 1;
+pub fn enttec_packet(frame: &[u8]) -> Vec<u8> {
+    let frame = &frame[..DMX.min(frame.len())];
+    let len = DMX + 1;
     let mut p = Vec::with_capacity(len + 5);
     p.push(0x7E);
     p.push(6);
@@ -470,6 +480,7 @@ pub fn enttec_packet(frame: &[u8; UNIVERSE]) -> Vec<u8> {
     p.push((len >> 8) as u8);
     p.push(0); // DMX start code
     p.extend_from_slice(frame);
+    p.resize(4 + len, 0);
     p.push(0xE7);
     p
 }
@@ -639,7 +650,7 @@ fn run(state: LightingState) {
             (f, e.release, e.usb_on, e.net.clone())
         };
         // The network outputs: on change, and a keep-alive each second.
-        net.send(&outs, &frame, releasing, false);
+        net.send(&outs, &frame[..], releasing, false);
         {
             let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
             e.status.net = net.states.clone();
@@ -660,10 +671,10 @@ fn run(state: LightingState) {
             // Network receivers: the last frame twice more, then tell sACN
             // receivers this source has stopped.
             for _ in 0..2 {
-                net.send(&outs, &frame, true, false);
+                net.send(&outs, &frame[..], true, false);
                 std::thread::sleep(Duration::from_millis(20));
             }
-            net.send(&outs, &frame, true, true);
+            net.send(&outs, &frame[..], true, true);
             // Say it a few times: the box only keeps the last one it heard.
             if let Some(mut p) = port.take() {
                 for _ in 0..3 {
@@ -897,6 +908,7 @@ pub struct PatchInfo {
 
 pub fn apply_patch(e: &mut Engine, p: &PatchInfo) {
     e.defaults = [0; UNIVERSE];
+    e.universes = p.defaults.len().div_ceil(DMX).clamp(1, UNIVERSES);
     for (i, v) in p.defaults.iter().take(UNIVERSE).enumerate() {
         e.defaults[i] = *v;
     }
@@ -1042,7 +1054,7 @@ pub fn lighting_state(state: tauri::State<'_, LightingState>) -> LightingSnapsho
     let e = state.lock().unwrap_or_else(|p| p.into_inner());
     LightingSnapshot {
         status: e.status.clone(),
-        frame: e.frame.to_vec(),
+        frame: e.frame[..DMX * e.universes.clamp(1, UNIVERSES)].to_vec(),
         grand_master: e.grand_master,
         blackout: e.blackout,
     }

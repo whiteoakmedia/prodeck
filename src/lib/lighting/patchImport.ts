@@ -75,11 +75,37 @@ export function firstGap(used: boolean[], size: number): number {
   return 0;
 }
 
+/** Every light where the list puts it, across up to `max` universes (for a
+ *  rig whose other universes go out over Art-Net or sACN). */
+export function importKeepingUniverses(rows: PatchRow[], nameFor: (r: PatchRow) => string, max = 8): ImportResult {
+  const used = new Map<number, boolean[]>();
+  const fixtures: PatchedFixture[] = [];
+  const problems: string[] = [];
+  for (const r of rows) {
+    if (r.universe < 1 || r.universe > max) {
+      problems.push(`${nameFor(r)} is in universe ${r.universe}; ProDeck handles universes 1 to ${max}.`);
+      continue;
+    }
+    if (r.address + r.channels - 1 > 512) {
+      problems.push(`${nameFor(r)} at ${r.universe}.${r.address} runs past channel 512.`);
+      continue;
+    }
+    const u = used.get(r.universe) ?? new Array(513).fill(false);
+    used.set(r.universe, u);
+    const clash = Array.from({ length: r.channels }, (_, i) => r.address + i).find((ch) => u[ch]);
+    if (clash) problems.push(`${nameFor(r)} at ${r.universe}.${r.address} overlaps another fixture at channel ${clash}.`);
+    for (let ch = r.address; ch < r.address + r.channels; ch++) u[ch] = true;
+    fixtures.push({ id: `f${fixtures.length + 1}`, name: nameFor(r), profileId: `${r.maker}/${r.model}`, mode: r.mode, universe: r.universe, address: r.address, x: 0, y: 0 });
+  }
+  return { fixtures, moved: [], problems };
+}
+
 /**
  * Turn rows into patched fixtures on universe 1. `nameFor` makes the name a
  * volunteer sees from the row ("Spot 65" for short name 65 on a spot).
  */
-export function importPatch(rows: PatchRow[], nameFor: (r: PatchRow) => string = (r) => r.name || r.model): ImportResult {
+export function importPatch(rows: PatchRow[], nameFor: (r: PatchRow) => string = (r) => r.name || r.model, keepUniverses = false): ImportResult {
+  if (keepUniverses) return importKeepingUniverses(rows, nameFor);
   const used: boolean[] = new Array(513).fill(false);
   const fixtures: PatchedFixture[] = [];
   const moved: ImportResult["moved"] = [];

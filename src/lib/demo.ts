@@ -804,7 +804,7 @@ function demoLxEffects(f: number[], now: number, solo = false) {
 }
 function demoLxFrame(): number[] {
   const f = [...demoLx.defaults];
-  const put = (m: Map<number, number>) => m.forEach((v, ch) => ch >= 1 && ch <= 512 && (f[ch - 1] = v));
+  const put = (m: Map<number, number>) => m.forEach((v, ch) => ch >= 1 && ch <= f.length && (f[ch - 1] = v));
   if (!demoLxSolo) put(demoLx.scene);
   demoLx.playbacks.forEach((m, id) => (!demoLxSolo || id === "haze") && put(m));
   put(demoLx.programmer);

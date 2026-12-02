@@ -45,3 +45,22 @@ describe("patch list import", () => {
     expect(firstGap(used, 1)).toBe(0);
   });
 });
+
+import { importKeepingUniverses } from "../lib/lighting/patchImport";
+
+describe("keeping each light's universe", () => {
+  it("leaves lights where the list puts them and catches overlaps per universe", () => {
+    const rows = [
+      { universe: 1, address: 1, count: 1, maker: "A", model: "Par", mode: "m", channels: 4, name: "P1" },
+      { universe: 2, address: 1, count: 1, maker: "A", model: "Par", mode: "m", channels: 4, name: "P2" },
+      { universe: 2, address: 3, count: 1, maker: "A", model: "Par", mode: "m", channels: 4, name: "P3" },
+      { universe: 9, address: 1, count: 1, maker: "A", model: "Par", mode: "m", channels: 4, name: "P9" },
+    ];
+    const r = importKeepingUniverses(rows as never, (x: { name: string }) => x.name);
+    expect(r.fixtures.map((f) => `${f.universe}.${f.address}`)).toEqual(["1.1", "2.1", "2.3"]);
+    expect(r.moved).toEqual([]);
+    expect(r.problems).toHaveLength(2);
+    expect(r.problems[0]).toMatch(/P3 at 2.3 overlaps/);
+    expect(r.problems[1]).toMatch(/universe 9/);
+  });
+});

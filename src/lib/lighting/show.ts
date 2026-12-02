@@ -345,10 +345,10 @@ export function nextLook(looks: Look[], id: string | null): Look | null {
   return looks[i + 1] ?? null;
 }
 
-/** The first address in universe 1 where `size` channels are all free, or 0. */
-export function freeAddress(fixtures: PatchedFixture[], footprint: (f: PatchedFixture) => number, size: number): number {
+/** The first address in a universe (1 by default) where `size` channels are all free, or 0. */
+export function freeAddress(fixtures: PatchedFixture[], footprint: (f: PatchedFixture) => number, size: number, universe = 1): number {
   const used: boolean[] = new Array(513).fill(false);
-  for (const f of fixtures) if (f.universe === 1) for (let c = f.address; c < f.address + footprint(f) && c <= 512; c++) used[c] = true;
+  for (const f of fixtures) if ((f.universe || 1) === universe) for (let c = f.address; c < f.address + footprint(f) && c <= 512; c++) used[c] = true;
   for (let a = 1; a + size - 1 <= 512; a++) {
     let ok = true;
     for (let c = a; c < a + size; c++) if (used[c]) { ok = false; a = c; break; }

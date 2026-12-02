@@ -27,9 +27,21 @@ const COLOR_ATTRS: Attr[] = ["red", "green", "blue", "white", "amber", "uv", "li
 
 export const hasDimmer = (m: FixtureMode) => m.channels.some((c) => c.attr === "intensity");
 
-/** Defaults for all 512 channels, and which channels the masters scale. */
+/** One DMX universe, and how many ProDeck mixes (lighting.rs). */
+export const DMX = 512;
+export const UNIVERSES = 8;
+/** A light's universe, kept in range. */
+export const universeOf = (f: PatchedFixture) => Math.max(1, Math.min(UNIVERSES, Math.round(f.universe) || 1));
+/** The engine's channel number for a light's first channel: universes run
+ *  end to end, so universe 2's channel 1 is 513. */
+export const firstChannel = (f: PatchedFixture) => (universeOf(f) - 1) * DMX + f.address;
+/** A channel inside the light's own universe (one can't spill into the next). */
+const inUniverse = (f: PatchedFixture, i: number) => f.address + i >= 1 && f.address + i <= DMX;
+
+/** Defaults for every universe in use, and which channels the masters scale. */
 export function patchInfo(fixtures: PatchedFixture[], modeOf: ModeOf): { defaults: number[]; intensity: number[]; trims: [number, number, number, boolean][] } {
-  const defaults = new Array(512).fill(0);
+  const used = Math.max(1, ...fixtures.map(universeOf));
+  const defaults = new Array(DMX * used).fill(0);
   const intensity: number[] = [];
   const trims: [number, number, number, boolean][] = [];
   for (const f of fixtures) {
@@ -37,8 +49,8 @@ export function patchInfo(fixtures: PatchedFixture[], modeOf: ModeOf): { default
     if (!m) continue;
     const dimmer = hasDimmer(m);
     m.channels.forEach((c, i) => {
-      const ch = f.address + i;
-      if (ch < 1 || ch > 512) return;
+      if (!inUniverse(f, i)) return;
+      const ch = firstChannel(f) + i;
       defaults[ch - 1] = c.default ?? 0;
       // Fixtures with no dimmer: their colour channels are the brightness.
       if (c.attr === "intensity" || (!dimmer && COLOR_ATTRS.includes(c.attr))) {
@@ -96,8 +108,7 @@ export function nearestWheelSlot(caps: { from: number; to: number; label: string
 export function channelsFor(f: PatchedFixture, m: FixtureMode, v: FixtureValues): [number, number][] {
   const out = new Map<number, number>();
   const set = (i: number, val: number) => {
-    const ch = f.address + i;
-    if (ch >= 1 && ch <= 512) out.set(ch, clamp(val));
+    if (inUniverse(f, i)) out.set(firstChannel(f) + i, clamp(val));
   };
   const idx = (a: Attr) => m.channels.findIndex((c) => c.attr === a);
   const dimmer = hasDimmer(m);
@@ -150,7 +161,7 @@ export function lookFromFrame(f: PatchedFixture, m: FixtureMode | undefined, fra
   if (!m) return { color: "#3a4c60", level: 0 };
   const at = (a: Attr) => {
     const i = m.channels.findIndex((c) => c.attr === a);
-    return i >= 0 ? frame[f.address - 1 + i] ?? 0 : undefined;
+    return i >= 0 ? frame[firstChannel(f) - 1 + i] ?? 0 : undefined;
   };
   const dim = at("intensity");
   let r = at("red"), g = at("green"), b = at("blue");
@@ -159,7 +170,7 @@ export function lookFromFrame(f: PatchedFixture, m: FixtureMode | undefined, fra
   if (r === undefined && g === undefined && b === undefined) {
     // No colour mixing: a bulb glows warm; a wheel fixture shows its slot.
     const warm = m.channels.length === 1;
-    const slot = wheelColor(m, (i) => frame[f.address - 1 + i] ?? 0);
+    const slot = wheelColor(m, (i) => frame[firstChannel(f) - 1 + i] ?? 0);
     [r, g, b] = slot ?? (warm ? [255, 190, 120] : [240, 240, 255]);
     level = (dim ?? 0) / 255;
   } else {

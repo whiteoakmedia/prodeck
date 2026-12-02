@@ -5,7 +5,7 @@
 // without a rig.
 
 import type { FixtureMode, PatchedFixture } from "./types";
-import { hasDimmer } from "./dmx";
+import { firstChannel, hasDimmer } from "./dmx";
 
 export type EffectKind = "pulse" | "chase" | "bounce" | "sparkle" | "rainbow" | "colourJump" | "sweep" | "circle" | "figureEight" | "nod" | "flicker" | "lightning" | "strobe";
 
@@ -83,13 +83,13 @@ export interface EngineEffect {
 export function memberOf(f: PatchedFixture, m: FixtureMode): EngineMember {
   const at = (a: string) => {
     const i = m.channels.findIndex((c) => c.attr === a);
-    return i >= 0 ? f.address + i : null;
+    return i >= 0 ? firstChannel(f) + i : null;
   };
   const dimmer = hasDimmer(m);
   const colourAttrs = ["red", "green", "blue", "white", "amber", "uv", "lime"];
   const dim = dimmer
-    ? m.channels.flatMap((c, i) => (c.attr === "intensity" ? [f.address + i] : []))
-    : m.channels.flatMap((c, i) => (colourAttrs.includes(c.attr) ? [f.address + i] : []));
+    ? m.channels.flatMap((c, i) => (c.attr === "intensity" ? [firstChannel(f) + i] : []))
+    : m.channels.flatMap((c, i) => (colourAttrs.includes(c.attr) ? [firstChannel(f) + i] : []));
   const r = at("red"), g = at("green"), b = at("blue");
   const pan = at("pan"), tilt = at("tilt");
   return {

@@ -31,6 +31,13 @@ pub struct NetOutput {
     pub target: String,
     #[serde(default = "yes")]
     pub on: bool,
+    /// Which of ProDeck's universes this output carries (1 is the first).
+    #[serde(default = "first")]
+    pub source: u16,
+}
+
+fn first() -> u16 {
+    1
 }
 
 fn yes() -> bool {
@@ -183,7 +190,7 @@ impl NetSender {
     /// Send `frame` to each output that's on, when it changed or the
     /// keep-alive is due (or always, with `force`). `terminated` tells sACN
     /// receivers this source is stopping.
-    pub fn send(&mut self, outputs: &[NetOutput], frame: &[u8; UNIVERSE], force: bool, terminated: bool) {
+    pub fn send(&mut self, outputs: &[NetOutput], all: &[u8], force: bool, terminated: bool) {
         let mut states = Vec::with_capacity(outputs.len());
         for o in outputs {
             let prev = self.states.iter().find(|s| s.id == o.id).cloned().unwrap_or_default();
@@ -198,6 +205,14 @@ impl NetSender {
                 states.push(st);
                 continue;
             }
+            // This output's universe out of everything the engine mixes.
+            let mut frame = [0u8; UNIVERSE];
+            let from = (o.source.max(1) as usize - 1) * UNIVERSE;
+            if from < all.len() {
+                let n = UNIVERSE.min(all.len() - from);
+                frame[..n].copy_from_slice(&all[from..from + n]);
+            }
+            let frame = &frame;
             let due = force
                 || match self.last.get(&o.id) {
                     Some((at, f)) => f != frame || at.elapsed() >= KEEPALIVE,
@@ -278,9 +293,9 @@ mod tests {
 
     #[test]
     fn destinations_default_to_broadcast_or_multicast() {
-        let a = NetOutput { id: "a".into(), kind: "artnet".into(), universe: 0, target: String::new(), on: true };
+        let a = NetOutput { id: "a".into(), kind: "artnet".into(), universe: 0, target: String::new(), on: true, source: 1 };
         assert_eq!(destination(&a).unwrap().to_string(), "255.255.255.255:6454");
-        let s = NetOutput { id: "s".into(), kind: "sacn".into(), universe: 258, target: String::new(), on: true };
+        let s = NetOutput { id: "s".into(), kind: "sacn".into(), universe: 258, target: String::new(), on: true, source: 1 };
         assert_eq!(destination(&s).unwrap().to_string(), "239.255.1.2:5568");
         let n = NetOutput { target: "10.0.0.5".into(), ..a.clone() };
         assert_eq!(destination(&n).unwrap().to_string(), "10.0.0.5:6454");
@@ -294,18 +309,28 @@ mod tests {
         let rx = UdpSocket::bind("127.0.0.1:0").unwrap();
         rx.set_read_timeout(Some(Duration::from_millis(200))).unwrap();
         let port = rx.local_addr().unwrap().port();
-        let o = NetOutput { id: "a".into(), kind: "artnet".into(), universe: 0, target: "127.0.0.1".into(), on: true };
+        let o = NetOutput { id: "a".into(), kind: "artnet".into(), universe: 0, target: "127.0.0.1".into(), on: true, source: 1 };
         // Point the cached address at the test socket's port.
         n.addrs.insert("a".into(), (format!("{}|{}|{}", o.kind, o.universe, o.target), Ok(format!("127.0.0.1:{port}").parse().unwrap()), Instant::now()));
         let f = [1u8; UNIVERSE];
-        n.send(&[o.clone()], &f, false, false);
-        n.send(&[o.clone()], &f, false, false);
+        n.send(&[o.clone()], &f[..], false, false);
+        n.send(&[o.clone()], &f[..], false, false);
         assert_eq!(n.states[0].packets, 1, "an unchanged frame waits for the keep-alive");
         let mut buf = [0u8; 600];
         assert_eq!(rx.recv(&mut buf).unwrap(), 530);
         let g = [2u8; UNIVERSE];
-        n.send(&[o], &g, false, false);
+        n.send(&[o.clone()], &g[..], false, false);
+
         assert_eq!(n.states[0].packets, 2);
         assert!(n.states[0].ok);
+        // Universe 2 of a two-universe frame goes to an output sourcing 2.
+        let mut two = vec![0u8; UNIVERSE * 2];
+        two[UNIVERSE] = 77;
+        let o2 = NetOutput { id: "b".into(), source: 2, ..o.clone() };
+        n.addrs.insert("b".into(), (format!("{}|{}|{}", o2.kind, o2.universe, o2.target), Ok(format!("127.0.0.1:{port}").parse().unwrap()), Instant::now()));
+        let _ = rx.recv(&mut buf);
+        n.send(&[o2], &two, true, false);
+        let got = rx.recv(&mut buf).unwrap();
+        assert_eq!((got, buf[18]), (530, 77), "channel 1 of universe 2");
     }
 }

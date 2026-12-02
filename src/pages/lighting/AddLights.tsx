@@ -27,6 +27,8 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   const [start, setStart] = useState(1);
   const [name, setName] = useState("");
   const [making, setMaking] = useState(false);
+  const [universe, setUniverse] = useState(1);
+  const usedUniverses = Math.max(1, ...L.show.fixtures.map((f) => f.universe || 1));
 
   useEffect(() => {
     fixtureIndex().then(setIndex).catch(() => setIndex([]));
@@ -52,7 +54,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
     const m = p.modes[0]?.name ?? "";
     setMode(m);
     setName(p.model.replace(/^(.{0,18}).*$/, "$1").trim());
-    setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(p, m)) || 1);
+    setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(p, m), universe) || 1);
     setErr("");
   };
   const pick = async (h: Hit) => {
@@ -73,7 +75,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   const clash = profile
     ? L.show.fixtures.find((f) => {
         const n = modeOf(f)?.channels.length ?? 1;
-        return f.universe === 1 && f.address <= last && f.address + n - 1 >= start;
+        return (f.universe || 1) === universe && f.address <= last && f.address + n - 1 >= start;
       })
     : undefined;
 
@@ -85,13 +87,13 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   };
   const replaceClash = (() => {
     if (!profile || !replace) return null;
-    const others = L.show.fixtures.filter((f) => !replace.ids.includes(f.id) && f.universe === 1);
+    const others = L.show.fixtures.filter((f) => !replace.ids.includes(f.id));
     for (const id of replace.ids) {
       const f = L.show.fixtures.find((x) => x.id === id);
       if (!f) continue;
       const end = f.address + size - 1;
       if (end > 512) return `${f.name} would run past channel 512.`;
-      const hit = others.find((o) => o.address <= end && o.address + (modeOf(o)?.channels.length ?? 1) - 1 >= f.address);
+      const hit = others.find((o) => (o.universe || 1) === (f.universe || 1) && o.address <= end && o.address + (modeOf(o)?.channels.length ?? 1) - 1 >= f.address);
       if (hit) return `${f.name} would overlap ${hit.name} (channels ${f.address} to ${end}).`;
     }
     return null;
@@ -99,8 +101,8 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   const add = () => {
     if (!profile) return;
     if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
-    const made = L.addLights({ profile, mode, count, start, name: name.trim() || profile.model });
-    onDone(`Added ${made.length} ${profile.model} at ${start}${made.length > 1 ? ` to ${last}` : ""}. Set ${made.length > 1 ? "each light's" : "the light's"} address to match, then place ${made.length > 1 ? "them" : "it"} on the room plan.`);
+    const made = L.addLights({ profile, mode, count, start, name: name.trim() || profile.model, universe });
+    onDone(`Added ${made.length} ${profile.model} at ${universe > 1 ? `universe ${universe}, ` : ""}${start}${made.length > 1 ? ` to ${last}` : ""}. Set ${made.length > 1 ? "each light's" : "the light's"} address to match, then place ${made.length > 1 ? "them" : "it"} on the room plan.`);
   };
 
   return (
@@ -162,7 +164,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
               value={mode}
               onChange={(e) => {
                 setMode(e.target.value);
-                setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(profile, e.target.value)) || 1);
+                setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(profile, e.target.value), universe) || 1);
               }}
             >
               {profile.modes.map((m) => (
@@ -177,6 +179,24 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
             <label className="lx-add-field">
               <span className="lx-cap">How many</span>
               <input className="lx-input" type="number" min={1} max={64} value={count} onChange={(e) => setCount(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} />
+            </label>
+            <label className="lx-add-field">
+              <span className="lx-cap">Universe</span>
+              <select
+                className="lx-select"
+                value={universe}
+                onChange={(e) => {
+                  const u = Number(e.target.value);
+                  setUniverse(u);
+                  setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, size, u) || 1);
+                }}
+              >
+                {Array.from({ length: Math.min(8, usedUniverses + 1) }, (_, i) => i + 1).map((u) => (
+                  <option key={u} value={u}>
+                    {u}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="lx-add-field">
               <span className="lx-cap">First address</span>

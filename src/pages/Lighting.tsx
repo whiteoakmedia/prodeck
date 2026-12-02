@@ -1629,6 +1629,7 @@ function Setup() {
   };
   const [problems, setProblems] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
+  const [keepUniverses, setKeepUniverses] = useState(false);
   const [note, setNote] = useState("");
   const [unknown, setUnknown] = useState<UnknownType[]>([]);
   const [finding, setFinding] = useState(false);
@@ -1695,7 +1696,12 @@ function Setup() {
             <div>
               <div className="lx-h1">Your rig</div>
               <div className="lx-muted">
-                {show.fixtures.length} lights · {used} of 512 channels used
+                {show.fixtures.length} lights ·{" "}
+                {(() => {
+                  const us = [...new Set(show.fixtures.map((f) => f.universe || 1))].sort((a, b) => a - b);
+                  if (us.length <= 1) return `${used} of 512 channels used`;
+                  return us.map((u) => `universe ${u}: ${show.fixtures.filter((f) => (f.universe || 1) === u).reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0)} of 512`).join(" · ");
+                })()}
               </div>
             </div>
             <div className="lx-actions">
@@ -1705,6 +1711,9 @@ function Setup() {
               <button className="lx-btn primary" onClick={() => file.current?.click()}>
                 Import patch list
               </button>
+              <label className="lx-check lx-keepu" title="For rigs whose other universes go out over Art-Net or sACN">
+                <input type="checkbox" checked={keepUniverses} onChange={(e) => setKeepUniverses(e.target.checked)} /> Keep each light's universe
+              </label>
               <input
                 ref={file}
                 type="file"
@@ -1715,7 +1724,7 @@ function Setup() {
                   e.target.value = "";
                   if (!f) return;
                   if (show.fixtures.length && !(await askConfirm("Replace the rig with this patch list? Looks keep the lights that are still in it.", "Replace the rig"))) return;
-                  const r = L.importList(await f.text());
+                  const r = L.importList(await f.text(), keepUniverses);
                   setProblems(r.problems);
                   setUnknown(r.unknown);
                 }}
