@@ -1,0 +1,275 @@
+// The lighting designer: describe a look in words, or hand it the
+// Planning Center plan, and Claude drafts looks for this rig. Claude only
+// sees a plain brief of the rig (groups, light types, where each light is
+// on the room plan, what can change colour or move) and answers through a
+// fixed shape; turning that answer into looks is plain code here, so
+// nothing it says can reach the lights except through known groups,
+// lights, levels and colours. Volunteers then change what they like and
+// save. Calls go through the booth (Ask ProDeck's key and monthly cap).
+
+import type { FixtureValues } from "./dmx";
+import { EFFECTS, newEffect, type EffectKind, type LookEffect } from "./effects";
+import { aimToDmx } from "./aim";
+import { CATEGORIES, stageBounds, type LookCategory, type Show, type Trigger } from "./show";
+import type { FixtureKind, FixtureMode, PatchedFixture } from "./types";
+
+export interface RigHelpers {
+  kindOf: (f: PatchedFixture) => FixtureKind;
+  modeOf: (f: PatchedFixture) => FixtureMode | undefined;
+  moves: (f: PatchedFixture) => boolean;
+  modelOf: (f: PatchedFixture) => string;
+}
+
+/** One look as the designer answers it. */
+export interface DesignedLook {
+  name: string;
+  category?: string;
+  fade?: number;
+  why?: string;
+  lights: { group?: string; lights?: string[]; level: number; colour?: string; point?: { across: number; out: number } | string }[];
+  effects?: { kind: string; group?: string; lights?: string[]; size?: number; beats?: number }[];
+  plays_on?: { plan_item?: string; slide_group?: string };
+}
+
+/** Where a light is, in words a designer uses. */
+function placeWords(f: PatchedFixture, show: Show): string {
+  if (!f.plan) return "not placed on the plan";
+  const b = stageBounds(show.room);
+  const across = f.plan.x < b.left + (b.right - b.left) / 3 ? "left" : f.plan.x > b.right - (b.right - b.left) / 3 ? "right" : "centre";
+  if (f.plan.y > b.front + 0.03) return `out in the room, ${across}`;
+  const depth = (f.plan.y - b.back) / Math.max(0.05, b.front - b.back);
+  return `${depth < 0.4 ? "upstage" : depth > 0.7 ? "downstage" : "mid stage"} ${across}`;
+}
+
+/** What a light can do: colour mixing, a white-only lamp, a colour wheel. */
+function colourWords(m: FixtureMode | undefined): string {
+  if (!m) return "unknown";
+  const has = (a: string) => m.channels.some((c) => c.attr === a);
+  if (has("red") && has("green") && has("blue")) return "full colour";
+  if (has("colorWheel")) return "colour wheel";
+  if (has("white") || has("cto")) return "white only";
+  return "white only";
+}
+
+/** The rig, briefly, for the designer. Left to right as the room sees it. */
+export function rigBrief(show: Show, h: RigHelpers): string {
+  const lines: string[] = [];
+  lines.push("GROUPS (use these names):");
+  for (const a of show.areas) lines.push(`- ${a.name}: ${a.fixtureIds.length} lights (an area slider on Run)`);
+  for (const g of show.groups) if (!show.areas.some((a) => a.name === g.name)) lines.push(`- ${g.name}: ${g.fixtureIds.length} lights`);
+  lines.push("", "LIGHTS (name: type, what it can do, where it is):");
+  const sorted = [...show.fixtures].sort((a, b) => (a.plan?.y ?? 9) - (b.plan?.y ?? 9) || (a.plan?.x ?? a.x) - (b.plan?.x ?? b.x));
+  for (const f of sorted) {
+    const k = h.kindOf(f);
+    if (k === "haze" || k === "fog") continue;
+    lines.push(`- ${f.name}: ${h.modelOf(f)} (${h.moves(f) ? "moving light, " : ""}${k}, ${colourWords(h.modeOf(f))}), ${placeWords(f, show)}`);
+  }
+  const people = show.room.things.filter((t) => t.kind === "person" || t.kind === "label");
+  if (people.length) {
+    lines.push("", "ON THE ROOM PLAN:");
+    for (const t of people) {
+      const b = stageBounds(show.room);
+      const x = t.x < 0.4 ? "left" : t.x > 0.6 ? "right" : "centre";
+      const y = t.y > b.front + 0.03 ? "in the room" : "on stage";
+      lines.push(`- ${t.kind === "person" ? (t.name || t.who) : t.text}: ${y}, ${x}`);
+    }
+  }
+  if (show.aims.length) lines.push("", `AIM POINTS (moving lights can point at these by name): ${show.aims.map((a) => a.name).join(", ")}`);
+  return lines.join("\n");
+}
+
+const COLOUR_NAMES: Record<string, [number, number, number]> = {
+  red: [255, 30, 20], amber: [255, 130, 0], orange: [255, 110, 0], warm: [255, 175, 70], "warm white": [255, 200, 140], gold: [255, 210, 90],
+  yellow: [255, 230, 40], green: [40, 200, 80], teal: [0, 200, 190], cyan: [0, 220, 255], sky: [80, 210, 255], blue: [60, 100, 255],
+  "deep blue": [30, 50, 200], navy: [20, 30, 140], purple: [150, 100, 255], violet: [120, 60, 255], magenta: [255, 0, 200], pink: [255, 90, 180],
+  white: [255, 255, 255], "cool white": [220, 235, 255],
+};
+
+/** "#ff8800", "ff8800" or a colour name, to RGB. */
+export function parseColour(c: string | undefined): { r: number; g: number; b: number } | undefined {
+  if (!c) return undefined;
+  const s = c.trim().toLowerCase();
+  const hex = /^#?([0-9a-f]{6})$/.exec(s);
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  const named = COLOUR_NAMES[s];
+  return named ? { r: named[0], g: named[1], b: named[2] } : undefined;
+}
+
+/** The look Build should show for a designed look: lights, effects and
+ *  settings, with every name checked against this rig. */
+export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers): {
+  name: string;
+  category: LookCategory;
+  fade: number;
+  values: Record<string, FixtureValues>;
+  effects: LookEffect[];
+  trigger: Trigger;
+  unknown: string[];
+} {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const groupIds = (name: string) => [...show.areas, ...show.groups].find((g) => norm(g.name) === norm(name))?.fixtureIds;
+  const byName = new Map(show.fixtures.map((f) => [norm(f.name), f]));
+  const unknown: string[] = [];
+  const targets = (group?: string, lights?: string[]) => {
+    const ids = new Set<string>();
+    if (group) {
+      const g = groupIds(group);
+      if (g) g.forEach((x) => ids.add(x));
+      else unknown.push(group);
+    }
+    for (const n of lights ?? []) {
+      const f = byName.get(norm(n));
+      if (f) ids.add(f.id);
+      else unknown.push(n);
+    }
+    return [...ids];
+  };
+  const values: Record<string, FixtureValues> = {};
+  for (const l of d.lights ?? []) {
+    const level = Math.max(0, Math.min(1, (l.level ?? 0) / 100));
+    const colour = parseColour(l.colour);
+    for (const id of targets(l.group, l.lights)) {
+      const f = show.fixtures.find((x) => x.id === id)!;
+      const v: FixtureValues = { ...(values[id] ?? {}), intensity: level };
+      if (colour) v.color = colour;
+      if (l.point && h.moves(f)) {
+        if (typeof l.point === "string") {
+          const aim = show.aims.find((a) => norm(a.name) === norm(l.point as string));
+          if (aim?.positions[id]) v.aim = aim.id;
+        } else {
+          Object.assign(v, aimToDmx(f.mount, { yaw: Math.max(-170, Math.min(170, l.point.across)), tilt: Math.max(0, Math.min(120, l.point.out)) }));
+        }
+      }
+      values[id] = v;
+    }
+  }
+  const kinds = new Set(EFFECTS.map((e) => e.kind));
+  const effects: LookEffect[] = [];
+  for (const e of d.effects ?? []) {
+    if (!kinds.has(e.kind as EffectKind)) {
+      unknown.push(e.kind);
+      continue;
+    }
+    const ids = targets(e.group, e.lights);
+    if (!ids.length) continue;
+    const fx = newEffect(e.kind as EffectKind, ids);
+    if (typeof e.size === "number") fx.size = Math.max(0.05, Math.min(1, e.size / 100));
+    if (typeof e.beats === "number") fx.beats = Math.max(0.5, Math.min(64, e.beats));
+    effects.push(fx);
+  }
+  const category = (CATEGORIES as readonly string[]).includes(d.category ?? "") ? (d.category as LookCategory) : "Worship";
+  const trigger: Trigger = d.plays_on?.slide_group ? { kind: "group", name: d.plays_on.slide_group } : d.plays_on?.plan_item ? { kind: "pco", title: d.plays_on.plan_item } : { kind: "tap" };
+  return { name: (d.name || "New look").slice(0, 60), category, fade: Math.max(0, Math.min(30, d.fade ?? 3)), values, effects, trigger, unknown };
+}
+
+const lookSchema = {
+  type: "object",
+  properties: {
+    name: { type: "string", description: "Short, plain: 'Worship, warm', 'Sermon', 'Walk in'." },
+    category: { type: "string", enum: [...CATEGORIES] },
+    fade: { type: "number", description: "Seconds to fade in, usually 2 to 5." },
+    why: { type: "string", description: "One sentence on the idea, for the volunteer." },
+    lights: {
+      type: "array",
+      description: "What each group or light does. Lights not listed are off.",
+      items: {
+        type: "object",
+        properties: {
+          group: { type: "string", description: "A group name from the brief." },
+          lights: { type: "array", items: { type: "string" }, description: "Light names from the brief, when a group is too broad." },
+          level: { type: "number", description: "Brightness 0 to 100." },
+          colour: { type: "string", description: "Hex like #ff9a40, or a name: warm white, amber, deep blue, purple..." },
+          point: {
+            description: "Moving lights only: an aim point name, or angles.",
+            anyOf: [
+              { type: "string" },
+              { type: "object", properties: { across: { type: "number", description: "-90 left to 90 right, as the room sees it; 180 is the back wall" }, out: { type: "number", description: "0 straight down to 110 well out into the room" } }, required: ["across", "out"] },
+            ],
+          },
+        },
+        required: ["level"],
+      },
+    },
+    effects: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          kind: { type: "string", enum: EFFECTS.map((e) => e.kind) },
+          group: { type: "string" },
+          lights: { type: "array", items: { type: "string" } },
+          size: { type: "number", description: "0 to 100, how strong." },
+          beats: { type: "number", description: "Beats for one cycle at the song's tempo." },
+        },
+        required: ["kind"],
+      },
+    },
+    plays_on: {
+      type: "object",
+      properties: { plan_item: { type: "string", description: "Exact plan item title" }, slide_group: { type: "string", description: "Verse, Chorus, Bridge..." } },
+    },
+  },
+  required: ["name", "lights"],
+};
+
+export const LOOK_TOOL = { name: "make_look", description: "Draft one lighting look for this rig.", input_schema: lookSchema };
+export const LOOKS_TOOL = {
+  name: "make_looks",
+  description: "Draft the lighting looks for a service plan, in service order.",
+  input_schema: { type: "object", properties: { looks: { type: "array", items: lookSchema } }, required: ["looks"] },
+};
+
+export const DESIGNER_SYSTEM = `You light church services with the rig described below. Draft looks a volunteer will check and adjust.
+- Only use the group and light names in the brief. Lights you don't mention are off.
+- Faces first: anyone speaking or leading needs front light, warm white, 60 to 90.
+- Keep the house lights low during worship and up for walk in, announcements and dismissal.
+- Colour on the stage wash and the back lights; keep front light white or warm.
+- Moving lights: point them with across and out angles, or an aim point by name.
+- Effects sparingly; slow ones (pulse, sweep, rainbow) for worship. Strobe and lightning only when asked.
+- Fades: 2 to 5 seconds, longer for quiet moments.`;
+
+type Complete = (body: Record<string, unknown>) => Promise<unknown>;
+
+function toolInput(res: unknown, name: string): unknown {
+  const content = (res as { content?: { type: string; name?: string; input?: unknown }[] })?.content ?? [];
+  const block = content.find((c) => c.type === "tool_use" && c.name === name);
+  if (!block) throw new Error("The designer didn't send a look back. Try saying it another way.");
+  return block.input;
+}
+
+/** One look from a description. */
+export async function designLook(text: string, show: Show, h: RigHelpers, complete: Complete): Promise<DesignedLook> {
+  const res = await complete({
+    system: `${DESIGNER_SYSTEM}\n\n${rigBrief(show, h)}`,
+    messages: [{ role: "user", content: text }],
+    tools: [LOOK_TOOL],
+    tool_choice: { type: "tool", name: "make_look" },
+    max_tokens: 3000,
+  });
+  return toolInput(res, "make_look") as DesignedLook;
+}
+
+/** Looks for a service plan, each linked to its plan item. */
+export async function designPlan(
+  items: { title: string; type: string; description?: string; bpm?: number; sections?: string[] }[],
+  direction: string,
+  show: Show,
+  h: RigHelpers,
+  complete: Complete,
+): Promise<DesignedLook[]> {
+  const plan = items
+    .map((i, n) => `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`)
+    .join("\n");
+  const res = await complete({
+    system: `${DESIGNER_SYSTEM}\n\nFor a plan, draft one look per item that needs its own (merge items that would look the same), in order, and set plays_on.plan_item to the item's exact title.\n\n${rigBrief(show, h)}`,
+    messages: [{ role: "user", content: `${direction ? `Direction: ${direction}\n\n` : ""}The plan:\n${plan}` }],
+    tools: [LOOKS_TOOL],
+    tool_choice: { type: "tool", name: "make_looks" },
+    max_tokens: 12000,
+  });
+  const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };
+  return Array.isArray(out.looks) ? out.looks : [];
+}

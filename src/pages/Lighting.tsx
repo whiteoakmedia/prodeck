@@ -20,7 +20,8 @@ import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel"
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, mergeLooks, readShow, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
-import { IS_WEB as IS_WEB_CLIENT, lightingExport } from "../lib/tauri";
+import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingExport, type Json } from "../lib/tauri";
+import { applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -439,6 +440,154 @@ function LivePanel() {
   );
 }
 
+/* -------------------------------------------------------------- Designer */
+
+const RIG_HELPERS: RigHelpers = { kindOf, modeOf, moves, modelOf: (f) => profileOf(f)?.model ?? f.profileId };
+
+/** Whether the designer can run: it uses Ask ProDeck's key on the booth. */
+function useDesigner() {
+  const [ready, setReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    assistStatus()
+      .then((s) => setReady(!!s?.configured))
+      .catch(() => setReady(false));
+  }, []);
+  return ready;
+}
+
+/** Build: say the look in words and the designer drafts it into Build. */
+function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>) => void }) {
+  const L = useLighting();
+  const ready = useDesigner();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  if (!open)
+    return (
+      <button className="lx-link lx-describe-open" onClick={() => setOpen(true)}>
+        Describe it instead
+      </button>
+    );
+  return (
+    <div className="lx-describe">
+      <textarea
+        className="lx-input"
+        rows={3}
+        autoFocus
+        placeholder="Warm front light on the pastor, deep blue on the band, movers fanned slowly over the room"
+        aria-label="Describe the look"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="lx-row">
+        <button className="lx-link" onClick={() => setOpen(false)}>
+          Close
+        </button>
+        <button
+          className="lx-btn primary"
+          disabled={!text.trim() || busy || ready === false}
+          onClick={async () => {
+            setBusy(true);
+            setMsg("");
+            try {
+              const d = await designLook(text, L.show, RIG_HELPERS, (body) => assistComplete(body as Json));
+              const r = applyDesign(d, L.show, RIG_HELPERS);
+              onDraft(r);
+              setMsg(`${d.why ? `${d.why} ` : ""}Drafted on the stage${L.buildMode === "preview" ? " picture" : ""}. Change anything, then Save look.${r.unknown.length ? ` It mentioned ${r.unknown.join(", ")}, which aren't in this rig.` : ""}`);
+            } catch (e) {
+              setMsg(e instanceof Error ? e.message : String(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Drafting..." : "Draft it"}
+        </button>
+      </div>
+      {ready === false && <span className="lx-muted">This uses Ask ProDeck. Set it up in Settings, then come back.</span>}
+      {msg && <span className="lx-muted">{msg}</span>}
+    </div>
+  );
+}
+
+/** Build: draft a look for each item in the Planning Center plan. */
+function PlanDraft({ onClose }: { onClose: () => void }) {
+  const L = useLighting();
+  const pco = usePco();
+  const ready = useDesigner();
+  const items = pco.items.filter((i) => i.type !== "header");
+  const [direction, setDirection] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const draft = async () => {
+    setBusy(true);
+    setMsg("");
+    try {
+      const designed = await designPlan(
+        items.map((i) => ({ title: i.title, type: i.type, description: i.description, bpm: i.bpm, sections: i.sections })),
+        direction,
+        L.show,
+        RIG_HELPERS,
+        (body) => assistComplete(body as Json),
+      );
+      const unknown = new Set<string>();
+      const looks: Look[] = designed.map((d, n) => {
+        const r = applyDesign(d, L.show, RIG_HELPERS);
+        r.unknown.forEach((u) => unknown.add(u));
+        return { id: `look${Date.now().toString(36)}${n}`, name: r.name, category: r.category, fade: r.fade, trigger: r.trigger, values: r.values, effects: r.effects };
+      });
+      L.addLooks(looks);
+      setMsg(`Drafted ${looks.length} looks, each linked to its plan item: ${looks.map((l) => l.name).join(", ")}. Open each one to check it before Sunday.${unknown.size ? ` Not in this rig: ${[...unknown].join(", ")}.` : ""}`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="lx-modal" role="dialog" aria-modal="true" aria-labelledby="lx-plandraft-title" onClick={onClose}>
+      <div className="lx-modal-card lx-plandraft" onClick={(e) => e.stopPropagation()}>
+        <div className="lx-h1" id="lx-plandraft-title">
+          Draft looks from the plan
+        </div>
+        {items.length ? (
+          <>
+            <span className="lx-muted">
+              {(() => {
+                const t = pco.plans.find((p) => p.id === pco.selectedPlanId)?.title;
+                return t ? `${t}: ` : "";
+              })()}
+              {items.length} items. Each look is linked to its item, so it plays when the plan gets there.
+            </span>
+            <ol className="lx-plandraft-items">
+              {items.map((i) => (
+                <li key={i.id}>
+                  {i.title}
+                  <span className="lx-muted"> · {i.type}</span>
+                </li>
+              ))}
+            </ol>
+            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the looks" value={direction} onChange={(e) => setDirection(e.target.value)} />
+          </>
+        ) : (
+          <span className="lx-muted">No plan is loaded from Planning Center yet.</span>
+        )}
+        {ready === false && <span className="lx-muted">This uses Ask ProDeck. Set it up in Settings, then come back.</span>}
+        {msg && <span className="lx-muted">{msg}</span>}
+        <div className="lx-modal-btns">
+          <button className="lx-btn" onClick={onClose}>
+            {msg && !busy ? "Done" : "Cancel"}
+          </button>
+          <button className="lx-btn primary" disabled={!items.length || busy || ready === false} onClick={() => void draft()}>
+            {busy ? "Drafting..." : "Draft looks"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- Backup */
 
 /** Save the whole lighting setup, add looks from another file (one a church
@@ -572,6 +721,7 @@ function Build() {
   const [fade, setFade] = useState(3);
   const [trigger, setTrigger] = useState<Trigger>({ kind: "tap" });
   const [then, setThen] = useState<Look["then"]>(undefined);
+  const [planDraft, setPlanDraft] = useState(false);
   const [note, setNote] = useState("");
   const pco = usePco();
   const { status } = useProDeck();
@@ -638,7 +788,11 @@ function Build() {
         <button className="lx-newlook" onClick={() => L.editLook(null)}>
           New look
         </button>
+        <button className="lx-link" onClick={() => setPlanDraft(true)}>
+          Draft looks from the plan
+        </button>
       </nav>
+      {planDraft && <PlanDraft onClose={() => setPlanDraft(false)} />}
 
       <section className="lx-build-mid">
         <div className="lx-pickbar">
@@ -692,6 +846,15 @@ function Build() {
             Look name
           </label>
           <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
+          <DescribeLook
+            onDraft={(r) => {
+              setName(r.name);
+              setCategory(r.category);
+              setFade(r.fade);
+              if (r.trigger.kind !== "tap") setTrigger(r.trigger);
+              L.loadDraft(r.values, r.effects);
+            }}
+          />
           {!selected.length && (
             <div className="lx-pickhint">
               <span className="lx-muted">{Object.keys(programmer).length ? `This look uses ${Object.keys(programmer).length} lights, marked on the stage. Pick some to change them.` : "Pick lights on the stage, or tap a group above, then choose what they do."}</span>

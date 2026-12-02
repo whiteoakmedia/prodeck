@@ -129,6 +129,10 @@ interface LightingStore {
   editingId: string | null;
   /** Start editing a look (null = a new one): its values go live on stage. */
   editLook: (id: string | null) => void;
+  /** Put a drafted look into Build (values and effects), not yet saved. */
+  loadDraft: (values: Record<string, FixtureValues>, effects: LookEffect[]) => void;
+  /** Add finished looks to the end of the list (drafted from the plan). */
+  addLooks: (looks: Look[]) => void;
   /** A copy of a look, right after it, opened for editing. */
   duplicateLook: (id: string) => void;
   buildMode: "live" | "preview";
@@ -640,6 +644,12 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         ),
       ),
     editingId,
+    loadDraft: (values, effects) => {
+      setSelected([]);
+      setProgrammer(JSON.parse(JSON.stringify(values)));
+      setEditEffects(effects.map((e) => ({ ...e })));
+    },
+    addLooks: (looks) => setShow((s) => ({ ...s, looks: [...s.looks, ...looks] })),
     duplicateLook: (id) => {
       const src = showRef.current.looks.find((l) => l.id === id);
       if (!src) return;

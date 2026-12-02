@@ -461,3 +461,8 @@
 .lx-dup:hover { background: var(--lx-raised); color: var(--lx-ink); }
 .lx-then { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .lx-then label { display: inline-flex; align-items: center; gap: 4px; }
+.lx-describe-open { align-self: flex-start; font-size: 13px; }
+.lx-describe { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 14px; background: var(--lx-ground); }
+.lx-describe textarea, .lx-plandraft textarea { resize: vertical; min-height: 60px; padding: 10px; font: inherit; font-size: 14px; height: auto; }
+.lx-modal-card.lx-plandraft { max-width: 620px; }
+.lx-plandraft-items { margin: 0; padding-left: 22px; max-height: 260px; overflow-y: auto; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
