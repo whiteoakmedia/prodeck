@@ -484,3 +484,10 @@
 .lx-drafts .lx-check > span { display: flex; flex-direction: column; gap: 2px; }
 .lx-draft-why { font-style: italic; }
 @media (max-width: 640px) { .lx-perSong { grid-template-columns: 1fr; } }
+.lx-make { display: flex; flex-direction: column; gap: 10px; }
+.lx-make-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lx-make-starts { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+.lx-make-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lx-make-rows li { display: grid; grid-template-columns: 28px minmax(140px, 1fr) minmax(120px, 1fr) auto 28px; gap: 8px; align-items: center; }
+.lx-make-n { text-align: right; color: var(--lx-muted); }
+.lx-make-rest { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }

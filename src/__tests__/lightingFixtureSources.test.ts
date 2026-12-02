@@ -151,3 +151,20 @@ describe("hazers that need their heater on", () => {
     expect(info.defaults[101]).toBeGreaterThanOrEqual(201);
   });
 });
+
+import { makeProfile } from "../pages/lighting/MakeLight";
+
+describe("a light made from its manual", () => {
+  it("becomes a profile with its channels in order and its rest values", () => {
+    const p = makeProfile("Testco", "Par 9", "par", "", [
+      { name: "Dimmer", attr: "intensity", rest: 0 },
+      { name: "Red", attr: "red", rest: 0 },
+      { name: "Shutter", attr: "shutter", rest: 255 },
+    ]);
+    expect(p.id).toBe("custom/testco/par-9");
+    expect(p.modes[0].name).toBe("3 channel");
+    expect(p.modes[0].channels.map((c) => c.attr)).toEqual(["intensity", "red", "shutter"]);
+    expect(p.modes[0].channels[2].default).toBe(255);
+    expect(p.modes[0].channels[0].default).toBeUndefined();
+  });
+});

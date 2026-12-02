@@ -9,6 +9,7 @@ import { LIBRARY, allProfiles } from "../../lib/lighting/library";
 import { fetchProfile, fixtureIndex, searchIndex, SOURCE_NAMES, type IndexEntry } from "../../lib/lighting/fixtureSources";
 import { freeAddress } from "../../lib/lighting/show";
 import type { FixtureProfile } from "../../lib/lighting/types";
+import { MakeLight } from "./MakeLight";
 
 type Hit = { kind: "have"; profile: FixtureProfile } | { kind: "find"; entry: IndexEntry };
 
@@ -25,6 +26,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   const [count, setCount] = useState(1);
   const [start, setStart] = useState(1);
   const [name, setName] = useState("");
+  const [making, setMaking] = useState(false);
 
   useEffect(() => {
     fixtureIndex().then(setIndex).catch(() => setIndex([]));
@@ -103,7 +105,16 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
 
   return (
     <div className="lx-add">
-      {!profile ? (
+      {!profile && making ? (
+        <MakeLight
+          startName={q}
+          onCancel={() => setMaking(false)}
+          onMade={(p) => {
+            setMaking(false);
+            choose(p);
+          }}
+        />
+      ) : !profile ? (
         <>
           {replace && <span className="lx-strong">What is {replace.name}, really?</span>}
           <input className="lx-input big" autoFocus placeholder="Search by maker or model, like Chauvet Rogue" aria-label="Search for a light" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -126,6 +137,9 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
             })}
             {q && index && !hits.length && <p className="lx-muted">Nothing matches. Try just the model, like Rogue R2.</p>}
           </div>
+          <button className="lx-link" onClick={() => setMaking(true)}>
+            Can't find it? Make it from the light's manual
+          </button>
         </>
       ) : (
         <div className="lx-add-form">
