@@ -139,7 +139,9 @@ interface LightingStore {
   previewFrame: number[] | null;
   /** A service is on now (Planning Center live, or inside a service time). */
   inService: boolean;
-  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger">) => Look | null;
+  saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger" | "then">) => Look | null;
+  /** A look about to follow on by itself, and when. */
+  followOn: { lookId: string; at: number } | null;
   /** Effects in the look being built, running live on stage. */
   editEffects: LookEffect[];
   setEditEffects: (fx: LookEffect[]) => void;
@@ -369,6 +371,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       }
       if (item.what.kind === "look") go(item.what.lookId, "auto");
       if (item.what.kind === "off") {
+        cancelFollowOn();
         setCurrentId(null);
         setHouseUp(false);
         lightingGo([], 3).catch(() => {});
@@ -442,9 +445,27 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   // When someone last played a look by hand: the schedule's "skip if
   // someone's running the lights" looks at this.
   const lastByHand = useRef(0);
+  // Follow-on: a look with `then` plays the next one by itself. Any other
+  // change to the stage cancels it.
+  const followTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [followOn, setFollowOn] = useState<{ lookId: string; at: number } | null>(null);
+  const cancelFollowOn = () => {
+    if (followTimer.current) clearTimeout(followTimer.current);
+    followTimer.current = null;
+    setFollowOn(null);
+  };
   const go = (lookId: string, by: "hand" | "auto" = "hand") => {
     const look = showRef.current.looks.find((l) => l.id === lookId);
     if (!look) return;
+    cancelFollowOn();
+    if (look.then) {
+      const target = look.then.lookId ?? nextLook(showRef.current.looks, look.id)?.id ?? null;
+      if (target && target !== look.id) {
+        const at = Date.now() + look.then.after * 1000;
+        followTimer.current = setTimeout(() => go(target, "auto"), look.then.after * 1000);
+        setFollowOn({ lookId: target, at });
+      }
+    }
     if (by === "hand") lastByHand.current = Date.now();
     setCurrentId(lookId);
     setHouseUp(false);
@@ -456,6 +477,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
 
   // House up, everything else down: the room left the same way every time.
   const houseUpNow = (fade: number) => {
+    cancelFollowOn();
     const house = new Set(showRef.current.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
     const vals: Record<string, FixtureValues> = {};
     for (const f of showRef.current.fixtures) vals[f.id] = { intensity: house.has(f.id) ? 1 : 0 };
@@ -586,6 +608,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     lock: () => setUnlocked(false),
 
     selected,
+    followOn,
     scheduleNow: (() => {
       const running = show.schedule.flatMap((item) => {
         const r = runningNow(item, services, now);
@@ -659,7 +682,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const values = JSON.parse(JSON.stringify(programmer)) as Record<string, FixtureValues>;
       const existing = editingId ? showRef.current.looks.find((l) => l.id === editingId) : null;
       const effects = editEffects.map((e) => ({ ...e }));
-      const look: Look = existing ? { ...existing, ...fields, values, effects } : { id: `look${Date.now()}`, ...fields, values, effects };
+      const { then, ...rest } = fields;
+      const base = existing ? { ...existing, ...rest, values, effects } : { id: `look${Date.now()}`, ...rest, values, effects };
+      const look: Look = then ? { ...base, then } : (({ then: _t, ...l }) => l)(base as Look);
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
       setEditingId(look.id);
       return look;

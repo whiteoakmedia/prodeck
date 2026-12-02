@@ -121,6 +121,14 @@ function Run() {
   const next = idx >= 0 ? show.looks[idx + 1] : show.looks[0];
   const cats = ["All", ...CATEGORIES.filter((c) => show.looks.some((l) => l.category === c))] as (LookCategory | "All")[];
   const shown = show.looks.filter((l) => cat === "All" || l.category === cat);
+  // A follow-on counting down: redraw each second.
+  const [, setSec] = useState(0);
+  useEffect(() => {
+    if (!L.followOn) return;
+    const iv = setInterval(() => setSec((n) => n + 1), 1000);
+    return () => clearInterval(iv);
+  }, [L.followOn]);
+  const followSecs = L.followOn ? Math.max(0, Math.ceil((L.followOn.at - Date.now()) / 1000)) : null;
 
   // Space bar is GO, unless typing.
   useEffect(() => {
@@ -150,8 +158,8 @@ function Run() {
             </button>
             <div className="lx-gobar">
               <div className="lx-next">
-                <span className="lx-cap">Next</span>
-                <span>{next?.name ?? "End of the list"}</span>
+                <span className="lx-cap">{followSecs !== null ? `Next in ${followSecs}s` : "Next"}</span>
+                <span>{followSecs !== null ? show.looks.find((l) => l.id === L.followOn!.lookId)?.name : next?.name ?? "End of the list"}</span>
               </div>
               <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={idx <= 0}>
                 ‹
@@ -448,6 +456,7 @@ function Build() {
   const [category, setCategory] = useState<LookCategory>("Worship");
   const [fade, setFade] = useState(3);
   const [trigger, setTrigger] = useState<Trigger>({ kind: "tap" });
+  const [then, setThen] = useState<Look["then"]>(undefined);
   const [note, setNote] = useState("");
   const pco = usePco();
   const { status } = useProDeck();
@@ -461,6 +470,7 @@ function Build() {
     setCategory(editing?.category ?? "Worship");
     setFade(editing?.fade ?? 3);
     setTrigger(editing?.trigger ?? { kind: "tap" });
+    setThen(editing?.then);
     setNote("");
   }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving Build takes the programmer off the stage, and the stage goes
@@ -678,6 +688,36 @@ function Build() {
                 ))}
             </select>
           </div>
+          <div className="lx-row">
+            <label htmlFor="lx-then">Then</label>
+            <span className="lx-then">
+              <select
+                id="lx-then"
+                className="lx-select"
+                value={!then ? "stay" : then.lookId ?? "next"}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setThen(v === "stay" ? undefined : { after: then?.after ?? 10, lookId: v === "next" ? null : v });
+                }}
+              >
+                <option value="stay">Stay on this look</option>
+                <option value="next">Play the next look</option>
+                {show.looks
+                  .filter((l) => l.id !== editingId)
+                  .map((l) => (
+                    <option key={l.id} value={l.id}>
+                      Play {l.name}
+                    </option>
+                  ))}
+              </select>
+              {then && (
+                <label className="lx-muted">
+                  after
+                  <input className="lx-input tiny" type="number" min={1} max={3600} aria-label="Seconds before the next look" value={then.after} onChange={(e) => setThen({ ...then, after: Math.max(1, Math.min(3600, Number(e.target.value) || 1)) })} />s
+                </label>
+              )}
+            </span>
+          </div>
         </div>
 
         {note && <p className="lx-muted">{note}</p>}
@@ -689,7 +729,7 @@ function Build() {
             className="lx-btn primary"
             disabled={!editingId && !Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
-              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger });
+              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then });
               if (l) setNote(`Saved ${l.name}.`);
             }}
           >

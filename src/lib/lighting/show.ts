@@ -55,6 +55,9 @@ export interface Look {
   values: Record<string, FixtureValues>;
   /** Effects that run while this look is on stage. */
   effects: LookEffect[];
+  /** Play another look by itself after this many seconds: the next one in
+   *  the list (lookId null) or a chosen one. For walk-in and countdowns. */
+  then?: { after: number; lookId: string | null };
 }
 
 /** A time the hazer runs. */
@@ -196,6 +199,7 @@ export function readShow(raw: unknown): Show {
         trigger: l.trigger ?? { kind: "tap" },
         values: l.values!,
         effects: Array.isArray(l.effects) ? l.effects : [],
+        ...(l.then && typeof l.then.after === "number" ? { then: { after: Math.max(1, l.then.after), lookId: l.then.lookId ?? null } } : {}),
       }));
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
   s.schedule = Array.isArray(r.schedule) ? r.schedule.filter((x) => x && x.id && x.what && x.when) : fromHazeTimes(s.haze.times);

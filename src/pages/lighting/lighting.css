@@ -459,3 +459,5 @@
 .lx-stage-card.preview { box-shadow: inset 0 0 0 2px rgba(143, 179, 250, 0.45); }
 .lx-dup { width: 26px; height: 26px; border: none; border-radius: 7px; background: none; color: var(--lx-muted); cursor: pointer; font-size: 14px; }
 .lx-dup:hover { background: var(--lx-raised); color: var(--lx-ink); }
+.lx-then { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.lx-then label { display: inline-flex; align-items: center; gap: 4px; }
