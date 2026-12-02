@@ -1835,6 +1835,27 @@ export interface LightingStatus {
   port: string | null;
   error: string | null;
   framesSent: number;
+  /** Whether ProDeck uses the USB box at all. */
+  usbOn?: boolean;
+  /** Each network output, by id. */
+  net?: NetState[];
+}
+/** Lighting over the network (Setup): Art-Net or sACN, one universe each. */
+export interface NetOutput {
+  id: string;
+  kind: "artnet" | "sacn";
+  /** Art-Net port-address from 0; sACN universe from 1. */
+  universe: number;
+  /** A node's address, or empty for everyone on the network. */
+  target: string;
+  on: boolean;
+}
+export interface NetState {
+  id: string;
+  ok: boolean;
+  error: string | null;
+  packets: number;
+  to: string;
 }
 export interface LightingSnapshot {
   status: LightingStatus;
@@ -1853,6 +1874,8 @@ export const lightingSetPlayback = (id: string, level: number, values?: [number,
 export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
 export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
+/** Where the universe goes: the USB box and network outputs. */
+export const lightingSetOutputs = (usb: boolean, net: NetOutput[]) => invoke<void>("lighting_set_outputs", { usb, net });
 /** What the lights do when ProDeck quits: go dark, or stay as they are. */
 export const lightingSetQuit = (dark: boolean) => invoke<void>("lighting_set_quit", { dark });
 export interface LightkeyFile {

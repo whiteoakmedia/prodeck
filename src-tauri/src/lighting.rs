@@ -130,6 +130,9 @@ pub struct Engine {
     /// as long as it has power, so without this the rig stays frozen.
     release: bool,
     released: bool,
+    /// Where the universe goes besides (or instead of) the USB box.
+    usb_on: bool,
+    net: Vec<crate::lighting_net::NetOutput>,
     /// What that last frame is: dark (every intensity at zero, positions
     /// held so moving lights don't swing) or the lights as they are.
     quit_dark: bool,
@@ -142,6 +145,10 @@ pub struct OutStatus {
     pub port: Option<String>,
     pub error: Option<String>,
     pub frames_sent: u64,
+    /// Whether ProDeck uses the USB box at all.
+    pub usb_on: bool,
+    /// Each network output (Art-Net, sACN).
+    pub net: Vec<crate::lighting_net::NetState>,
 }
 
 impl Default for Engine {
@@ -160,9 +167,11 @@ impl Default for Engine {
             blackout: false,
             seq: 0,
             frame: [0; UNIVERSE],
-            status: OutStatus::default(),
+            status: OutStatus { usb_on: true, ..OutStatus::default() },
             release: false,
             released: false,
+            usb_on: true,
+            net: Vec::new(),
             quit_dark: true,
         }
     }
@@ -552,18 +561,44 @@ fn run(state: LightingState) {
     let mut opening: Option<std::sync::mpsc::Receiver<Opened>> = None;
     let mut opening_since = Instant::now();
     let mut last_write = Instant::now();
+    let mut net = crate::lighting_net::NetSender::new();
     loop {
         let started = Instant::now();
-        let (frame, releasing) = {
+        let (frame, releasing, usb_on, outs) = {
             let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
             if e.release && e.quit_dark {
                 e.blackout = true;
             }
             let f = e.compose();
             e.frame = f;
-            (f, e.release)
+            (f, e.release, e.usb_on, e.net.clone())
         };
+        // The network outputs: on change, and a keep-alive each second.
+        net.send(&outs, &frame, releasing, false);
+        {
+            let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+            e.status.net = net.states.clone();
+            e.status.usb_on = usb_on;
+        }
+        if !usb_on {
+            if let Some(p) = port.take() {
+                let_go(p);
+            }
+            if opening.is_none() {
+                let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+                e.status.connected = false;
+                e.status.port = None;
+                e.status.error = Some("The USB box is turned off in Setup".into());
+            }
+        }
         if releasing {
+            // Network receivers: the last frame twice more, then tell sACN
+            // receivers this source has stopped.
+            for _ in 0..2 {
+                net.send(&outs, &frame, true, false);
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            net.send(&outs, &frame, true, true);
             // Say it a few times: the box only keeps the last one it heard.
             if let Some(mut p) = port.take() {
                 for _ in 0..3 {
@@ -581,7 +616,7 @@ fn run(state: LightingState) {
         }
         // Open the box off this thread: a wedged USB serial driver can hang
         // open() for good, and the mix (and the screens) must keep going.
-        if port.is_none() {
+        if port.is_none() && usb_on {
             if let Some(rx) = opening.as_ref() {
                 match rx.try_recv() {
                     Ok(Ok((name, p))) => {
@@ -717,6 +752,14 @@ pub fn lighting_read_lightkey(path: String) -> Result<tauri::ipc::Response, Stri
     }
     let bytes = std::fs::read(&path).map_err(|e| format!("That project couldn't be read: {e}"))?;
     Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Where the universe goes: the USB box (on or off) and network outputs.
+#[tauri::command]
+pub fn lighting_set_outputs(usb: bool, net: Vec<crate::lighting_net::NetOutput>, state: tauri::State<'_, LightingState>) {
+    let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
+    e.usb_on = usb;
+    e.net = net;
 }
 
 /// What the lights do when ProDeck quits: go dark, or stay as they are.

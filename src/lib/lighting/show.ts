@@ -4,6 +4,7 @@
 // (lightingStore.tsx) holds the live copy.
 
 import type { FixtureKind, FixtureProfile, PatchedFixture } from "./types";
+import type { NetOutput } from "../tauri";
 import type { FixtureValues } from "./dmx";
 import type { LookEffect } from "./effects";
 
@@ -129,6 +130,8 @@ export interface Show {
   quitDark: boolean;
   /** Fixture profiles this show brought in from the fixture libraries. */
   profiles: FixtureProfile[];
+  /** Where the universe goes: the USB box, network outputs, or both. */
+  output: { usb: boolean; net: NetOutput[] };
 }
 
 export function emptyShow(): Show {
@@ -151,6 +154,7 @@ export function emptyShow(): Show {
     room: emptyRoom(),
     quitDark: true,
     profiles: [],
+    output: { usb: true, net: [] },
   };
 }
 
@@ -179,6 +183,11 @@ export function readShow(raw: unknown): Show {
   if (Array.isArray(r.moved)) s.moved = r.moved;
   if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);
   if (typeof r.quitDark === "boolean") s.quitDark = r.quitDark;
+  if (r.output && typeof r.output === "object")
+    s.output = {
+      usb: r.output.usb !== false,
+      net: Array.isArray(r.output.net) ? r.output.net.filter((o) => o && o.id && (o.kind === "artnet" || o.kind === "sacn")) : [],
+    };
   if (Array.isArray(r.profiles)) s.profiles = r.profiles.filter((p) => p && p.id && Array.isArray(p.modes));
   if (r.room && typeof r.room.aspect === "number" && Array.isArray(r.room.things))
     s.room = { aspect: Math.max(0.5, Math.min(4, r.room.aspect)), things: r.room.things.filter((t) => t && t.id && typeof t.x === "number") };

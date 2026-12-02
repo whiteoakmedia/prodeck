@@ -737,6 +737,7 @@ let settingsBase: Record<string, unknown> | null = null;
 // ProDeck Lighting in the demo: a small stand-in for the booth's engine
 // (lighting.rs), so the stage view lights up in a browser. No fades: looks
 // land at once.
+let demoLxOut: { usb: boolean; net: { id: string; kind: string; universe: number; target: string; on: boolean }[] } = { usb: true, net: [] };
 const demoLx = {
   defaults: new Array(512).fill(0) as number[],
   intensity: new Set<number>(),
@@ -835,8 +836,14 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
       demoLx.gm = Number(args?.grandMaster ?? 1);
       demoLx.blackout = !!args?.blackout;
       return out(null);
-    case "lighting_state":
-      return out({ status: { connected: true, port: "/dev/cu.usbserial-EN000000", error: null, framesSent: 0 }, frame: demoLxFrame(), grandMaster: demoLx.gm, blackout: demoLx.blackout });
+    case "lighting_set_outputs":
+      demoLxOut = { usb: args?.usb !== false, net: Array.isArray(args?.net) ? (args.net as { id: string; kind: string; universe: number; target: string; on: boolean }[]) : [] };
+      return out(null);
+    case "lighting_state": {
+      // A stand-in: the USB box and every network output answer.
+      const net = demoLxOut.net.map((n) => ({ id: n.id, ok: n.on, error: null, packets: 1, to: n.target || (n.kind === "sacn" ? `239.255.${n.universe >> 8}.${n.universe & 255}:5568` : "255.255.255.255:6454") }));
+      return out({ status: { connected: demoLxOut.usb, port: demoLxOut.usb ? "/dev/cu.usbserial-EN000000" : null, error: demoLxOut.usb ? null : "The USB box is turned off in Setup", framesSent: 0, usbOn: demoLxOut.usb, net }, frame: demoLxFrame(), grandMaster: demoLx.gm, blackout: demoLx.blackout });
+    }
   }
 
   // Modelled reads win over every pattern below.

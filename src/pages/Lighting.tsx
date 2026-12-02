@@ -15,6 +15,7 @@ import { AimDial } from "./lighting/AimDial";
 import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
 import { AddLights } from "./lighting/AddLights";
+import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
@@ -51,9 +52,9 @@ export function LightingPage() {
           ))}
         </nav>
         <div className="lx-spacer" />
-        <span className={`lx-status ${st?.connected ? "good" : "warn"}`}>
+        <span className={`lx-status ${outputLive(st) ? "good" : "warn"}`}>
           <span className="lx-dot" />
-          {st?.connected ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : "No DMX box"}
+          {outputLive(st) ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : show.output.net.length ? "Not reaching the lights" : "No DMX box"}
         </span>
       </header>
       {mode === "run" && <Run />}
@@ -1051,8 +1052,7 @@ function MoversPanel() {
 
 function Setup() {
   const L = useLighting();
-  const { show, snapshot } = L;
-  const st = snapshot?.status;
+  const { show } = L;
   const [problems, setProblems] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState("");
@@ -1220,16 +1220,8 @@ function Setup() {
       </div>
 
       <div className="lx-setup-side">
+        <OutputsPanel />
         <section className="lx-panel">
-          <span className="lx-cap">DMX box</span>
-          <div className="lx-box">
-            <span className={`lx-dot ${st?.connected ? "good" : "warn"}`} />
-            <span>
-              <span className="lx-strong">{st?.connected ? "Enttec DMX USB Pro" : "Not connected"}</span>
-              <span className="lx-muted">{st?.connected ? "Connected · sending 40 times a second" : st?.error ?? "Plug it into this computer"}</span>
-            </span>
-          </div>
-          <span className="lx-muted">If the box is unplugged, ProDeck keeps the looks and picks it up again as soon as it's back.</span>
           <div className="lx-row">
             <span>
               <span className="lx-strong">Lights go dark when ProDeck quits</span>

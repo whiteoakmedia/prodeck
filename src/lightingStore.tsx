@@ -11,6 +11,7 @@ import {
   lightingGo,
   lightingSetMaster,
   lightingSetQuit,
+  lightingSetOutputs,
   lightingSetPatch,
   lightingSetPlayback,
   lightingSetProgrammer,
@@ -253,6 +254,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (IS_WEB) return;
     lightingSetQuit(show.quitDark).catch(() => {});
   }, [show.quitDark]);
+
+  useEffect(() => {
+    if (IS_WEB) return;
+    lightingSetOutputs(show.output.usb, show.output.net).catch(() => {});
+  }, [show.output]);
 
   // Build: the programmer sits over the stage while editing.
   const progFrame = useRef(0);

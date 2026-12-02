@@ -2,6 +2,7 @@ mod ahmap;
 mod audio;
 mod avantis;
 mod lighting;
+mod lighting_net;
 mod beat;
 mod rig;
 mod speech;
@@ -546,6 +547,7 @@ pub fn run() {
             backup::backup_export,
             backup::backup_import,
             lighting::lighting_set_quit,
+            lighting::lighting_set_outputs,
             lighting::lighting_lightkey_projects,
             lighting::lighting_read_lightkey,
         ])

@@ -410,3 +410,10 @@
 .lx-add-grid { display: grid; grid-template-columns: 120px 140px minmax(0, 1fr); gap: 10px; }
 .lx-add-field { display: flex; flex-direction: column; gap: 6px; }
 .lx-fx-remove { padding: 0 10px; font-size: 13px; }
+.lx-dot.off { background: #3a4a5e; box-shadow: none; }
+.lx-net { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--lx-ground); }
+.lx-net-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lx-net-fields label { display: inline-flex; align-items: center; gap: 6px; }
+.lx-net-target { flex: 1; min-width: 160px; }
+.lx-net-target .lx-input { flex: 1; height: 34px; }
+.lx-net-add { justify-content: flex-start; }
