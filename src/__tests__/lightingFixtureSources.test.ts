@@ -133,3 +133,21 @@ describe("free addresses", () => {
     expect(freeAddress([fx(1)], () => 512, 1)).toBe(0);
   });
 });
+
+import { runningDefault } from "../lib/lighting/fixtureSources";
+import { LIBRARY } from "../lib/lighting/library";
+import { patchInfo } from "../lib/lighting/dmx";
+
+describe("hazers that need their heater on", () => {
+  it("holds a control channel in its heater-on range", () => {
+    expect(runningDefault([{ from: 0, to: 50, label: "Idle" }, { from: 151, to: 200, label: "Heater off and shutdown" }, { from: 201, to: 255, label: "Heater on (normal operation)" }])).toBe(228);
+    expect(runningDefault([{ from: 0, to: 255, label: "No function" }])).toBeUndefined();
+  });
+
+  it("sends the Jem Compact Hazer Pro its heater on at rest, so turning haze on makes haze", () => {
+    const jem = LIBRARY.find((p) => p.id === "martin/jem-compact-hazer-pro")!;
+    const info = patchInfo([{ id: "h", name: "Hazer", profileId: jem.id, mode: "Mode 1", universe: 1, address: 100, x: 0, y: 0 }], () => jem.modes[0]);
+    expect(info.defaults[99]).toBe(0);
+    expect(info.defaults[101]).toBeGreaterThanOrEqual(201);
+  });
+});

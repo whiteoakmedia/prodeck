@@ -460,8 +460,21 @@ function Build() {
     setTrigger(editing?.trigger ?? { kind: "tap" });
     setNote("");
   }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Leaving Build takes the programmer off the stage.
-  useEffect(() => () => L.cancelEdit(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving Build takes the programmer off the stage, and the stage goes
+  // back to the look that was playing. During a service Build starts in
+  // Preview only, so opening it can't change the room.
+  const [autoPreview, setAutoPreview] = useState(false);
+  useEffect(() => {
+    if (L.inService && L.buildMode === "live") {
+      L.setBuildMode("preview");
+      setAutoPreview(true);
+    }
+    L.setBuildOpen(true);
+    return () => {
+      L.setBuildOpen(false);
+      L.cancelEdit();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const first = selected.length ? programmer[selected[0]] : undefined;
   const level = first?.intensity ?? 0;
@@ -480,6 +493,9 @@ function Build() {
             <button className="lx-looklist-pick" aria-current={l.id === editingId} onClick={() => L.editLook(l.id)}>
               <span className="lx-sw" style={{ background: lookPreview(l) }} />
               {l.name}
+            </button>
+            <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
+              ⧉
             </button>
             <span className="lx-order">
               <button aria-label={`Move ${l.name} earlier`} disabled={i === 0} onClick={() => L.moveLook(l.id, -1)}>
@@ -512,7 +528,21 @@ function Build() {
             None
           </button>
         </div>
-        <div className="lx-stage-card">{pickOn === "room" ? <PlanView mode="pick" maxHeight={480} /> : <StageView mode="pick" height={480} />}</div>
+        <div className="lx-buildmode">
+          <div className="lx-seg small" role="group" aria-label="What Build does to the stage">
+            <button className={L.buildMode === "live" ? "on" : ""} aria-pressed={L.buildMode === "live"} onClick={() => L.setBuildMode("live")}>
+              Live
+            </button>
+            <button className={L.buildMode === "preview" ? "on" : ""} aria-pressed={L.buildMode === "preview"} onClick={() => L.setBuildMode("preview")}>
+              Preview only
+            </button>
+          </div>
+          <span className="lx-muted">
+            {L.buildMode === "live" ? "The stage shows only this look, from black, as it will play." : "The stage isn't touched. This picture shows the look; effects play once it's live."}
+            {autoPreview && " A service is on, so Build started in Preview only."}
+          </span>
+        </div>
+        <div className={`lx-stage-card${L.buildMode === "preview" ? " preview" : ""}`}>{pickOn === "room" ? <PlanView mode="pick" maxHeight={480} frame={L.previewFrame} /> : <StageView mode="pick" height={480} frame={L.previewFrame} />}</div>
         <div className="lx-row">
           <span className="lx-muted">{selected.length ? `${selected.length} lights picked. Changes show on stage as you make them.` : pickOn === "room" ? "Tap lights on the plan, or drag across the floor to pick several." : "Pick lights with the buttons above, or tap them on the stage."}</span>
           {show.fixtures.some((f) => f.plan) && (
@@ -1149,14 +1179,17 @@ function Setup() {
   const [pin, setPin] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
-  const types = new Map<string, { model: string; maker: string; mode: string; count: number; kind: string }>();
+  const types = new Map<string, { key: string; model: string; maker: string; mode: string; count: number; kind: string; ids: string[]; names: string[] }>();
   for (const f of show.fixtures) {
     const p = profileOf(f);
     const key = `${f.profileId}|${f.mode}`;
-    const t = types.get(key) ?? { model: p?.model ?? f.profileId, maker: p?.maker ?? "", mode: f.mode, count: 0, kind: moves(f) ? "mover" : kindOf(f) };
+    const t = types.get(key) ?? { key, model: p?.model ?? f.profileId, maker: p?.maker ?? "", mode: f.mode, count: 0, kind: moves(f) ? "mover" : kindOf(f), ids: [], names: [] };
     t.count++;
+    t.ids.push(f.id);
+    t.names.push(f.name);
     types.set(key, t);
   }
+  const [retype, setRetype] = useState<{ key: string; ids: string[]; name: string } | null>(null);
   const used = show.fixtures.reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0);
 
   return (
@@ -1202,6 +1235,16 @@ function Setup() {
               />
             </div>
           </div>
+          {retype && (
+            <AddLights
+              key={retype.key}
+              replace={{ ids: retype.ids, name: retype.name }}
+              onDone={(m) => {
+                setNote(m);
+                setRetype(null);
+              }}
+            />
+          )}
           {adding && (
             <AddLights
               onDone={(m) => {
@@ -1244,7 +1287,12 @@ function Setup() {
                         {t.maker} · {t.mode}
                       </span>
                     </span>
-                    <span className="lx-num big">{t.count}</span>
+                    <span className="lx-type-end">
+                      <span className="lx-num big">{t.count}</span>
+                      <button className="lx-link" onClick={() => setRetype(retype?.key === t.key ? null : { key: t.key, ids: t.ids, name: t.count === 1 ? t.names[0] : `the ${t.count} ${t.model}` })}>
+                        Change
+                      </button>
+                    </span>
                   </div>
                 ))}
               {show.fixtures.length === 0 && !adding && <p className="lx-empty">Add your lights by searching for them, or import a patch list (the tab or comma separated list most lighting apps export).</p>}

@@ -3,6 +3,19 @@
 // at most 45 minutes. Pure, so it's tested without a hazer.
 
 import type { HazeTime } from "./show";
+import type { ChannelDef } from "./types";
+
+/** A haze or fog channel that only switches (its capabilities name an "On"
+ *  range): it gets that, not a level. Some DMX interfaces, like Pea Soup's,
+ *  treat anything short of full as off. */
+export const switchesOnly = (c: ChannelDef) => !!c.capabilities?.some((x) => /^on\b/i.test(x.label));
+
+/** What a hazer's haze or fog channel gets: off, its "On" value, or the level. */
+export function hazeValue(c: ChannelDef, on: boolean, level: number): number {
+  if (!on) return 0;
+  const onCap = c.capabilities?.find((x) => /^on\b/i.test(x.label));
+  return onCap ? onCap.to : Math.round(Math.max(0, Math.min(1, level)) * 255);
+}
 
 /** Turned on by hand, it goes off by itself after this long. */
 export const HAZE_MANUAL_MS = 45 * 60_000;

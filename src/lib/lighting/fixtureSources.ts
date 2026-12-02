@@ -62,6 +62,13 @@ function attrFromName(name: string, fallback: Attr): Attr {
 
 const FINE: Partial<Record<Attr, Attr>> = { pan: "panFine", tilt: "tiltFine" };
 
+/** Where a hazer's or fogger's control channel must sit to make anything:
+ *  its "heater on" or "normal operation" range. Undefined when it has none. */
+export function runningDefault(caps: Capability[]): number | undefined {
+  const c = caps.find((x) => /heater on|heat on|heating on|normal operation|normal mode|dmx mode|fog on|enable/i.test(x.label) && !/off|shut/i.test(x.label));
+  return c ? Math.round((c.from + c.to) / 2) : undefined;
+}
+
 // ------------------------------------------------------- Open Fixture Library
 
 type OflCap = {
@@ -177,6 +184,7 @@ export function oflToProfile(raw: unknown, maker: string): FixtureProfile {
     let def = pct(ch.defaultValue);
     if (def === undefined && attr === "shutter") def = capabilities.find((c) => /open/i.test(c.label))?.from;
     if (def === undefined && (attr === "pan" || attr === "tilt")) def = 128;
+    if (def === undefined && (attr === "control" || attr === "other")) def = runningDefault(capabilities);
     defs.set(name, { name, attr, ...(def !== undefined ? { default: Math.max(0, Math.min(255, def)) } : {}), ...(capabilities.length > 1 ? { capabilities } : {}) });
     for (const alias of ch.fineChannelAliases ?? []) defs.set(alias, { name: alias, attr: FINE[attr] ?? "other" });
   }
@@ -267,6 +275,7 @@ export function qxfToProfile(xml: string): FixtureProfile {
     let def: number | undefined;
     if (attr === "shutter") def = capabilities.find((c) => /open/i.test(c.label))?.from;
     if (attr === "pan" || attr === "tilt") def = 128;
+    if (def === undefined && (attr === "control" || attr === "other")) def = runningDefault(capabilities);
     defs.set(name, { name, attr, ...(def !== undefined ? { default: def } : {}), ...(capabilities.length > 1 ? { capabilities } : {}) });
   }
   const modes: FixtureMode[] = kids(root, "Mode").map((m) => {

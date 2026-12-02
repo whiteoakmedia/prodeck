@@ -43,6 +43,20 @@ const genericParRgbw: FixtureProfile = {
   modes: [{ name: "Mode 1", channels: [ch("Red", "red"), ch("Green", "green"), ch("Blue", "blue"), ch("White", "white")] }],
 };
 
+// Pea Soup Phantom Hazer (PS48DMX, PS49DMX) through Pea Soup's DMX-R
+// interface: operating instructions, DMX section. One channel, and only
+// full or nothing: "always give either full 100% or 0% and not any level
+// in between". The heater runs whenever the hazer is powered; haze comes
+// once its Ready light is on, about 5 minutes after power up.
+const peaSoupPhantom: FixtureProfile = {
+  id: "pea-soup/phantom-hazer-dmx",
+  maker: "Pea Soup",
+  model: "Phantom Hazer (DMX)",
+  kind: "haze",
+  modes: [{ name: "DMX-R", channels: [ch("Haze", "haze", { capabilities: [cap(0, 254, "Off"), cap(255, 255, "On")] })] }],
+  source: "https://www.manualslib.com/manual/4388185/Pea-Soup-Ps49dmx.html?page=12",
+};
+
 const genericFog: FixtureProfile = {
   id: "generic/fog-machine",
   maker: "Generic",
@@ -741,7 +755,10 @@ const jemCompactHazerPro: FixtureProfile = {
       channels: [
         ch("Haze output level", "haze", { capabilities: pctSteps("Haze") }),
         ch("Fan output level", "fan", { capabilities: pctSteps("Fan") }),
+        // Held at "Heater on" all the time: in the idle range the heater is
+        // off and the hazer makes nothing, whatever the output level says.
         ch("Special functions", "control", {
+          default: 230,
           capabilities: [
             cap(0, 50, "Idle range"),
             cap(51, 100, "Prime (hold 5 s, runs once)"),
@@ -807,6 +824,7 @@ const coloriseZoom: FixtureProfile = {
 
 export const LIBRARY: FixtureProfile[] = [
   genericBulb,
+  peaSoupPhantom,
   etcSpotV,
   colorado1QuadTour,
   genericParRgbw,

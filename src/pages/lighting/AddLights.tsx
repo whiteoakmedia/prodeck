@@ -5,14 +5,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { modeOf, useLighting } from "../../lightingStore";
-import { allProfiles } from "../../lib/lighting/library";
+import { LIBRARY, allProfiles } from "../../lib/lighting/library";
 import { fetchProfile, fixtureIndex, searchIndex, SOURCE_NAMES, type IndexEntry } from "../../lib/lighting/fixtureSources";
 import { freeAddress } from "../../lib/lighting/show";
 import type { FixtureProfile } from "../../lib/lighting/types";
 
 type Hit = { kind: "have"; profile: FixtureProfile } | { kind: "find"; entry: IndexEntry };
 
-export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
+/** With `replace`, the picked light type is used for those lights instead
+ *  of adding new ones: for a light patched as the wrong model. */
+export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; replace?: { ids: string[]; name: string } }) {
   const L = useLighting();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState<IndexEntry[] | null>(null);
@@ -73,6 +75,25 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
       })
     : undefined;
 
+  const swap = () => {
+    if (!profile || !replace) return;
+    if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
+    L.adoptProfile(replace.ids, profile, mode);
+    onDone(`${replace.name} ${replace.ids.length === 1 ? "is" : "are"} now ${profile.maker} ${profile.model} (${mode}). ${replace.ids.length === 1 ? "Its" : "Their"} address${replace.ids.length === 1 ? " stays" : "es stay"} the same.`);
+  };
+  const replaceClash = (() => {
+    if (!profile || !replace) return null;
+    const others = L.show.fixtures.filter((f) => !replace.ids.includes(f.id) && f.universe === 1);
+    for (const id of replace.ids) {
+      const f = L.show.fixtures.find((x) => x.id === id);
+      if (!f) continue;
+      const end = f.address + size - 1;
+      if (end > 512) return `${f.name} would run past channel 512.`;
+      const hit = others.find((o) => o.address <= end && o.address + (modeOf(o)?.channels.length ?? 1) - 1 >= f.address);
+      if (hit) return `${f.name} would overlap ${hit.name} (channels ${f.address} to ${end}).`;
+    }
+    return null;
+  })();
   const add = () => {
     if (!profile) return;
     if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
@@ -84,6 +105,7 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
     <div className="lx-add">
       {!profile ? (
         <>
+          {replace && <span className="lx-strong">What is {replace.name}, really?</span>}
           <input className="lx-input big" autoFocus placeholder="Search by maker or model, like Chauvet Rogue" aria-label="Search for a light" value={q} onChange={(e) => setQ(e.target.value)} />
           <span className="lx-muted">{index ? `${(index.length + allProfiles().length).toLocaleString()} lights to search, from ProDeck, the Open Fixture Library and the QLC+ library.` : "Loading the fixture list..."}</span>
           {busy && <span className="lx-muted">Getting that light's details...</span>}
@@ -97,7 +119,7 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
                   <span className="lx-muted">
                     {maker}
                     {type ? ` · ${type}` : ""}
-                    {src ? ` · ${src}` : " · in your show"}
+                    {src ? ` · ${src}` : h.kind === "have" && LIBRARY.some((p) => p.id === h.profile.id) ? " · built into ProDeck" : " · in your show"}
                   </span>
                 </button>
               );
@@ -112,7 +134,7 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
               <span className="lx-strong">{profile.model}</span>
               <span className="lx-muted">
                 {profile.maker}
-                {profile.source ? ` · ${profile.source}` : ""}
+                {profile.source && !/^https?:/.test(profile.source) ? ` · ${profile.source}` : ""}
               </span>
             </span>
             <button className="lx-link" onClick={() => setProfile(null)}>
@@ -131,11 +153,12 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
             >
               {profile.modes.map((m) => (
                 <option key={m.name} value={m.name}>
-                  {m.name} · {m.channels.length} channels
+                  {m.name} · {m.channels.length} {m.channels.length === 1 ? "channel" : "channels"}
                 </option>
               ))}
             </select>
           </label>
+          {!replace && (
           <div className="lx-add-grid">
             <label className="lx-add-field">
               <span className="lx-cap">How many</span>
@@ -150,6 +173,16 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
               <input className="lx-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Front wash" />
             </label>
           </div>
+          )}
+          {replace ? (
+            <>
+              <span className={replaceClash ? "lx-err" : "lx-muted"}>{replaceClash ?? `${size} ${size === 1 ? "channel" : "channels"}. ${replace.name} keep${replace.ids.length === 1 ? "s its" : " their"} address${replace.ids.length === 1 ? "" : "es"}, place on the plan and the looks that use ${replace.ids.length === 1 ? "it" : "them"}.`}</span>
+              <button className="lx-btn primary" disabled={!!replaceClash || !profile.modes.some((m) => m.name === mode)} onClick={swap}>
+                Use this for {replace.name}
+              </button>
+            </>
+          ) : (
+            <>
           <span className={last > 512 || clash ? "lx-err" : "lx-muted"}>
             {last > 512
               ? `That runs past channel 512. Use fewer lights or an earlier address.`
@@ -162,6 +195,8 @@ export function AddLights({ onDone }: { onDone: (msg: string) => void }) {
           <button className="lx-btn primary" disabled={last > 512 || !!clash || !profile.modes.some((m) => m.name === mode)} onClick={add}>
             Add {count === 1 ? "this light" : `${count} lights`}
           </button>
+            </>
+          )}
         </div>
       )}
     </div>

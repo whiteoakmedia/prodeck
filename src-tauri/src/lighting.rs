@@ -61,6 +61,18 @@ pub enum EffectKind {
     Flicker,
     /// Flashes, never faster than STROBE_MAX_HZ.
     Strobe,
+    /// A chase that runs across and back.
+    Bounce,
+    /// Random lights twinkle.
+    Sparkle,
+    /// Random bright flashes, never more than STROBE_MAX_HZ on a light.
+    Lightning,
+    /// Colour snaps round the wheel in six steps.
+    ColourJump,
+    /// Moving lights trace a figure eight.
+    FigureEight,
+    /// Moving lights tilt up and down.
+    Nod,
 }
 
 /// Strobes never flash faster than this, whatever the speed asks for.
@@ -130,6 +142,9 @@ pub struct Engine {
     /// as long as it has power, so without this the rig stays frozen.
     release: bool,
     released: bool,
+    /// Build's Live mode: only the look being built goes out (the programmer
+    /// and its effects, over the defaults), starting from black.
+    solo: bool,
     /// Where the universe goes besides (or instead of) the USB box.
     usb_on: bool,
     net: Vec<crate::lighting_net::NetOutput>,
@@ -170,6 +185,7 @@ impl Default for Engine {
             status: OutStatus { usb_on: true, ..OutStatus::default() },
             release: false,
             released: false,
+            solo: false,
             usb_on: true,
             net: Vec::new(),
             quit_dark: true,
@@ -216,7 +232,7 @@ impl Engine {
 
     pub fn compose_at(&self, now: Instant) -> [u8; UNIVERSE] {
         let mut out = self.defaults;
-        let scene = self.scene_values(now);
+        let scene = if self.solo { HashMap::new() } else { self.scene_values(now) };
         for (&ch, &v) in &scene {
             out[ch as usize - 1] = v;
         }
@@ -230,8 +246,9 @@ impl Engine {
                 htp_set[i] = true;
             }
         }
-        for pb in self.playbacks.values() {
-            if pb.level <= 0.0 {
+        for (id, pb) in &self.playbacks {
+            // Solo keeps only the hazer running.
+            if pb.level <= 0.0 || (self.solo && id != "haze") {
                 continue;
             }
             for (&ch, &v) in &pb.values {
@@ -264,6 +281,9 @@ impl Engine {
             }
         }
         for r in &self.effects {
+            if self.solo && !r.spec.id.starts_with("edit:") {
+                continue;
+            }
             apply_effect(&mut out, &r.spec, now.duration_since(r.started).as_secs_f32());
         }
         let gm = if self.blackout { 0.0 } else { self.grand_master.clamp(0.0, 1.0) };
@@ -367,6 +387,51 @@ pub fn apply_effect(out: &mut [u8; UNIVERSE], e: &EffectSpec, t: f32) {
                             out[ch as usize - 1] = (c[k] * peak).round() as u8;
                         }
                     }
+                }
+            }
+            EffectKind::Bounce => {
+                // The lit spot runs 0 to n-1 and back once a cycle.
+                let tri = 1.0 - (2.0 * base.rem_euclid(1.0) - 1.0).abs();
+                let at = tri * (n - 1.0);
+                dim_by(out, if (i as f32 - at).abs() < 0.6 { 1.0 } else { 1.0 - size });
+            }
+            EffectKind::Sparkle => {
+                // Eight chances a cycle; about one light in four is lit.
+                let step = (base * 8.0).max(0.0) as u64;
+                dim_by(out, if noise(i * 31 + 7, step) > 0.75 { 1.0 } else { 1.0 - size });
+            }
+            EffectKind::Lightning => {
+                // At most STROBE_MAX_HZ chances a second, flashing for the
+                // first part of the chance.
+                let x = t * STROBE_MAX_HZ;
+                let step = x.max(0.0) as u64;
+                let flash = noise(i * 17 + 3, step) > 0.82 && x.fract() < 0.35;
+                dim_by(out, if flash { 1.0 } else { 1.0 - size });
+            }
+            EffectKind::ColourJump => {
+                if let Some([r, g, b]) = m.rgb {
+                    if valid(r) && valid(g) && valid(b) {
+                        let peak = out[r as usize - 1].max(out[g as usize - 1]).max(out[b as usize - 1]) as f32;
+                        let peak = if peak > 0.0 { peak } else { 255.0 * size };
+                        let c = hue_rgb((phase * 6.0).floor() / 6.0);
+                        for (k, ch) in [r, g, b].into_iter().enumerate() {
+                            out[ch as usize - 1] = (c[k] * peak).round() as u8;
+                        }
+                    }
+                }
+            }
+            EffectKind::FigureEight | EffectKind::Nod => {
+                let a = std::f32::consts::TAU * phase;
+                if e.kind == EffectKind::FigureEight {
+                    if let Some(pan) = m.pan.filter(|p| valid(p.0) && p.1.map(valid).unwrap_or(true)) {
+                        let centre = get16(out, pan);
+                        set16(out, pan, centre + size * 0.2 * a.sin());
+                    }
+                }
+                if let Some(tilt) = m.tilt.filter(|p| valid(p.0) && p.1.map(valid).unwrap_or(true)) {
+                    let centre = get16(out, tilt);
+                    let swing = if e.kind == EffectKind::FigureEight { (2.0 * a).sin() * 0.1 } else { a.sin() * 0.15 };
+                    set16(out, tilt, centre + size * swing);
                 }
             }
             EffectKind::Sweep | EffectKind::Circle => {
@@ -754,6 +819,12 @@ pub fn lighting_read_lightkey(path: String) -> Result<tauri::ipc::Response, Stri
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// Build's Live mode: only the look being built goes out, from black.
+#[tauri::command]
+pub fn lighting_set_solo(on: bool, state: tauri::State<'_, LightingState>) {
+    state.lock().unwrap_or_else(|p| p.into_inner()).solo = on;
+}
+
 /// Where the universe goes: the USB box (on or off) and network outputs.
 #[tauri::command]
 pub fn lighting_set_outputs(usb: bool, net: Vec<crate::lighting_net::NetOutput>, state: tauri::State<'_, LightingState>) {
@@ -994,6 +1065,47 @@ mod tests {
         apply_playback(&mut e, "a", 0.0, None);
         apply_playback(&mut e, "a", 0.6, None);
         assert_eq!(e.compose()[4], 10, "raising a again makes it newest");
+    }
+
+    #[test]
+    fn solo_shows_only_the_look_being_built() {
+        let mut e = engine();
+        apply_scene(&mut e, vec![(1, 255), (2, 255)], 0.0, Instant::now());
+        apply_playback(&mut e, "haze", 1.0, Some(vec![(3, 100)]));
+        apply_playback(&mut e, "sched:x", 1.0, Some(vec![(4, 200)]));
+        e.programmer = [(2u16, 50u8)].into_iter().collect();
+        e.solo = true;
+        let f = e.compose();
+        assert_eq!((f[0], f[1], f[2], f[3]), (0, 50, 100, 0), "scene and schedules gone, programmer and hazer stay");
+        e.solo = false;
+        assert_eq!(e.compose()[0], 255);
+    }
+
+    #[test]
+    fn new_effects_stay_in_range_and_lightning_respects_the_cap() {
+        let members = (0..6u16).map(|i| Member { dim: vec![i + 1], rgb: None, pan: None, tilt: None }).collect::<Vec<_>>();
+        for kind in [EffectKind::Bounce, EffectKind::Sparkle, EffectKind::Lightning] {
+            let spec = EffectSpec { id: "x".into(), kind, bpm: 120.0, beats: 4.0, size: 1.0, spread: 0.5, members: members.clone() };
+            let mut lit_changes = 0;
+            let mut prev = [0u8; 6];
+            for k in 0..300 {
+                let mut out = [255u8; UNIVERSE];
+                apply_effect(&mut out, &spec, k as f32 / 30.0);
+                let now: [u8; 6] = out[0..6].try_into().unwrap();
+                if kind == EffectKind::Lightning {
+                    for j in 0..6 {
+                        if now[j] == 255 && prev[j] != 255 {
+                            lit_changes += 1;
+                        }
+                    }
+                }
+                prev = now;
+            }
+            if kind == EffectKind::Lightning {
+                // 10 seconds, 6 lights: never more than 3 flashes a second each.
+                assert!(lit_changes <= 6 * 30, "{lit_changes} flashes");
+            }
+        }
     }
 
     #[test]

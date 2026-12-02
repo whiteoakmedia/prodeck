@@ -1874,6 +1874,8 @@ export const lightingSetPlayback = (id: string, level: number, values?: [number,
 export const lightingRemovePlayback = (id: string) => invoke<void>("lighting_remove_playback", { id });
 export const lightingSetMaster = (grandMaster: number, blackout: boolean) =>
   invoke<void>("lighting_set_master", { grandMaster, blackout });
+/** Build's Live mode: only the look being built goes out, from black. */
+export const lightingSetSolo = (on: boolean) => invoke<void>("lighting_set_solo", { on });
 /** Where the universe goes: the USB box and network outputs. */
 export const lightingSetOutputs = (usb: boolean, net: NetOutput[]) => invoke<void>("lighting_set_outputs", { usb, net });
 /** What the lights do when ProDeck quits: go dark, or stay as they are. */

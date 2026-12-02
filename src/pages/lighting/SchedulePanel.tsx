@@ -3,7 +3,8 @@
 // editor that only shows what that entry needs.
 
 import { useState } from "react";
-import { useLighting } from "../../lightingStore";
+import { kindOf, modeOf, useLighting } from "../../lightingStore";
+import { switchesOnly } from "../../lib/lighting/haze";
 import { usePco } from "../../pcoStore";
 import { DAY_SHORT, describeWhen, isStretch, nextStart, type ScheduleItem, type ScheduleWhat, type ScheduleWhen } from "../../lib/lighting/schedule";
 import type { Show } from "../../lib/lighting/show";
@@ -116,6 +117,12 @@ export function SchedulePanel() {
         <label htmlFor="lx-hl">Hazer output</label>
         <input id="lx-hl" type="range" min={5} max={100} value={Math.round(show.haze.level * 100)} onChange={(e) => L.updateShow((s) => ({ ...s, haze: { ...s.haze, level: Number(e.target.value) / 100 } }))} />
       </div>
+      {(() => {
+        const chans = show.fixtures
+          .filter((f) => kindOf(f) === "haze")
+          .flatMap((f) => modeOf(f)?.channels.filter((c) => c.attr === "haze") ?? []);
+        return chans.length > 0 && chans.every(switchesOnly) ? <span className="lx-muted">Your hazer only switches fully on or off, so it always runs at full when it's on.</span> : null;
+      })()}
       <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes.</span>
     </section>
   );

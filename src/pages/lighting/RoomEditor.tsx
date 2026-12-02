@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { kindOf, modeOf, moves, profileOf, useLighting } from "../../lightingStore";
 import { PlanView, onFloor } from "./PlanView";
+import { AddLights } from "./AddLights";
 import { lineUp, mirrorPositions, newThing, spaceEvenly, stageFront, type Pos } from "../../lib/lighting/plan";
 import { PEOPLE, type PersonKind, type Room } from "../../lib/lighting/show";
 import { turnOf } from "../../lib/lighting/aim";
@@ -23,6 +24,7 @@ export function RoomEditor() {
   const [placing, setPlacing] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
   const [projects, setProjects] = useState<LightkeyFile[] | null>(null);
+  const [retype, setRetype] = useState<string | null>(null);
   const history = useRef<Snapshot[]>([]);
   const [, bump] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -343,6 +345,9 @@ export function RoomEditor() {
             <button className="lx-link" onClick={() => apply({ [one.id]: null })}>
               Take it off the plan
             </button>
+            <button className="lx-link" onClick={() => setRetype(retype === one.id ? null : one.id)}>
+              Change what it is
+            </button>
             <button
               className="lx-link danger"
               onClick={async () => {
@@ -364,6 +369,16 @@ export function RoomEditor() {
         )}
       </div>
 
+      {retype && one && retype === one.id && (
+        <AddLights
+          key={retype}
+          replace={{ ids: [one.id], name: one.name }}
+          onDone={(m) => {
+            setMsg(m);
+            setRetype(null);
+          }}
+        />
+      )}
       {!thing && <DimmingRow ids={selFx.filter((f) => modeOf(f)?.channels.some((c) => c.attr === "intensity")).map((f) => f.id)} onCommit={commit} />}
 
       {unplaced.length > 0 && (

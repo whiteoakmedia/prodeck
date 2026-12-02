@@ -7,15 +7,21 @@
 import type { FixtureMode, PatchedFixture } from "./types";
 import { hasDimmer } from "./dmx";
 
-export type EffectKind = "pulse" | "chase" | "rainbow" | "sweep" | "circle" | "flicker" | "strobe";
+export type EffectKind = "pulse" | "chase" | "bounce" | "sparkle" | "rainbow" | "colourJump" | "sweep" | "circle" | "figureEight" | "nod" | "flicker" | "lightning" | "strobe";
 
 export const EFFECTS: { kind: EffectKind; name: string; what: string; moving?: boolean; colour?: boolean }[] = [
   { kind: "pulse", name: "Pulse", what: "Brightness breathes" },
   { kind: "chase", name: "Chase", what: "One after another" },
+  { kind: "bounce", name: "Bounce", what: "A chase across and back" },
+  { kind: "sparkle", name: "Sparkle", what: "Random lights twinkle" },
   { kind: "rainbow", name: "Rainbow", what: "Colour travels across", colour: true },
+  { kind: "colourJump", name: "Colour jump", what: "Colours snap round the wheel", colour: true },
   { kind: "sweep", name: "Sweep", what: "Movers swing side to side", moving: true },
   { kind: "circle", name: "Circle", what: "Movers trace a circle", moving: true },
+  { kind: "figureEight", name: "Figure eight", what: "Movers trace an eight", moving: true },
+  { kind: "nod", name: "Nod", what: "Movers tilt up and down", moving: true },
   { kind: "flicker", name: "Flicker", what: "Like candles" },
+  { kind: "lightning", name: "Lightning", what: "Random flashes, 3 a second at most" },
   { kind: "strobe", name: "Strobe", what: "Flashes, 3 a second at most" },
 ];
 
@@ -40,10 +46,16 @@ export function newEffect(kind: EffectKind, fixtureIds: string[]): LookEffect {
     // beats, size, spread
     pulse: [4, 0.7, 0.5],
     chase: [4, 1, 1],
+    bounce: [4, 1, 0],
+    sparkle: [4, 0.8, 0],
     rainbow: [16, 1, 0.6],
+    colourJump: [8, 1, 0.5],
     sweep: [8, 0.6, 0.35],
     circle: [8, 0.6, 0.5],
+    figureEight: [16, 0.6, 0.25],
+    nod: [8, 0.6, 0.3],
     flicker: [1, 0.6, 0],
+    lightning: [1, 1, 0],
     strobe: [1, 1, 0],
   };
   const [beats, size, spread] = d[kind];

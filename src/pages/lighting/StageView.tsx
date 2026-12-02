@@ -10,10 +10,10 @@ import { ROW_Y, frontOf } from "../../lib/lighting/show";
 import { onFloor } from "./PlanView";
 import { dmxToAim, mountOf } from "../../lib/lighting/aim";
 
-export function StageView({ mode, height = 500, children }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode }) {
+export function StageView({ mode, height = 500, children, frame: frameIn }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode; /** Draw this instead of what's going out (Build's Preview only). */ frame?: number[] | null }) {
   const { show, snapshot, selected, setSelected, watchOutput, programmer } = useLighting();
   useEffect(() => watchOutput(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const frame = snapshot?.frame ?? [];
+  const frame = frameIn ?? snapshot?.frame ?? [];
 
   // Lights placed on Setup's room plan show where they really hang.
   const looks = show.fixtures.map((f) => ({ f, pos: frontOf(f, show.room, onFloor(f)), look: lookFromFrame(f, modeOf(f), frame), kind: kindOf(f), mover: moves(f) }));

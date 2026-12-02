@@ -12,6 +12,7 @@ import {
   lightingSetMaster,
   lightingSetQuit,
   lightingSetOutputs,
+  lightingSetSolo,
   lightingSetPatch,
   lightingSetPlayback,
   lightingRemovePlayback,
@@ -29,7 +30,7 @@ import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readSh
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
-import { hazeNow } from "./lib/lighting/haze";
+import { hazeNow, hazeValue } from "./lib/lighting/haze";
 import { firedBetween, nextStart, runningNow, type ScheduleItem } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
@@ -127,6 +128,16 @@ interface LightingStore {
   editingId: string | null;
   /** Start editing a look (null = a new one): its values go live on stage. */
   editLook: (id: string | null) => void;
+  /** A copy of a look, right after it, opened for editing. */
+  duplicateLook: (id: string) => void;
+  buildMode: "live" | "preview";
+  setBuildMode: (m: "live" | "preview") => void;
+  /** Build tells the store it's open, for Live's from-black stage. */
+  setBuildOpen: (open: boolean) => void;
+  /** In Preview only: the look being built, as it would go out. */
+  previewFrame: number[] | null;
+  /** A service is on now (Planning Center live, or inside a service time). */
+  inService: boolean;
   saveLook: (fields: Pick<Look, "name" | "category" | "fade" | "trigger">) => Look | null;
   /** Effects in the look being built, running live on stage. */
   editEffects: LookEffect[];
@@ -194,6 +205,25 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   };
   const [programmer, setProgrammer] = useState<Record<string, FixtureValues>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Build's stage mode: Live shows only the look being built, from black;
+  // Preview only leaves the stage alone and draws the look on screen.
+  const [buildOpen, setBuildOpen] = useState(false);
+  const [buildMode, setBuildModeState] = useState<"live" | "preview">(() => {
+    try {
+      return localStorage.getItem("lx-build-mode") === "preview" ? "preview" : "live";
+    } catch {
+      return "live";
+    }
+  });
+  const setBuildMode = (m: "live" | "preview") => {
+    setBuildModeState(m);
+    try {
+      localStorage.setItem("lx-build-mode", m);
+    } catch {
+      /* private window */
+    }
+  };
+  const previewing = buildOpen && buildMode === "preview";
   const [editEffects, setEditEffects] = useState<LookEffect[]>([]);
   const [taps, setTaps] = useState<number[]>([]);
   const [tapBpm, setTapBpm] = useState<number | null>(null);
@@ -279,9 +309,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (IS_WEB) return;
     cancelAnimationFrame(progFrame.current);
-    progFrame.current = requestAnimationFrame(() => lightingSetProgrammer(toChannels(programmer)).catch(() => {}));
+    progFrame.current = requestAnimationFrame(() => lightingSetProgrammer(previewing ? [] : toChannels(programmer)).catch(() => {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [programmer, byId]);
+  }, [programmer, byId, previewing]);
+  useEffect(() => {
+    if (IS_WEB) return;
+    lightingSetSolo(buildOpen && buildMode === "live").catch(() => {});
+  }, [buildOpen, buildMode]);
 
   // The schedule and the hazer, checked every 10 seconds.
   useEffect(() => {
@@ -350,7 +384,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       if (!m) continue;
       const raw: Record<number, number> = {};
       m.channels.forEach((c, i) => {
-        if (c.attr === "haze" || c.attr === "fog") raw[i + 1] = hz.on ? show.haze.level * 255 : 0;
+        if (c.attr === "haze" || c.attr === "fog") raw[i + 1] = hazeValue(c, hz.on, show.haze.level);
         if (c.attr === "fan") raw[i + 1] = hz.on ? 128 : 0;
       });
       vals[f.id] = { raw };
@@ -393,9 +427,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   // Build's effects preview live on stage.
   useEffect(() => {
     if (IS_WEB) return;
-    lightingSetEffects("edit:", toEngine(editEffects, byId, modeOf, tempo.bpm, "edit:")).catch(() => {});
+    lightingSetEffects("edit:", previewing ? [] : toEngine(editEffects, byId, modeOf, tempo.bpm, "edit:")).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editEffects, byId, tempo.bpm]);
+  }, [editEffects, byId, tempo.bpm, previewing]);
 
   const setFor = (ids: string[], v: FixtureValues) =>
     setProgrammer((p) => {
@@ -418,6 +452,49 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (!IS_WEB) lightingGo(toChannels(look.values), look.fade).catch(() => {});
     sendLookEffects(look);
   };
+
+  // House up, everything else down: the room left the same way every time.
+  const houseUpNow = (fade: number) => {
+    const house = new Set(showRef.current.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
+    const vals: Record<string, FixtureValues> = {};
+    for (const f of showRef.current.fixtures) vals[f.id] = { intensity: house.has(f.id) ? 1 : 0 };
+    setCurrentId(null);
+    setHouseUp(true);
+    setBlackout(false);
+    if (!IS_WEB) lightingGo(toChannels(vals), fade).catch(() => {});
+    sendLookEffects(null);
+  };
+
+  // Come back as we were. ProDeck remembers what's on stage on this
+  // computer; after a crash, an update or a restart it puts it back (if it
+  // was in the last 12 hours) instead of leaving the room dark.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (IS_WEB || !loaded || restored.current) return;
+    restored.current = true;
+    let last: { lookId: string | null; houseUp: boolean; blackout: boolean; at: number } | null = null;
+    try {
+      last = JSON.parse(localStorage.getItem("lx-live") ?? "null");
+    } catch {
+      last = null;
+    }
+    if (!last || Date.now() - last.at > 12 * 60 * 60_000) return;
+    const t = setTimeout(() => {
+      if (last!.houseUp) houseUpNow(2);
+      else if (last!.lookId && showRef.current.looks.some((l) => l.id === last!.lookId)) go(last!.lookId, "auto");
+      if (last!.blackout) setBlackout(true);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+  useEffect(() => {
+    if (IS_WEB || !loaded || !restored.current) return;
+    try {
+      localStorage.setItem("lx-live", JSON.stringify({ lookId: currentId, houseUp, blackout, at: Date.now() }));
+    } catch {
+      /* private window */
+    }
+  }, [currentId, houseUp, blackout, loaded]);
 
   // Follow the service: only looks linked to this item or slide play.
   const { status } = useProDeck();
@@ -468,16 +545,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     blackout,
     setBlackout,
     serviceOver: () => {
-      // House up, everything else down, haze off: the room left the same way every time.
-      const house = new Set(showRef.current.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
-      const vals: Record<string, FixtureValues> = {};
-      for (const f of showRef.current.fixtures) vals[f.id] = { intensity: house.has(f.id) ? 1 : 0 };
-      setCurrentId(null);
-      setHouseUp(true);
-      setBlackout(false);
+      houseUpNow(3);
       setHazeManualState({ on: false, since: Date.now() });
-      if (!IS_WEB) lightingGo(toChannels(vals), 3).catch(() => {});
-      sendLookEffects(null);
     },
     haze: { ...hz, present: hazers.length > 0 },
     setHazeManual: (on) => setHazeManualState({ on, since: Date.now() }),
@@ -534,6 +603,32 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         ),
       ),
     editingId,
+    duplicateLook: (id) => {
+      const src = showRef.current.looks.find((l) => l.id === id);
+      if (!src) return;
+      const copy: Look = { ...JSON.parse(JSON.stringify(src)), id: `look${Date.now()}`, name: `${src.name} copy`, trigger: { kind: "tap" } };
+      setShow((s) => {
+        const i = s.looks.findIndex((l) => l.id === id);
+        const looks = [...s.looks];
+        looks.splice(i + 1, 0, copy);
+        return { ...s, looks };
+      });
+      setEditingId(copy.id);
+      setSelected([]);
+      setProgrammer(JSON.parse(JSON.stringify(copy.values)));
+      setEditEffects(copy.effects.map((e) => ({ ...e })));
+    },
+    buildMode,
+    setBuildMode,
+    setBuildOpen,
+    previewFrame: previewing
+      ? (() => {
+          const f = patchInfo(show.fixtures, modeOf).defaults.slice();
+          for (const [ch, v] of toChannels(programmer)) if (ch >= 1 && ch <= 512) f[ch - 1] = v;
+          return f;
+        })()
+      : null,
+    inService: !!pco.liveItemId || services.some((x) => now >= x.start - 30 * 60_000 && now < x.end),
     editLook: (id) => {
       const look = id ? showRef.current.looks.find((l) => l.id === id) : null;
       setEditingId(id);

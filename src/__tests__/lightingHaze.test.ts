@@ -35,3 +35,22 @@ describe("hazer schedule", () => {
     expect(describeHaze(service)).toBe("20 minutes before each service until 15 after");
   });
 });
+
+import { hazeValue, switchesOnly } from "../lib/lighting/haze";
+import { LIBRARY } from "../lib/lighting/library";
+
+describe("hazers that only switch", () => {
+  const pea = LIBRARY.find((p) => p.id === "pea-soup/phantom-hazer-dmx")!.modes[0].channels[0];
+  const jem = LIBRARY.find((p) => p.id === "martin/jem-compact-hazer-pro")!.modes[0].channels[0];
+
+  it("sends a Pea Soup full on whatever the level, and nothing when off", () => {
+    expect(switchesOnly(pea)).toBe(true);
+    expect(hazeValue(pea, true, 0.25)).toBe(255);
+    expect(hazeValue(pea, false, 1)).toBe(0);
+  });
+
+  it("sends a hazer with an output level that level", () => {
+    expect(switchesOnly(jem)).toBe(false);
+    expect(hazeValue(jem, true, 0.25)).toBe(64);
+  });
+});

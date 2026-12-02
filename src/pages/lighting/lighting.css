@@ -453,3 +453,9 @@
 .lx-range { display: inline-flex; align-items: center; gap: 2px; }
 .lx-range .lx-input.tiny { width: 50px; margin-left: 0; text-align: right; }
 .lx-lightup { white-space: nowrap; font-size: 13px; }
+.lx-type-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; margin-left: auto; }
+.lx-type-end .lx-link { font-size: 12px; padding: 0; }
+.lx-buildmode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lx-stage-card.preview { box-shadow: inset 0 0 0 2px rgba(143, 179, 250, 0.45); }
+.lx-dup { width: 26px; height: 26px; border: none; border-radius: 7px; background: none; color: var(--lx-muted); cursor: pointer; font-size: 14px; }
+.lx-dup:hover { background: var(--lx-raised); color: var(--lx-ink); }

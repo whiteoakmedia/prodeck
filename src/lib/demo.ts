@@ -737,6 +737,7 @@ let settingsBase: Record<string, unknown> | null = null;
 // ProDeck Lighting in the demo: a small stand-in for the booth's engine
 // (lighting.rs), so the stage view lights up in a browser. No fades: looks
 // land at once.
+let demoLxSolo = false;
 let demoLxOut: { usb: boolean; net: { id: string; kind: string; universe: number; target: string; on: boolean }[] } = { usb: true, net: [] };
 const demoLx = {
   defaults: new Array(512).fill(0) as number[],
@@ -751,8 +752,9 @@ const demoLx = {
   effects: new Map<string, { started: number; spec: import("./lighting/effects").EngineEffect }>(),
 };
 // The engine's effects (lighting.rs apply_effect), close enough to watch.
-function demoLxEffects(f: number[], now: number) {
+function demoLxEffects(f: number[], now: number, solo = false) {
   for (const { started, spec: e } of demoLx.effects.values()) {
+    if (solo && !e.id.startsWith("edit:")) continue;
     const t = (now - started) / 1000;
     const n = Math.max(1, e.members.length);
     const cycle = (60 / Math.max(1, e.bpm)) * Math.max(0.25, e.beats);
@@ -767,18 +769,33 @@ function demoLxEffects(f: number[], now: number) {
           const hz = Math.min(1 / cycle, 3);
           return dim(((t * hz + (i / n) * e.spread) % 1) < 0.2 ? 1 : 1 - e.size);
         }
+        case "bounce": {
+          const tri = 1 - Math.abs(2 * ((((t / cycle) % 1) + 1) % 1) - 1);
+          return dim(Math.abs(i - tri * (n - 1)) < 0.6 ? 1 : 1 - e.size);
+        }
+        case "sparkle":
+          return dim(((Math.sin((i * 31 + 7) * 12.9898 + Math.floor((t / cycle) * 8) * 78.233) * 43758.5453) % 1 + 1) % 1 > 0.75 ? 1 : 1 - e.size);
+        case "lightning": {
+          const x = t * 3;
+          const r = ((Math.sin((i * 17 + 3) * 12.9898 + Math.floor(x) * 78.233) * 43758.5453) % 1 + 1) % 1;
+          return dim(r > 0.82 && x % 1 < 0.35 ? 1 : 1 - e.size);
+        }
+        case "colourJump":
         case "rainbow": {
           if (!m.rgb) return;
           const peak = Math.max(f[m.rgb[0] - 1], f[m.rgb[1] - 1], f[m.rgb[2] - 1]) || 255 * e.size;
-          const h = phase * 6, x = 1 - Math.abs((h % 2) - 1);
+          const h = e.kind === "colourJump" ? Math.floor(phase * 6) : phase * 6, x = 1 - Math.abs((h % 2) - 1);
           const c = h < 1 ? [1, x, 0] : h < 2 ? [x, 1, 0] : h < 3 ? [0, 1, x] : h < 4 ? [0, x, 1] : h < 5 ? [x, 0, 1] : [1, 0, x];
           m.rgb.forEach((ch, k) => (f[ch - 1] = Math.round(c[k] * peak)));
           return;
         }
         default: {
           const a = 2 * Math.PI * phase;
-          if (m.pan) f[m.pan[0] - 1] = Math.max(0, Math.min(255, Math.round(f[m.pan[0] - 1] + e.size * 0.25 * 255 * Math.sin(a))));
-          if (e.kind === "circle" && m.tilt) f[m.tilt[0] - 1] = Math.max(0, Math.min(255, Math.round(f[m.tilt[0] - 1] + e.size * 0.15 * 255 * Math.cos(a))));
+          const clampB = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+          if (m.pan && e.kind !== "nod") f[m.pan[0] - 1] = clampB(f[m.pan[0] - 1] + e.size * (e.kind === "figureEight" ? 0.2 : 0.25) * 255 * Math.sin(a));
+          if (m.tilt && e.kind === "circle") f[m.tilt[0] - 1] = clampB(f[m.tilt[0] - 1] + e.size * 0.15 * 255 * Math.cos(a));
+          if (m.tilt && e.kind === "figureEight") f[m.tilt[0] - 1] = clampB(f[m.tilt[0] - 1] + e.size * 0.1 * 255 * Math.sin(2 * a));
+          if (m.tilt && e.kind === "nod") f[m.tilt[0] - 1] = clampB(f[m.tilt[0] - 1] + e.size * 0.15 * 255 * Math.sin(a));
         }
       }
     });
@@ -787,10 +804,10 @@ function demoLxEffects(f: number[], now: number) {
 function demoLxFrame(): number[] {
   const f = [...demoLx.defaults];
   const put = (m: Map<number, number>) => m.forEach((v, ch) => ch >= 1 && ch <= 512 && (f[ch - 1] = v));
-  put(demoLx.scene);
-  demoLx.playbacks.forEach(put);
+  if (!demoLxSolo) put(demoLx.scene);
+  demoLx.playbacks.forEach((m, id) => (!demoLxSolo || id === "haze") && put(m));
   put(demoLx.programmer);
-  demoLxEffects(f, Date.now());
+  demoLxEffects(f, Date.now(), demoLxSolo);
   for (const ch of demoLx.intensity) {
     const k = (demoLx.blackout ? 0 : demoLx.gm) * (demoLx.scale.get(ch) ?? 1);
     f[ch - 1] = Math.round(f[ch - 1] * k);
@@ -835,6 +852,9 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
     case "lighting_set_master":
       demoLx.gm = Number(args?.grandMaster ?? 1);
       demoLx.blackout = !!args?.blackout;
+      return out(null);
+    case "lighting_set_solo":
+      demoLxSolo = !!args?.on;
       return out(null);
     case "lighting_set_outputs":
       demoLxOut = { usb: args?.usb !== false, net: Array.isArray(args?.net) ? (args.net as { id: string; kind: string; universe: number; target: string; on: boolean }[]) : [] };

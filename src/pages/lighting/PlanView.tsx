@@ -32,7 +32,10 @@ export function PlanView({
   onCommit,
   names = true,
   fitHeight = false,
+  frame: frameIn,
 }: {
+  /** Draw this instead of what's going out (Build's Preview only). */
+  frame?: number[] | null;
   /** Size to the height of the box it's in (Run), not the width. */
   fitHeight?: boolean;
   mode: "edit" | "pick" | "watch";
@@ -56,7 +59,7 @@ export function PlanView({
   const [drag, setDrag] = useState<Drag | null>(null);
   // Lights snap to a fine grid; hold Option to place freely.
   const snapOn = true;
-  const frame = snapshot?.frame ?? [];
+  const frame = frameIn ?? snapshot?.frame ?? [];
   const edit = mode === "edit";
 
   const at = (e: { clientX: number; clientY: number }): Pos => {
