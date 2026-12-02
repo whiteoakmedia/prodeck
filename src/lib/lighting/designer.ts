@@ -250,49 +250,113 @@ export const DESIGNER_SYSTEM = `You light church services with the rig described
 type Complete = (body: Record<string, unknown>) => Promise<unknown>;
 
 function toolInput(res: unknown, name: string): unknown {
-  const content = (res as { content?: { type: string; name?: string; input?: unknown }[] })?.content ?? [];
+  const content = (res as { content?: { type: string; name?: string; input?: unknown; text?: string }[] })?.content ?? [];
   const block = content.find((c) => c.type === "tool_use" && c.name === name);
-  if (!block) throw new Error("The designer didn't send a look back. Try saying it another way.");
-  return block.input;
+  if (block) return block.input;
+  // A model that answered in words: take a JSON object out of the text.
+  const text = content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("\n");
+  const m = /\{[\s\S]*\}/.exec(text);
+  if (m) {
+    try {
+      return JSON.parse(m[0]);
+    } catch {
+      /* fall through */
+    }
+  }
+  throw new Error("The designer didn't send a look back. Try again, or say it another way.");
+}
+
+/** Every designer call: the tool offered (not forced, which models that
+ *  think first don't allow), asked for firmly, at low effort so a volunteer
+ *  isn't kept waiting. */
+function request(system: string, user: string, tool: { name: string }, max: number) {
+  return {
+    system: `${system}\n\nAnswer only by calling the ${tool.name} tool, once.`,
+    messages: [{ role: "user", content: user }],
+    tools: [tool],
+    tool_choice: { type: "auto" },
+    output_config: { effort: "low" },
+    max_tokens: max,
+  };
+}
+
+/** Run `fn` over `items`, `n` at a time, in order. */
+async function pool<T, R>(items: T[], n: number, fn: (t: T, i: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(n, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++;
+        out[i] = await fn(items[i], i);
+      }
+    }),
+  );
+  return out;
 }
 
 /** One look from a description. */
 export async function designLook(text: string, show: Show, h: RigHelpers, complete: Complete): Promise<DesignedLook> {
-  const res = await complete({
-    system: `${DESIGNER_SYSTEM}\n\n${rigBrief(show, h)}`,
-    messages: [{ role: "user", content: text }],
-    tools: [LOOK_TOOL],
-    tool_choice: { type: "tool", name: "make_look" },
-    max_tokens: 3000,
-  });
+  const res = await complete(request(`${DESIGNER_SYSTEM}\n\n${rigBrief(show, h)}`, text, LOOK_TOOL, 6000));
   return toolInput(res, "make_look") as DesignedLook;
 }
 
-/** Looks for a service plan, each linked to its plan item. */
+const SKETCH_TOOL = {
+  name: "sketch_service",
+  description: "Sketch the lighting for a whole service: one short idea per plan item, so the looks hang together.",
+  input_schema: {
+    type: "object",
+    properties: {
+      overall: { type: "string", description: "The service's look in a sentence: palette and arc." },
+      items: { type: "array", items: { type: "object", properties: { title: { type: "string" }, idea: { type: "string", description: "Colours, energy and focus for this item, a sentence or two." } }, required: ["title", "idea"] } },
+    },
+    required: ["overall", "items"],
+  },
+};
+
+type PlanItem = { title: string; type: string; description?: string; bpm?: number; sections?: string[] };
+
+/** Looks for a service plan: first a sketch of the whole service so it hangs
+ *  together, then each item's looks in a call of its own (four at a time),
+ *  so a long plan never outruns one request. `progress` counts items done. */
 export async function designPlan(
-  items: { title: string; type: string; description?: string; bpm?: number; sections?: string[] }[],
+  items: PlanItem[],
   direction: string,
   show: Show,
   h: RigHelpers,
   complete: Complete,
   perSong: PerSong = "one",
+  progress?: (done: number, total: number) => void,
 ): Promise<DesignedLook[]> {
-  const plan = items
-    .map((i, n) => `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`)
-    .join("\n");
+  const brief = rigBrief(show, h);
+  const describe = (i: PlanItem, n: number) =>
+    `${n + 1}. ${i.title} (${i.type}${i.bpm ? `, ${i.bpm} bpm` : ""})${i.sections?.length ? ` sections: ${i.sections.join(", ")}` : ""}${i.description ? `\n   notes: ${i.description.replace(/\s+/g, " ").slice(0, 300)}` : ""}`;
+  const plan = items.map(describe).join("\n");
+  progress?.(0, items.length);
+  const sketchRes = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, `${direction ? `Direction: ${direction}\n\n` : ""}Sketch the lighting for this service plan:\n${plan}`, SKETCH_TOOL, 6000));
+  const sketch = toolInput(sketchRes, "sketch_service") as { overall?: string; items?: { title: string; idea: string }[] };
+  const ideaFor = (title: string) => sketch.items?.find((x) => x.title.trim().toLowerCase() === title.trim().toLowerCase())?.idea ?? "";
   const songRule =
     perSong === "one"
-      ? "Each song gets one look."
+      ? "A song gets one look."
       : perSong === "vcb"
-        ? "Each song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Build energy through the song: verses gentler, choruses bigger, the bridge the biggest."
-        : "Each song gets a main look plus a look for each different section in its arrangement (from 'sections'; one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Build energy through the song.";
-  const res = await complete({
-    system: `${DESIGNER_SYSTEM}\n\nFor a plan: draft looks in service order. Every item that isn't a song gets its own look (merge neighbours that would look the same) with plays_on.plan_item set to its exact title. A song's main look also sets plays_on.plan_item to its title. ${songRule}\n\n${rigBrief(show, h)}`,
-    messages: [{ role: "user", content: `${direction ? `Direction: ${direction}\n\n` : ""}The plan:\n${plan}` }],
-    tools: [LOOKS_TOOL],
-    tool_choice: { type: "tool", name: "make_looks" },
-    max_tokens: perSong === "one" ? 12000 : 24000,
+        ? "A song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Verses gentler, choruses bigger, the bridge the biggest."
+        : "A song gets a main look plus a look for each different section in its arrangement (one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'.";
+  let done = 0;
+  const per = await pool(items, 4, async (item, n) => {
+    const song = /song/i.test(item.type);
+    const user = `${direction ? `Direction: ${direction}\n` : ""}The whole service: ${sketch.overall ?? ""}\nThis item's idea: ${ideaFor(item.title)}\n\nDraft the looks for this one plan item:\n${describe(item, n)}\n\nSet plays_on.plan_item to "${item.title}" on its main look. ${song ? songRule : "It gets one look."}`;
+    try {
+      const res = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, user, LOOKS_TOOL, 7000));
+      const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };
+      return Array.isArray(out.looks) ? out.looks : [];
+    } catch {
+      return [];
+    } finally {
+      progress?.(++done, items.length);
+    }
   });
-  const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };
-  return Array.isArray(out.looks) ? out.looks : [];
+  const looks = per.flat();
+  if (!looks.length) throw new Error("The designer didn't send any looks back. Try again in a minute.");
+  return looks;
 }

@@ -630,6 +630,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [drafts, setDrafts] = useState<{ look: Look; why: string; keep: boolean }[] | null>(null);
+  const [step, setStep] = useState<{ done: number; total: number } | null>(null);
   const draft = async () => {
     setBusy(true);
     setMsg("");
@@ -641,6 +642,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
         RIG_HELPERS,
         (body) => assistComplete(body as Json),
         perSong,
+        (done, total) => setStep({ done, total }),
       );
       const unknown = new Set<string>();
       setDrafts(
@@ -732,7 +734,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
             </button>
           ) : (
             <button className="lx-btn primary" disabled={!items.length || busy || ready === false} onClick={() => void draft()}>
-              {busy ? "Drafting, this takes a minute..." : "Draft looks"}
+              {busy ? (step ? (step.done === 0 ? "Sketching the service..." : `Drafting ${step.done} of ${step.total}...`) : "Drafting...") : "Draft looks"}
             </button>
           )}
         </div>
