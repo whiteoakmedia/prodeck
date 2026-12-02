@@ -1,0 +1,146 @@
+// The lighting schedule: the hazer, a group of lights at a level, a look,
+// or all lights off, on a weekly time, around each service (from Planning
+// Center's service times), or on one date. Hazer and level entries are
+// stretches of time; looks and all off happen at a moment. Pure, so it's
+// tested without a clock.
+
+import type { HazeTime } from "./show";
+
+export type ScheduleWhat =
+  | { kind: "haze" }
+  /** Holds these lights at least this bright while it runs. Target is
+   *  "area:<id>" or "group:<id>". */
+  | { kind: "level"; target: string; level: number }
+  | { kind: "look"; lookId: string }
+  | { kind: "off" };
+
+export type ScheduleWhen =
+  /** Days 0 (Sunday) to 6; times "HH:MM". `to` makes it a stretch. */
+  | { kind: "weekly"; days: number[]; from: string; to?: string }
+  /** Starts `before` minutes before each service; with `after`, runs until
+   *  that many minutes after it ends. */
+  | { kind: "service"; before: number; after?: number }
+  | { kind: "once"; date: string; from: string; to?: string };
+
+export interface ScheduleItem {
+  id: string;
+  on: boolean;
+  what: ScheduleWhat;
+  when: ScheduleWhen;
+  /** Looks and all off: skip it when someone has run the lights by hand in
+   *  the last 15 minutes. */
+  skipIfBusy?: boolean;
+}
+
+export type Service = { start: number; end: number };
+
+/** Stretch entries (hazer, levels) run for a while; the rest happen once. */
+export const isStretch = (w: ScheduleWhat) => w.kind === "haze" || w.kind === "level";
+
+const mins = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map((n) => parseInt(n, 10));
+  return (h || 0) * 60 + (m || 0);
+};
+
+/** The times this entry starts and ends, around `now` (a week either side). */
+export function spans(item: ScheduleItem, services: Service[], now: number): { start: number; end: number }[] {
+  const w = item.when;
+  const out: { start: number; end: number }[] = [];
+  const stretch = isStretch(item.what);
+  if (w.kind === "weekly") {
+    const base = new Date(now);
+    base.setHours(0, 0, 0, 0);
+    for (let d = -8; d <= 8; d++) {
+      const day = new Date(base);
+      day.setDate(base.getDate() + d);
+      if (!w.days.includes(day.getDay())) continue;
+      const start = day.getTime() + mins(w.from) * 60_000;
+      let end = start;
+      if (stretch && w.to) {
+        end = day.getTime() + mins(w.to) * 60_000;
+        if (end <= start) end += 24 * 60 * 60_000; // past midnight
+      }
+      out.push({ start, end });
+    }
+  } else if (w.kind === "service") {
+    for (const s of services) {
+      const start = s.start - w.before * 60_000;
+      out.push({ start, end: stretch && w.after !== undefined ? Math.max(start, s.end + w.after * 60_000) : start });
+    }
+  } else {
+    const [y, m, d] = w.date.split("-").map((n) => parseInt(n, 10));
+    if (y && m && d) {
+      const day = new Date(y, m - 1, d).getTime();
+      const start = day + mins(w.from) * 60_000;
+      let end = start;
+      if (stretch && w.to) {
+        end = day + mins(w.to) * 60_000;
+        if (end <= start) end += 24 * 60 * 60_000;
+      }
+      out.push({ start, end });
+    }
+  }
+  return out;
+}
+
+/** A stretch entry running right now. */
+export function runningNow(item: ScheduleItem, services: Service[], now: number): { start: number; end: number } | null {
+  if (!item.on || !isStretch(item.what)) return null;
+  return spans(item, services, now).find((s) => now >= s.start && now < s.end) ?? null;
+}
+
+/** A moment entry whose time came in (from, to]. */
+export function firedBetween(item: ScheduleItem, services: Service[], from: number, to: number): boolean {
+  if (!item.on || isStretch(item.what)) return false;
+  return spans(item, services, to).some((s) => s.start > from && s.start <= to);
+}
+
+/** When it next starts, for Setup and Run. */
+export function nextStart(item: ScheduleItem, services: Service[], now: number): number | null {
+  if (!item.on) return null;
+  const s = spans(item, services, now)
+    .filter((x) => x.start > now)
+    .sort((a, b) => a.start - b.start)[0];
+  return s ? s.start : null;
+}
+
+/** The old hazer schedule, as schedule entries. */
+export function fromHazeTimes(times: HazeTime[]): ScheduleItem[] {
+  return times.map((h) => ({
+    id: `haze-${h.id}`,
+    on: h.on,
+    what: { kind: "haze" as const },
+    when: h.kind === "weekly" ? { kind: "weekly" as const, days: [h.day], from: h.from, to: h.to } : { kind: "service" as const, before: h.before, after: h.after },
+  }));
+}
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const DAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+
+export function clock(hhmm: string): string {
+  const m = mins(hhmm);
+  const h = Math.floor(m / 60) % 24;
+  return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+function days(d: number[]): string {
+  const s = [...d].sort();
+  if (s.length === 7) return "Every day";
+  if (s.join() === "1,2,3,4,5") return "Weekdays";
+  if (s.join() === "0,6") return "Weekends";
+  return s.map((x) => `${DAY_NAMES[x]}s`).join(", ");
+}
+
+/** "Sundays, 9:00 AM to 12:30 PM" / "20 minutes before each service, until 15 after it ends". */
+export function describeWhen(item: ScheduleItem): string {
+  const w = item.when;
+  const stretch = isStretch(item.what);
+  if (w.kind === "weekly") return `${days(w.days)}, ${clock(w.from)}${stretch && w.to ? ` to ${clock(w.to)}` : ""}`;
+  if (w.kind === "service") {
+    const start = w.before > 0 ? `${w.before} minutes before each service` : w.before < 0 ? `${-w.before} minutes into each service` : "As each service starts";
+    return stretch && w.after !== undefined ? `${start}, until ${w.after} after it ends` : start;
+  }
+  const [y, m, d] = w.date.split("-").map((n) => parseInt(n, 10));
+  const date = y ? new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : w.date;
+  return `${date}, ${clock(w.from)}${stretch && w.to ? ` to ${clock(w.to)}` : ""}`;
+}

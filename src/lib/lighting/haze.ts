@@ -57,3 +57,14 @@ export function describeHaze(h: HazeTime): string {
   if (h.kind === "weekly") return `${DAYS[h.day]}, ${clock(h.from)} to ${clock(h.to)}`;
   return `${h.before} minutes before each service until ${h.after} after`;
 }
+
+/** On or off right now from the schedule (worked out by schedule.ts) and
+ *  the switch, for the hazer channel and the switch's caption. */
+export function hazeNow(now: number, scheduled: { end: number } | null, manual: { on: boolean; since: number } | null): { on: boolean; why: "manual" | "schedule" | "off"; until: number | null } {
+  if (manual) {
+    if (!manual.on) return { on: false, why: "off", until: null };
+    const until = manual.since + HAZE_MANUAL_MS;
+    if (now < until) return { on: true, why: "manual", until };
+  }
+  return scheduled ? { on: true, why: "schedule", until: scheduled.end } : { on: false, why: "off", until: null };
+}

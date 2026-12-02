@@ -5,6 +5,7 @@
 
 import type { FixtureKind, FixtureProfile, PatchedFixture } from "./types";
 import type { NetOutput } from "../tauri";
+import { fromHazeTimes, type ScheduleItem } from "./schedule";
 import type { FixtureValues } from "./dmx";
 import type { LookEffect } from "./effects";
 
@@ -132,6 +133,9 @@ export interface Show {
   profiles: FixtureProfile[];
   /** Where the universe goes: the USB box, network outputs, or both. */
   output: { usb: boolean; net: NetOutput[] };
+  /** The hazer, levels, looks and all off on a timetable (schedule.ts).
+   *  Replaces haze.times, which older shows are read from. */
+  schedule: ScheduleItem[];
 }
 
 export function emptyShow(): Show {
@@ -155,6 +159,7 @@ export function emptyShow(): Show {
     quitDark: true,
     profiles: [],
     output: { usb: true, net: [] },
+    schedule: [],
   };
 }
 
@@ -179,6 +184,7 @@ export function readShow(raw: unknown): Show {
         effects: Array.isArray(l.effects) ? l.effects : [],
       }));
   if (r.haze && Array.isArray(r.haze.times)) s.haze = { level: r.haze.level ?? 0.25, times: r.haze.times };
+  s.schedule = Array.isArray(r.schedule) ? r.schedule.filter((x) => x && x.id && x.what && x.when) : fromHazeTimes(s.haze.times);
   if (typeof r.lockPin === "string") s.lockPin = r.lockPin;
   if (Array.isArray(r.moved)) s.moved = r.moved;
   if (Array.isArray(r.aims)) s.aims = r.aims.filter((a) => a && a.id && a.positions);

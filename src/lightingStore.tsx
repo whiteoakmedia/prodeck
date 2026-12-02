@@ -14,6 +14,7 @@ import {
   lightingSetOutputs,
   lightingSetPatch,
   lightingSetPlayback,
+  lightingRemovePlayback,
   lightingSetProgrammer,
   lightingSetScale,
   lightingSetEffects,
@@ -28,9 +29,17 @@ import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readSh
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
-import { hazeState } from "./lib/lighting/haze";
+import { hazeNow } from "./lib/lighting/haze";
+import { firedBetween, nextStart, runningNow, type ScheduleItem } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
+
+/** The lights a schedule level aims at: "area:<id>" or "group:<id>". */
+export function targetFixtures(show: Show, target: string): string[] {
+  const [kind, id] = target.split(":");
+  const list = kind === "area" ? show.areas : show.groups;
+  return list.find((x) => x.id === id)?.fixtureIds ?? [];
+}
 
 /** A light type a patch list named that ProDeck doesn't know yet. */
 export interface UnknownType {
@@ -86,6 +95,8 @@ interface LightingStore {
   haze: { on: boolean; why: "manual" | "schedule" | "off"; until: number | null; present: boolean };
   /** Beats a minute effects follow: tapped, else the live song's, else 72. */
   tempo: { bpm: number; from: "tap" | "song" | "default" };
+  /** What the schedule is doing now and next. */
+  scheduleNow: { running: { item: ScheduleItem; end: number }[]; next: { item: ScheduleItem; at: number } | null; skipped: { id: string; at: number } | null };
   /** The playing look's effects, by name, unless stopped. */
   effectsRunning: string[];
   /** Stop the playing look's effects until the next look plays. */
@@ -269,16 +280,65 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [programmer, byId]);
 
-  // The hazer: schedule or by hand, checked every 30 seconds.
+  // The schedule and the hazer, checked every 10 seconds.
   useEffect(() => {
-    const iv = setInterval(() => setTick((n) => n + 1), 30_000);
+    const iv = setInterval(() => setTick((n) => n + 1), 10_000);
     return () => clearInterval(iv);
   }, []);
   const pco = usePco();
   const planMs = pco.items.filter((i) => i.type !== "header").reduce((n, i) => n + (i.length || 0) * 1000, 0) || 75 * 60_000;
   const services = pco.serviceTimes.filter((t) => t.ts).map((t) => ({ start: t.ts, end: t.ts + planMs }));
   const hazers = show.fixtures.filter((f) => kindOf(f) === "haze");
-  const hz = hazeState(new Date(), show.haze.times, services, hazeManual);
+  const now = Date.now();
+  const hazeRun = show.schedule.filter((x) => x.what.kind === "haze").map((x) => runningNow(x, services, now)).find(Boolean) ?? null;
+  const hz = hazeNow(now, hazeRun, hazeManual);
+
+  // Levels on the schedule hold their lights at least that bright while
+  // they run; each is its own fader in the engine.
+  const levelRuns = show.schedule.filter((x) => x.what.kind === "level" && runningNow(x, services, now));
+  const levelKey = levelRuns.map((x) => `${x.id}:${(x.what as { level: number }).level}:${(x.what as { target: string }).target}`).join("|");
+  const schedFaders = useRef(new Set<string>());
+  useEffect(() => {
+    if (IS_WEB || !loaded) return;
+    const want = new Set<string>();
+    for (const item of levelRuns) {
+      if (item.what.kind !== "level") continue;
+      const ids = targetFixtures(showRef.current, item.what.target);
+      const vals: Record<string, FixtureValues> = {};
+      for (const id of ids) vals[id] = { intensity: item.what.level };
+      const id = `sched:${item.id}`;
+      want.add(id);
+      lightingSetPlayback(id, 1, toChannels(vals)).catch(() => {});
+    }
+    for (const id of schedFaders.current) if (!want.has(id)) lightingRemovePlayback(id).catch(() => {});
+    schedFaders.current = want;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelKey, loaded, show.areas, show.groups]);
+
+  // Looks and all off on the schedule: each fires once when its time comes.
+  const lastCheck = useRef(Date.now() - 60_000);
+  const [skipped, setSkipped] = useState<{ id: string; at: number } | null>(null);
+  useEffect(() => {
+    if (IS_WEB || !loaded) return;
+    const from = lastCheck.current, to = Date.now();
+    lastCheck.current = to;
+    const busy = Object.keys(programmer).length > 0 || editingId !== null || to - lastByHand.current < 15 * 60_000;
+    for (const item of showRef.current.schedule) {
+      if (!firedBetween(item, services, from, to)) continue;
+      if (item.skipIfBusy && busy) {
+        setSkipped({ id: item.id, at: to });
+        continue;
+      }
+      if (item.what.kind === "look") go(item.what.lookId, "auto");
+      if (item.what.kind === "off") {
+        setCurrentId(null);
+        setHouseUp(false);
+        lightingGo([], 3).catch(() => {});
+        sendLookEffects(null);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, loaded]);
   useEffect(() => {
     if (IS_WEB) return;
     const vals: Record<string, FixtureValues> = {};
@@ -341,9 +401,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       return n;
     });
 
-  const go = (lookId: string) => {
+  // When someone last played a look by hand: the schedule's "skip if
+  // someone's running the lights" looks at this.
+  const lastByHand = useRef(0);
+  const go = (lookId: string, by: "hand" | "auto" = "hand") => {
     const look = showRef.current.looks.find((l) => l.id === lookId);
     if (!look) return;
+    if (by === "hand") lastByHand.current = Date.now();
     setCurrentId(lookId);
     setHouseUp(false);
     setBlackout(false);
@@ -362,13 +426,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!followRef.current || !liveTitle) return;
     const l = showRef.current.looks.find((x) => x.trigger.kind === "pco" && x.trigger.title.toLowerCase() === liveTitle.toLowerCase());
-    if (l) go(l.id);
+    if (l) go(l.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveTitle]);
   useEffect(() => {
     if (!followRef.current || !proName || proSlide === null) return;
     const l = showRef.current.looks.find((x) => x.trigger.kind === "pro" && x.trigger.presentation === proName && x.trigger.slide === proSlide);
-    if (l) go(l.id);
+    if (l) go(l.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proName, proSlide]);
 
@@ -383,7 +447,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
 
     currentId,
     houseUp,
-    go,
+    go: (id) => go(id),
     goNext: () => {
       const n = nextLook(showRef.current.looks, currentId) ?? (currentId ? null : showRef.current.looks[0]);
       if (n) go(n.id);
@@ -436,6 +500,17 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     lock: () => setUnlocked(false),
 
     selected,
+    scheduleNow: (() => {
+      const running = show.schedule.flatMap((item) => {
+        const r = runningNow(item, services, now);
+        return r ? [{ item, end: r.end }] : [];
+      });
+      const next = show.schedule
+        .map((item) => ({ item, at: nextStart(item, services, now) }))
+        .filter((x): x is { item: ScheduleItem; at: number } => x.at !== null)
+        .sort((a, b) => a.at - b.at)[0] ?? null;
+      return { running, next, skipped };
+    })(),
     effectsRunning: effectsStopped || !liveLook ? [] : [...new Set(liveLook.effects.map((e) => e.kind))].map((k) => EFFECTS.find((x) => x.kind === k)?.name ?? k),
     stopEffects: () => setEffectsStopped(true),
     view: show.fixtures.some((f) => f.plan) ? view : "stage",

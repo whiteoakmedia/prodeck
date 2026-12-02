@@ -16,10 +16,10 @@ import { PlanView } from "./lighting/PlanView";
 import { RoomEditor } from "./lighting/RoomEditor";
 import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
+import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
-import { describeHaze } from "../lib/lighting/haze";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0 } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -218,6 +218,27 @@ function Run() {
               </button>
             </div>
           )}
+          {(L.scheduleNow.running.length > 0 || L.scheduleNow.next || L.scheduleNow.skipped) && (
+            <div className="lx-panel lx-schednow">
+              <span className="lx-cap">Schedule</span>
+              {L.scheduleNow.running
+                .filter((r) => r.item.what.kind !== "haze")
+                .map((r) => (
+                  <div key={r.item.id} className="lx-muted">
+                    <span className="lx-sched-now">On now</span> {describeWhat(r.item.what, show)} until {new Date(r.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                  </div>
+                ))}
+              {L.scheduleNow.next && (
+                <div className="lx-muted">
+                  Next: {describeWhat(L.scheduleNow.next.item.what, show)}, {whenNext(L.scheduleNow.next.at)}
+                </div>
+              )}
+              {L.scheduleNow.skipped && Date.now() - L.scheduleNow.skipped.at < 30 * 60_000 && (() => {
+                const it = show.schedule.find((x) => x.id === L.scheduleNow.skipped!.id);
+                return it ? <div className="lx-muted">Skipped {describeWhat(it.what, show)} because someone was running the lights.</div> : null;
+              })()}
+            </div>
+          )}
           {L.effectsRunning.length > 0 && (
             <div className="lx-panel lx-tempo">
               <div>
@@ -290,7 +311,7 @@ function Run() {
 
 function hazeCaption(h: { on: boolean; why: string; until: number | null }) {
   if (h.why === "manual" && h.until) return `On by hand until ${new Date(h.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-  if (h.why === "schedule") return "On, by schedule";
+  if (h.why === "schedule") return h.until ? `On by the schedule until ${new Date(h.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "On by the schedule";
   return "Off";
 }
 
@@ -1233,30 +1254,7 @@ function Setup() {
           </div>
         </section>
 
-        <section className="lx-panel">
-          <div className="lx-row">
-            <span className="lx-cap">Hazer schedule</span>
-          </div>
-          {show.haze.times.map((h) => (
-            <div key={h.id} className="lx-row">
-              <span>{describeHaze(h)}</span>
-              <button
-                role="switch"
-                aria-checked={h.on}
-                aria-label={describeHaze(h)}
-                className={`lx-switch small${h.on ? " on" : ""}`}
-                onClick={() => L.updateShow((s) => ({ ...s, haze: { ...s.haze, times: s.haze.times.map((x) => (x.id === h.id ? { ...x, on: !x.on } : x)) } }))}
-              >
-                <span />
-              </button>
-            </div>
-          ))}
-          <div className="lx-row">
-            <label htmlFor="lx-hl">Haze level</label>
-            <input id="lx-hl" type="range" min={5} max={100} value={Math.round(show.haze.level * 100)} onChange={(e) => L.updateShow((s) => ({ ...s, haze: { ...s.haze, level: Number(e.target.value) / 100 } }))} />
-          </div>
-          <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes.</span>
-        </section>
+        <SchedulePanel />
 
         <section className="lx-panel">
           <span className="lx-cap">Lock</span>
