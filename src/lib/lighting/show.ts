@@ -28,7 +28,21 @@ export const CATEGORIES: LookCategory[] = ["Worship", "Speaking", "Before and af
 export type Trigger =
   | { kind: "tap" }
   | { kind: "pco"; title: string }
-  | { kind: "pro"; presentation: string; slide: number };
+  | { kind: "pro"; presentation: string; slide: number }
+  /** Whenever ProPresenter reaches a slide group with this name, in any
+   *  song ("Chorus" also matches "Chorus 2"). */
+  | { kind: "group"; name: string };
+
+/** Slide group names compared without case or numbers: "Chorus 2" is a Chorus. */
+export const groupKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[0-9]+/g, "")
+    .replace(/[^a-z]+/g, " ")
+    .trim();
+
+/** Group names worth offering for "Plays on". */
+export const COMMON_GROUPS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Instrumental", "Turnaround", "Interlude", "Outro", "Ending"];
 
 /** A saved look: what each fixture in it does. Only what it changes. */
 export interface Look {

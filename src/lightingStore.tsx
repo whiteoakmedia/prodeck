@@ -26,7 +26,7 @@ import {
 } from "./lib/tauri";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, emptyShow, groupKey, nextLook, readShow, resolveAim, type Aim, type Look, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, readLightkeyLayout } from "./lib/lighting/lightkey";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
@@ -53,7 +53,8 @@ export interface UnknownType {
 }
 import { usePco } from "./pcoStore";
 import { useProDeck } from "./store";
-import { activePresentation, currentSlideIndex } from "./lib/status";
+import { activePresentation, currentSlideIndex, currentTotalCues } from "./lib/status";
+import { slidesForActivePresentation } from "./lib/slideOrder";
 import { IS_DEMO } from "./lib/demo";
 
 // Phones and browsers don't drive the lights yet; the demo plays along.
@@ -494,7 +495,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     } catch {
       /* private window */
     }
-  }, [currentId, houseUp, blackout, loaded]);
+  }, [currentId, houseUp, blackout, loaded, tick]);
 
   // Follow the service: only looks linked to this item or slide play.
   const { status } = useProDeck();
@@ -509,12 +510,25 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (l) go(l.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveTitle]);
+  // A slide linked to a look plays it; otherwise entering a new slide group
+  // (Verse, Chorus, Bridge) plays the look linked to that group, once.
+  const slides = useMemo(() => slidesForActivePresentation(status.activePresentation, currentTotalCues(status)), [status.activePresentation, status.slideIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveGroup = proSlide !== null ? slides[proSlide]?.group ?? null : null;
+  const lastGroup = useRef<string | null>(null);
   useEffect(() => {
     if (!followRef.current || !proName || proSlide === null) return;
-    const l = showRef.current.looks.find((x) => x.trigger.kind === "pro" && x.trigger.presentation === proName && x.trigger.slide === proSlide);
-    if (l) go(l.id, "auto");
+    const exact = showRef.current.looks.find((x) => x.trigger.kind === "pro" && x.trigger.presentation === proName && x.trigger.slide === proSlide);
+    if (exact) {
+      go(exact.id, "auto");
+      return;
+    }
+    const key = liveGroup ? `${proName}|${groupKey(liveGroup)}` : null;
+    if (!key || key === lastGroup.current) return;
+    lastGroup.current = key;
+    const byGroup = showRef.current.looks.find((x) => x.trigger.kind === "group" && groupKey(x.trigger.name) === groupKey(liveGroup!));
+    if (byGroup) go(byGroup.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [proName, proSlide]);
+  }, [proName, proSlide, liveGroup]);
 
   const store: LightingStore = {
     show,

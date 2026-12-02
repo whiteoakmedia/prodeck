@@ -83,3 +83,14 @@ describe("lamps that don't dim evenly", () => {
     expect(info.intensity).toEqual([5, 10, 11, 12, 20]);
   });
 });
+
+import { groupKey } from "../lib/lighting/show";
+
+describe("looks that follow the song", () => {
+  it("matches slide groups without case or numbers", () => {
+    expect(groupKey("Chorus 2")).toBe(groupKey("chorus"));
+    expect(groupKey("Pre-Chorus")).toBe("pre chorus");
+    expect(groupKey("Pre-Chorus")).not.toBe(groupKey("Chorus"));
+    expect(groupKey("Verse 1")).toBe("verse");
+  });
+});

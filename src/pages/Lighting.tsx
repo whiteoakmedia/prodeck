@@ -19,7 +19,7 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, COMMON_GROUPS, resolveAim, type Look, type LookCategory, type Trigger } from "../lib/lighting/show";
 import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -27,7 +27,8 @@ import type { PatchedFixture } from "../lib/lighting/types";
 const mountOfFx = (f: PatchedFixture) => mountOfFx0(f.mount);
 import { usePco } from "../pcoStore";
 import { useProDeck } from "../store";
-import { activePresentation, currentSlideIndex } from "../lib/status";
+import { activePresentation, currentSlideIndex, currentTotalCues } from "../lib/status";
+import { slidesForActivePresentation } from "../lib/slideOrder";
 import { askConfirm } from "../lib/dialogs";
 import "./lighting/lighting.css";
 
@@ -329,6 +330,7 @@ function lookPreview(l: Look): string {
 function triggerText(t: Trigger, fade: number) {
   if (t.kind === "pco") return `Plan: ${t.title}`;
   if (t.kind === "pro") return `Pro: ${t.presentation}, slide ${t.slide + 1}`;
+  if (t.kind === "group") return `Every ${t.name}`;
   return `Fade ${fade}s`;
 }
 
@@ -451,6 +453,7 @@ function Build() {
   const { status } = useProDeck();
   const pro = activePresentation(status).name;
   const proSlide = currentSlideIndex(status);
+  const liveGroupName = proSlide !== null ? slidesForActivePresentation(status.activePresentation, currentTotalCues(status))[proSlide]?.group ?? null : null;
 
   // A look opened for editing fills the form; a new one starts blank.
   useEffect(() => {
@@ -647,10 +650,11 @@ function Build() {
             <select
               id="lx-trig"
               className="lx-select"
-              value={trigger.kind === "pco" ? `pco:${trigger.title}` : trigger.kind === "pro" ? "pro" : "tap"}
+              value={trigger.kind === "pco" ? `pco:${trigger.title}` : trigger.kind === "pro" ? "pro" : trigger.kind === "group" ? `group:${trigger.name}` : "tap"}
               onChange={(e) => {
                 const v = e.target.value;
                 if (v === "tap") setTrigger({ kind: "tap" });
+                else if (v.startsWith("group:")) setTrigger({ kind: "group", name: v.slice(6) });
                 else if (v === "pro-now" && pro && proSlide !== null) setTrigger({ kind: "pro", presentation: pro, slide: proSlide });
                 else if (v.startsWith("pco:")) setTrigger({ kind: "pco", title: v.slice(4) });
               }}
@@ -658,6 +662,13 @@ function Build() {
               <option value="tap">Only when someone taps it</option>
               {trigger.kind === "pro" && <option value="pro">Pro: {trigger.presentation}, slide {trigger.slide + 1}</option>}
               {pro && proSlide !== null && <option value="pro-now">Pro slide showing now: {pro}, slide {proSlide + 1}</option>}
+              <optgroup label="Every song, when ProPresenter reaches">
+                {[...new Set([...COMMON_GROUPS, ...(trigger.kind === "group" ? [trigger.name] : []), ...(liveGroupName ? [liveGroupName.replace(/\s*[0-9]+$/, "")] : [])])].map((g) => (
+                  <option key={g} value={`group:${g}`}>
+                    {g}
+                  </option>
+                ))}
+              </optgroup>
               {pco.items
                 .filter((i) => i.type !== "header")
                 .map((i) => (
