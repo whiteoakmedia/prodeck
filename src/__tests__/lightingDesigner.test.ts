@@ -69,6 +69,19 @@ describe("the lighting designer", () => {
     expect(parseColour("#FF8000")).toEqual({ r: 255, g: 128, b: 0 });
     expect(parseColour("Warm White")).toEqual({ r: 255, g: 200, b: 140 });
     expect(parseColour("plaid")).toBeUndefined();
+    expect(parseColour("crimson")).toEqual({ r: 220, g: 20, b: 60 });
+    expect(parseColour("Royal Blue")).toEqual({ r: 40, g: 70, b: 255 });
+    expect(parseColour("blue and gold")).toEqual(parseColour("blue"));
+    expect(parseColour("soft warm white")?.r).toBe(255);
+    expect(parseColour("deep red")).toEqual({ r: 179, g: 21, b: 14 });
+    expect(parseColour("rgb(10, 20, 30)")).toEqual({ r: 10, g: 20, b: 30 });
+  });
+
+  it("never leaves a colour light on at no colour", () => {
+    const r = applyDesign({ name: "Christmas", lights: [{ group: "Pars", level: 80, colour: "festive shimmer" }, { lights: ["Spot 1"], level: 60, colour: "crimson" }, { lights: ["Front 1"], level: 70 }] }, show, h);
+    expect(r.values.p1.color).toEqual(parseColour("crimson"));
+    expect(r.values.f1.color).toEqual(parseColour("crimson"));
+    expect(r.unknown).toEqual(['the colour "festive shimmer"']);
   });
 
   it("never leaves the people on stage in the dark", () => {

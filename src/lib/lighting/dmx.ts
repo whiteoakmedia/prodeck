@@ -117,7 +117,9 @@ export function channelsFor(f: PatchedFixture, m: FixtureMode, v: FixtureValues)
 
   // Colour: straight onto RGB, white taken out of the mix where the fixture
   // has a white LED; a wheel picks its nearest slot.
-  const col = v.color ?? (level !== undefined && !dimmer ? { r: 255, g: 255, b: 255 } : undefined);
+  // Told only how bright: white, as on any console. (A colour light with a
+  // dimmer and no colour would otherwise sit dark.)
+  const col = v.color ?? (level !== undefined ? { r: 255, g: 255, b: 255 } : undefined);
   if (col) {
     let { r, g, b } = col;
     let w = 0;

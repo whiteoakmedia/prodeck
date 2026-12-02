@@ -28,6 +28,11 @@ describe("lighting channels", () => {
     expect([ch.get(1), ch.get(2), ch.get(3)]).toEqual([102, 255, 0]);
   });
 
+  it("lights a colour light white when it's told only how bright", () => {
+    const ch = new Map(channelsFor(fx(1), dimRgb, { intensity: 0.6 }));
+    expect([ch.get(1), ch.get(2), ch.get(3), ch.get(4)]).toEqual([153, 255, 255, 255]);
+  });
+
   it("splits pan and tilt over coarse and fine, and picks the nearest wheel colour", () => {
     const ch = new Map(channelsFor(fx(100), mover, { pan: 0.5, tilt: 1, color: { r: 0, g: 40, b: 255 } }));
     expect([ch.get(100), ch.get(101), ch.get(102), ch.get(103)]).toEqual([128, 0, 255, 255]);

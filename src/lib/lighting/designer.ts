@@ -91,23 +91,45 @@ export function rigBrief(show: Show, h: RigHelpers): string {
 }
 
 const COLOUR_NAMES: Record<string, [number, number, number]> = {
-  red: [255, 30, 20], amber: [255, 130, 0], orange: [255, 110, 0], warm: [255, 175, 70], "warm white": [255, 200, 140], gold: [255, 210, 90],
-  yellow: [255, 230, 40], green: [40, 200, 80], teal: [0, 200, 190], cyan: [0, 220, 255], sky: [80, 210, 255], blue: [60, 100, 255],
-  "deep blue": [30, 50, 200], navy: [20, 30, 140], purple: [150, 100, 255], violet: [120, 60, 255], magenta: [255, 0, 200], pink: [255, 90, 180],
-  white: [255, 255, 255], "cool white": [220, 235, 255],
+  red: [255, 30, 20], scarlet: [255, 36, 0], crimson: [220, 20, 60], ruby: [200, 10, 60], maroon: [150, 10, 30], burgundy: [140, 10, 40], wine: [130, 10, 50],
+  rose: [255, 60, 120], coral: [255, 110, 80], salmon: [255, 120, 100], peach: [255, 170, 120],
+  amber: [255, 130, 0], orange: [255, 110, 0], sunset: [255, 90, 30], copper: [220, 110, 50], bronze: [200, 120, 50],
+  warm: [255, 175, 70], "warm white": [255, 200, 140], tungsten: [255, 180, 100], candle: [255, 150, 60], candlelight: [255, 150, 60],
+  gold: [255, 190, 50], golden: [255, 190, 50], champagne: [255, 225, 170], cream: [255, 240, 200], ivory: [255, 245, 220],
+  yellow: [255, 230, 40], lime: [160, 255, 30], green: [40, 200, 80], emerald: [0, 200, 100], forest: [20, 120, 40], mint: [120, 255, 180],
+  teal: [0, 200, 190], turquoise: [40, 220, 200], aqua: [0, 255, 220], cyan: [0, 220, 255], sky: [80, 210, 255], ice: [170, 220, 255], azure: [0, 130, 255],
+  blue: [60, 100, 255], "royal blue": [40, 70, 255], cobalt: [20, 60, 230], sapphire: [20, 50, 200], "deep blue": [30, 50, 200], navy: [20, 30, 140], "congo blue": [30, 0, 160],
+  indigo: [75, 0, 200], purple: [150, 100, 255], violet: [120, 60, 255], lavender: [190, 160, 255], lilac: [200, 160, 255], plum: [140, 40, 140], mauve: [200, 120, 200], orchid: [220, 110, 220],
+  magenta: [255, 0, 200], fuchsia: [255, 0, 180], pink: [255, 90, 180], "hot pink": [255, 40, 160], blush: [255, 170, 190],
+  uv: [100, 0, 255], ultraviolet: [100, 0, 255],
+  white: [255, 255, 255], "cool white": [220, 235, 255], daylight: [230, 240, 255], silver: [210, 220, 235],
 };
+const NAMES_LONGEST = Object.keys(COLOUR_NAMES).sort((a, b) => b.length - a.length);
 
-/** "#ff8800", "ff8800" or a colour name, to RGB. */
+/** "#ff8800", "ff8800", "rgb(255, 136, 0)" or a colour in words ("deep
+ *  crimson", "soft gold", "blue and gold" takes the first) to RGB. */
 export function parseColour(c: string | undefined): { r: number; g: number; b: number } | undefined {
   if (!c) return undefined;
   const s = c.trim().toLowerCase();
-  const hex = /^#?([0-9a-f]{6})$/.exec(s);
+  const hex = /#?\b([0-9a-f]{6})\b/.exec(s);
   if (hex) {
     const n = parseInt(hex[1], 16);
     return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
   }
-  const named = COLOUR_NAMES[s];
-  return named ? { r: named[0], g: named[1], b: named[2] } : undefined;
+  const rgb = /(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/.exec(s);
+  if (rgb) return { r: Math.min(255, +rgb[1]), g: Math.min(255, +rgb[2]), b: Math.min(255, +rgb[3]) };
+  // The first colour named, longest name first so "warm white" beats "white".
+  let found: { at: number; name: string } | null = null;
+  for (const name of NAMES_LONGEST) {
+    const m = new RegExp(`\\b${name}\\b`).exec(s);
+    if (m && (!found || m.index < found.at || (m.index === found.at && name.length > found.name.length))) found = { at: m.index, name };
+  }
+  if (!found) return undefined;
+  let [r, g, b] = COLOUR_NAMES[found.name];
+  const before = s.slice(0, found.at);
+  if (/\b(light|pale|soft|pastel|baby)\s*$/.test(before)) [r, g, b] = [r, g, b].map((x) => Math.round(x + (255 - x) * 0.45)) as [number, number, number];
+  else if (/\b(deep|dark|rich)\s*$/.test(before)) [r, g, b] = [r, g, b].map((x) => Math.round(x * 0.7)) as [number, number, number];
+  return { r, g, b };
 }
 
 /** The look Build should show for a designed look: lights, effects and
@@ -142,13 +164,20 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { 
     return [...ids];
   };
   const values: Record<string, FixtureValues> = {};
-  for (const l of d.lights ?? []) {
+  // A light with a colour ProDeck can't read (or none) takes the look's main
+  // colour, so a colour light is never left on at no colour, which is dark.
+  const parsed = (d.lights ?? []).map((l) => parseColour(l.colour));
+  const counts = new Map<string, { c: { r: number; g: number; b: number }; n: number }>();
+  for (const c of parsed) if (c) counts.set(JSON.stringify(c), { c, n: (counts.get(JSON.stringify(c))?.n ?? 0) + 1 });
+  const main = [...counts.values()].sort((a, b) => b.n - a.n)[0]?.c ?? { r: 255, g: 214, b: 170 };
+  (d.lights ?? []).forEach((l, n) => {
     const level = Math.max(0, Math.min(1, (l.level ?? 0) / 100));
-    const colour = parseColour(l.colour);
+    if (l.colour && !parsed[n]) unknown.push(`the colour "${l.colour}"`);
+    const colour = parsed[n] ?? main;
     for (const id of targets(l.group, l.lights)) {
       const f = show.fixtures.find((x) => x.id === id)!;
       const v: FixtureValues = { ...(values[id] ?? {}), intensity: level };
-      if (colour) v.color = colour;
+      v.color = colour;
       if (l.point && h.moves(f)) {
         if (typeof l.point === "string") {
           const aim = show.aims.find((a) => norm(a.name) === norm(l.point as string));
@@ -159,7 +188,7 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { 
       }
       values[id] = v;
     }
-  }
+  });
   const kinds = new Set(EFFECTS.map((e) => e.kind));
   const effects: LookEffect[] = [];
   for (const e of d.effects ?? []) {
@@ -217,7 +246,7 @@ const lookSchema = {
           group: { type: "string", description: "A group name from the brief." },
           lights: { type: "array", items: { type: "string" }, description: "Light names from the brief, when a group is too broad." },
           level: { type: "number", description: "Brightness 0 to 100." },
-          colour: { type: "string", description: "Hex like #ff9a40, or a name: warm white, amber, deep blue, purple..." },
+          colour: { type: "string", description: "Give one for every light. Hex like #ff9a40 is safest; names like warm white, amber, deep blue, purple, crimson, gold also work." },
           point: {
             description: "Moving lights only: an aim point name, or angles.",
             anyOf: [
