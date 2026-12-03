@@ -57,9 +57,11 @@ export function screenColours(px: Uint8ClampedArray, w: number, h: number): RGB[
   const weight = new Array<number>(BINS).fill(0);
   const sum = Array.from({ length: BINS }, () => ({ r: 0, g: 0, b: 0 }));
   const n = w * h;
+  let lit = 0;
   for (let i = 0; i < n; i++) {
     const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
     const { h: hue, s, v } = hsv(r, g, b);
+    if (v >= 0.15) lit++;
     // Dark, grey and white pixels (words, black bars) have no colour to give.
     if (v < 0.15 || s < 0.3) continue;
     const wt = s * v;
@@ -70,8 +72,10 @@ export function screenColours(px: Uint8ClampedArray, w: number, h: number): RGB[
     sum[bin].b += b * wt;
   }
   const total = weight.reduce((a, b) => a + b, 0);
-  // Under a tenth of the screen in colour: it's a words slide, keep the look's.
-  if (!n || total < n * 0.1) return [];
+  // Judge the lit part of the screen, not the black around it: a dark
+  // background with coloured streaks still has a colour. White words, grey
+  // and white slides, or a speck of colour give nothing: keep the look's.
+  if (!n || total < n * 0.03 || total < lit * 0.08) return [];
   const order = weight.map((wt, i) => ({ wt, i })).sort((a, b) => b.wt - a.wt);
   const vivid = (i: number): RGB => {
     const c = { r: sum[i].r / weight[i], g: sum[i].g / weight[i], b: sum[i].b / weight[i] };

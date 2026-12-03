@@ -41,6 +41,19 @@ describe("colours from the screens", () => {
     expect(screenColours(frame([[250, 250, 250, 1]]), 40, 20)).toEqual([]);
   });
 
+  it("finds the colour in a dark background with coloured streaks", () => {
+    // Like a motion background: mostly dim grey, thin orange streaks.
+    const c = screenColours(frame([[200, 110, 30, 0.12], [40, 42, 50, 0.7]]), 40, 20);
+    expect(c).toHaveLength(1);
+    expect(c[0].r).toBe(255);
+    expect(c[0].b).toBeLessThan(80);
+  });
+
+  it("ignores a speck of colour on black", () => {
+    expect(screenColours(frame([[200, 110, 30, 0.02]]), 40, 20)).toEqual([]);
+    expect(screenColours(frame([[255, 255, 255, 0.1], [200, 110, 30, 0.01]]), 40, 20)).toEqual([]);
+  });
+
   it("only counts a real change", () => {
     const blue = { r: 0, g: 0, b: 255 };
     expect(screenChanged([blue], [{ r: 10, g: 0, b: 255 }])).toBe(false);

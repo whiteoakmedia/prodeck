@@ -1017,10 +1017,12 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         setScreenStatus((st) => (st.status === "ok" ? st : { status: "ok", error: "" }));
         // A new colour has to hold for two looks in a row: slide
-        // transitions and flashes don't move the stage.
+        // transitions and flashes don't move the stage. Going back to the
+        // look's own colours waits longer (about two seconds), so a dark
+        // moment in a moving background doesn't flicker the stage.
         if (!screenChanged(current, cols)) pending = null;
         else if (pending && !screenChanged(pending.cols, cols)) {
-          if (++pending.n >= 2) {
+          if (++pending.n >= (cols.length ? 2 : 4)) {
             current = cols;
             pending = null;
             setScreenCols(cols);
