@@ -29,6 +29,9 @@ sign_app() {
   local app="$1" id
   id="$(devid_identity)"
   [ -n "$id" ] || { echo "✗ no Developer ID Application certificate (run scripts/apple-signing.sh)"; return 1; }
+  # Same executable UUID on every build, or macOS Local Network permission
+  # silently stops matching after each install (see the script's header).
+  python3 "$MACSIGN_DIR/scripts/macho-uuid.py" "$app/Contents/MacOS/prodeck" --pin || return 1
   codesign --force --deep --options runtime --timestamp --entitlements "$ENTITLEMENTS" --sign "$id" "$app" || return 1
   codesign --verify --deep --strict "$app" || return 1
   echo "  ✓ signed by $id (hardened runtime)"
