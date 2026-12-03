@@ -413,7 +413,13 @@ export function readShow(raw: unknown): Show {
   if (r.screen && typeof r.screen === "object")
     s.screen = {
       source: typeof r.screen.source === "string" ? r.screen.source : "",
-      areaIds: Array.isArray(r.screen.areaIds) ? r.screen.areaIds.filter((x) => typeof x === "string") : [],
+      ...(Array.isArray(r.screen.lights)
+        ? { lights: r.screen.lights.filter((x: unknown) => typeof x === "string") }
+        : // Picked by area before lights could be picked one by one.
+          ((old: unknown) =>
+            Array.isArray(old) && old.length ? { lights: s.areas.filter((a) => old.includes(a.id) && a.id !== "front" && a.id !== "house").flatMap((a) => a.fixtureIds) } : {})(
+            (r.screen as { areaIds?: unknown }).areaIds,
+          )),
       fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 2,
     };
   if (r.faders && typeof r.faders === "object")

@@ -1187,7 +1187,9 @@ Every output carries the same 512 channels.
 
 **Lights go dark when ProDeck quits** is on by default. Turn it off to leave the lights as they are when ProDeck closes.
 
-> "Another app is using the DMX box": quit Lightkey, QLC+ or any other lighting app and ProDeck takes the box over by itself.`,
+> "Another app is using the DMX box": quit Lightkey, QLC+ or any other lighting app and ProDeck takes the box over by itself.
+
+> **Handing the lights to another app** without quitting ProDeck: turn off **USB box** here. ProDeck lets go of the box and leaves it alone until you turn it back on. Quitting ProDeck also lets go, but clicking its icon in the Dock opens it again and it takes the box back.`,
     related: ["lighting-trouble", "lighting-start"],
   },
   {
@@ -1295,10 +1297,11 @@ If nothing comes out:
     body: `The stage can take the main colours of whatever ProPresenter is showing, so a blue and gold background makes a blue and gold stage with no looks built for it.
 
 1. In ProPresenter, turn on **NDI** output for the screens (Settings, Screens).
-2. In ProDeck, **Setup, Connections, Colours from the screens:** press **Find** and pick it. Choose which areas follow (the stage wash and movers to start) and how fast they fade.
+2. In ProDeck, **Setup, Connections, Colours from the screens:** press **Find** and pick it. Choose the lights that follow: tap an area or group to add or remove all its lights, or open **Each light** to pick them one by one. It starts with the stage wash and movers.
 3. On **Run**, turn **Colours from the screens** on.
 
-- Front light and the house never change colour.
+- The lights that follow take the screen's colours over the look's own.
+- **Off stays off:** a following light the look has off stays off. A scene with the washes off keeps them off, whatever is on screen.
 - Words on black and white slides leave the look as it is.
 - A new colour has to stay on screen for about a second, so transitions don't flash the stage.
 - A look that must keep its colours (a sermon look, say): open it in Build and tick **Keep this look's own colours**.`,

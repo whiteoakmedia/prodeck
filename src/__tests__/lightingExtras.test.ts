@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screenChanged, screenColours, withScreenColours } from "../lib/lighting/screen";
+import { screenChanged, screenColours, screenFollowers, withScreenColours } from "../lib/lighting/screen";
 import { beatTempo, keepBeats } from "../lib/lighting/beats";
 import { starterLooks, DEFAULT_COLOURS } from "../lib/lighting/starter";
 import { addEntry, readLog, reportFor, type LogEntry } from "../lib/lighting/servicelog";
@@ -66,6 +66,45 @@ describe("colours from the screens", () => {
     expect(out.d.color).toEqual({ r: 0, g: 0, b: 128 });
     expect(out.front).toBe(values.front);
     expect(withScreenColours(values, [], ["a"])).toBe(values);
+  });
+});
+
+describe("which lights follow the screens", () => {
+  const fixtures = [
+    { id: "w2", x: 0.8 },
+    { id: "w1", x: 0.2 },
+    { id: "m1", x: 0.5, plan: { x: 0.5 } },
+    { id: "f1", x: 0.5 },
+    { id: "h1", x: 0.9 },
+  ];
+  const areas = [
+    { id: "front", fixtureIds: ["f1"] },
+    { id: "stage", fixtureIds: ["w1", "w2", "f1"] },
+    { id: "movers", fixtureIds: ["m1"] },
+    { id: "house", fixtureIds: ["h1"] },
+  ];
+
+  it("starts with the stage wash and movers, never the front light or house, left to right", () => {
+    expect(screenFollowers({}, fixtures, areas, ["f1"])).toEqual(["w1", "m1", "w2"]);
+  });
+
+  it("follows exactly the lights picked, front light included if picked", () => {
+    expect(screenFollowers({ lights: ["w2", "f1"] }, fixtures, areas, ["f1"])).toEqual(["f1", "w2"]);
+    expect(screenFollowers({ lights: [] }, fixtures, areas, ["f1"])).toEqual([]);
+  });
+
+  it("brings an old area choice across as its lights", () => {
+    const s = readShow({ areas, screen: { source: "S", areaIds: ["stage", "front"], fade: 2 } });
+    expect(s.screen.lights).toEqual(["w1", "w2", "f1"]);
+  });
+
+  it("never turns on a following light the look has off", () => {
+    const blue = { r: 0, g: 0, b: 255 };
+    const scene = { w1: { intensity: 0, color: { r: 255, g: 0, b: 0 } }, m1: { intensity: 1, color: { r: 255, g: 0, b: 0 } } };
+    const out = withScreenColours(scene, [blue], ["w1", "w2", "m1"]);
+    expect(out.w1).toEqual(scene.w1);
+    expect(out.w2).toBeUndefined();
+    expect(out.m1.color).toEqual(blue);
   });
 });
 
@@ -249,17 +288,18 @@ describe("beam shapes", () => {
 describe("the show keeps the new settings", () => {
   it("fills defaults and keeps good saved values", () => {
     const empty = readShow({});
-    expect(empty.screen).toEqual({ source: "", areaIds: [], fade: 2 });
+    expect(empty.screen).toEqual({ source: "", fade: 2 });
     expect(empty.faders).toEqual({});
     expect(empty.beams).toEqual({});
     const s = readShow({
-      screen: { source: "PRO (Screens)", areaIds: ["stage"], fade: 1 },
+      screen: { source: "PRO (Screens)", lights: ["w1", 3], fade: 1 },
       faders: { all: { channel: 1, cc: 7 }, bad: { channel: "x" } },
       beams: { p1: { layout: "strip", cells: 3 } },
       haze: { tankHours: 6 },
       looks: [{ id: "l1", name: "A", category: "Worship", fade: 1, trigger: { kind: "tap" }, values: {}, effects: [], ownColours: true }],
     });
     expect(s.screen.source).toBe("PRO (Screens)");
+    expect(s.screen.lights).toEqual(["w1"]);
     expect(s.faders).toEqual({ all: { channel: 1, cc: 7 } });
     expect(s.beams.p1).toEqual({ layout: "strip", cells: 3 });
     expect(s.haze.tankHours).toBe(6);

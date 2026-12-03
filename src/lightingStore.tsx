@@ -31,7 +31,7 @@ import {
   ndiStart,
   ndiStop,
 } from "./lib/tauri";
-import { screenChanged, screenColours, withScreenColours } from "./lib/lighting/screen";
+import { screenChanged, screenColours, screenFollowers, withScreenColours } from "./lib/lighting/screen";
 import { beatTempo, keepBeats } from "./lib/lighting/beats";
 import { addEntry, readLog, type LogEntry, type LogKind } from "./lib/lighting/servicelog";
 import { countUsage, readUsage, tankLeft, type Usage } from "./lib/lighting/usage";
@@ -977,16 +977,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [screenCols, setScreenCols] = useState<RGB[]>([]);
   const [screenStatus, setScreenStatus] = useState<{ status: "off" | "waiting" | "ok" | "error"; error: string }>({ status: "off", error: "" });
   const screenActive = screenOn && !!show.screen.source && !IS_WEB;
-  const screenIds = useMemo(() => {
-    const front = new Set(frontLights(show));
-    const house = new Set(show.areas.find((a) => a.id === "house")?.fixtureIds ?? []);
-    const chosen = show.screen.areaIds.length ? show.screen.areaIds : ["stage", "movers"];
-    const ids = new Set(show.areas.filter((a) => chosen.includes(a.id)).flatMap((a) => a.fixtureIds));
-    return show.fixtures
-      .filter((f) => ids.has(f.id) && !front.has(f.id) && !house.has(f.id))
-      .sort((a, b) => (a.plan?.x ?? a.x) - (b.plan?.x ?? b.x))
-      .map((f) => f.id);
-  }, [show.fixtures, show.areas, show.screen.areaIds, show.groups]);
+  const screenIds = useMemo(() => screenFollowers(show.screen, show.fixtures, show.areas, frontLights(show)), [show.fixtures, show.areas, show.groups, show.screen]);
   const screenRef = useRef<{ cols: RGB[]; ids: string[] }>({ cols: [], ids: [] });
   screenRef.current = { cols: screenActive ? screenCols : [], ids: screenIds };
   function withScreen(look: Look): Record<string, FixtureValues> {

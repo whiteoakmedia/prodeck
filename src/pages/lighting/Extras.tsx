@@ -3,10 +3,12 @@
 // and the lighting part of a service's report.
 
 import { useEffect, useState } from "react";
-import { useLighting } from "../../lightingStore";
+import { kindOf, useLighting } from "../../lightingStore";
 import { getSettings, IS_WEB, ndiDiscover, startAudioCapture, updateSettings, type NdiSource } from "../../lib/tauri";
 import { IS_DEMO } from "../../lib/demo";
 import { describeCc } from "../../lib/lighting/faders";
+import { screenFollowers } from "../../lib/lighting/screen";
+import { frontLights } from "../../lib/lighting/show";
 import { hoursText } from "../../lib/lighting/usage";
 import { readLog, reportFor } from "../../lib/lighting/servicelog";
 import { SEASONS, hexOf } from "../../lib/lighting/themes";
@@ -62,14 +64,20 @@ export function ScreensPanel() {
     setLooking(false);
   };
   const set = (patch: Partial<typeof sc>) => L.updateShow((s) => ({ ...s, screen: { ...s.screen, ...patch } }), "changing the screens setting", ["screen"]);
-  const pickable = L.show.areas.filter((a) => a.id !== "front" && a.id !== "house");
-  const chosen = sc.areaIds.length ? sc.areaIds : pickable.filter((a) => a.id === "stage" || a.id === "movers").map((a) => a.id);
+  // Every light that can take a colour; areas and groups tick theirs.
+  const lights = L.show.fixtures.filter((f) => !["haze", "fog"].includes(kindOf(f)));
+  const lightIds = new Set(lights.map((f) => f.id));
+  const following = new Set(screenFollowers(sc, L.show.fixtures, L.show.areas, frontLights(L.show)));
+  const setLights = (ids: Set<string>) => set({ lights: lights.filter((f) => ids.has(f.id)).map((f) => f.id) });
+  const sets = [...L.show.areas, ...L.show.groups]
+    .map((g) => ({ id: g.id, name: g.name, ids: g.fixtureIds.filter((id) => lightIds.has(id)) }))
+    .filter((g, i, all) => g.ids.length && all.findIndex((o) => o.name.toLowerCase() === g.name.toLowerCase()) === i);
   return (
     <section className="lx-panel">
       <span className="lx-cap">Colours from the screens</span>
       <span className="lx-muted">
-        The stage takes the main colours of what's on the screens, so a blue and gold background makes a blue and gold stage. Front light and the house never change, words and white slides leave the look as it is, and a look can keep its own colours (Build). Turn
-        ProPresenter's NDI output on, then pick it here.
+        The lights you pick take the main colours of what's on the screens, so a blue and gold background makes a blue and gold stage. Words and white slides leave the look as it is, and a look can keep its own colours (Build). Turn ProPresenter's NDI
+        output on, then pick it here.
       </span>
       <div className="lx-row">
         <span>Screens</span>
@@ -100,18 +108,59 @@ export function ScreensPanel() {
       </div>
       {sc.source && (
         <>
-          <div className="lx-row lx-wrap">
-            <span>Lights that follow</span>
+          <div className="lx-row">
+            <span>
+              Lights that follow <span className="lx-muted">· {following.size === 1 ? "1 light" : `${following.size} lights`}</span>
+            </span>
             <span className="lx-spacer" />
-            {pickable.map((a) => {
-              const on = chosen.includes(a.id);
+            {sc.lights && (
+              <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, screen: (({ lights: _l, ...rest }) => rest)(s.screen) }), "changing the screens setting", ["screen"])}>
+                Back to the usual
+              </button>
+            )}
+          </div>
+          <div className="lx-screen-sets" role="group" aria-label="Follow whole areas and groups">
+            {sets.map((g) => {
+              const n = g.ids.filter((id) => following.has(id)).length;
+              const all = n === g.ids.length;
               return (
-                <button key={a.id} className={`lx-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ areaIds: on ? chosen.filter((x) => x !== a.id) : [...chosen, a.id] })}>
-                  {a.name}
+                <button
+                  key={g.id}
+                  className={`lx-chip${all ? " on" : n ? " part" : ""}`}
+                  aria-pressed={all ? true : n ? "mixed" : false}
+                  title={all ? `Stop ${g.name} following` : `${g.name} follow the screens`}
+                  onClick={() => {
+                    const next = new Set(following);
+                    for (const id of g.ids) all ? next.delete(id) : next.add(id);
+                    setLights(next);
+                  }}
+                >
+                  {g.name}
+                  {n > 0 && !all && <span className="lx-count">{n}/{g.ids.length}</span>}
                 </button>
               );
             })}
           </div>
+          <details className="lx-screen-each">
+            <summary>Each light</summary>
+            <div className="lx-screen-list">
+              {lights.map((f) => (
+                <label key={f.id} className="lx-check">
+                  <input
+                    type="checkbox"
+                    checked={following.has(f.id)}
+                    onChange={(e) => {
+                      const next = new Set(following);
+                      e.target.checked ? next.add(f.id) : next.delete(f.id);
+                      setLights(next);
+                    }}
+                  />
+                  <span>{f.name}</span>
+                </label>
+              ))}
+            </div>
+          </details>
+          <span className="lx-muted">These take the screen's colours over the look's own. A light the look has off stays off, so a scene with the washes off keeps them off.</span>
           <div className="lx-row">
             <label htmlFor="lx-screen-fade">Fade to a new colour</label>
             <span className="lx-spacer" />

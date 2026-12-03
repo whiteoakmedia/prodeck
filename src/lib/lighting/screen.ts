@@ -12,13 +12,34 @@ import type { RGB } from "./themes";
 export interface ScreenMatch {
   /** The NDI source ProPresenter sends its output as; empty when not set up. */
   source: string;
-  /** Areas whose lights take the screen's colours (front and house never do). */
-  areaIds: string[];
+  /** The lights that take the screen's colours, picked one by one (areas
+   *  and groups are shortcuts that tick theirs). Left out: the stage wash
+   *  and movers areas, never the front light or the house. */
+  lights?: string[];
   /** Seconds to fade to a new colour. */
   fade: number;
 }
 
-export const emptyScreenMatch = (): ScreenMatch => ({ source: "", areaIds: [], fade: 2 });
+export const emptyScreenMatch = (): ScreenMatch => ({ source: "", fade: 2 });
+
+/** The lights that follow, left to right as the room sees them. */
+export function screenFollowers(
+  sc: Pick<ScreenMatch, "lights">,
+  fixtures: { id: string; x: number; plan?: { x: number } }[],
+  areas: { id: string; fixtureIds: string[] }[],
+  frontIds: string[],
+): string[] {
+  let ids: Set<string>;
+  if (sc.lights) ids = new Set(sc.lights);
+  else {
+    const never = new Set([...frontIds, ...(areas.find((a) => a.id === "house")?.fixtureIds ?? [])]);
+    ids = new Set(areas.filter((a) => a.id === "stage" || a.id === "movers").flatMap((a) => a.fixtureIds).filter((id) => !never.has(id)));
+  }
+  return fixtures
+    .filter((f) => ids.has(f.id))
+    .sort((a, b) => (a.plan?.x ?? a.x) - (b.plan?.x ?? b.x))
+    .map((f) => f.id);
+}
 
 const hsv = (r: number, g: number, b: number) => {
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
@@ -73,8 +94,10 @@ export function screenChanged(prev: RGB[], next: RGB[]): boolean {
 }
 
 /** A look's values with the screen's colours on `ids` (ordered left to
- *  right). Lights the look leaves dark stay dark; brightness stays the
- *  look's. With two colours, every third light takes the second. */
+ *  right), over the look's own colours. A light the look has off (or
+ *  leaves out) stays off: the screen only ever recolours, it never turns a
+ *  light on. Brightness stays the look's. With two colours, every third
+ *  lit light takes the second. */
 export function withScreenColours(values: Record<string, FixtureValues>, colours: RGB[], ids: string[]): Record<string, FixtureValues> {
   if (!colours.length) return values;
   const out = { ...values };
