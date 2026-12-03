@@ -8,7 +8,7 @@
 //          the hazer's schedule, the lock.
 // Build and Setup ask for the lighting PIN when one is set.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { kindOf, modeOf, moves, profileOf, useLighting } from "../lightingStore";
 import { StageView } from "./lighting/StageView";
 import { AimDial } from "./lighting/AimDial";
@@ -1336,7 +1336,9 @@ function Build() {
   const { status } = useProDeck();
   const pro = activePresentation(status).name;
   const proSlide = currentSlideIndex(status);
-  const liveGroupName = proSlide !== null ? slidesForActivePresentation(status.activePresentation, currentTotalCues(status))[proSlide]?.group ?? null : null;
+  const proSlides = useMemo(() => slidesForActivePresentation(status.activePresentation, currentTotalCues(status)), [status.activePresentation, status.slideIndex]); // eslint-disable-line react-hooks/exhaustive-deps
+  const liveGroupName = proSlide !== null ? proSlides[proSlide]?.group ?? null : null;
+  const [pickSlide, setPickSlide] = useState(false);
 
   // A look opened for editing fills the form; a new one starts blank.
   useEffect(() => {
@@ -1674,13 +1676,15 @@ function Build() {
                 const v = e.target.value;
                 if (v === "tap") setTrigger({ kind: "tap" });
                 else if (v.startsWith("group:")) setTrigger({ kind: "group", name: v.slice(6) });
-                else if (v === "pro-now" && pro && proSlide !== null) setTrigger({ kind: "pro", presentation: pro, slide: proSlide });
+                else if (v === "pro-now" && pro && proSlide !== null) setTrigger({ kind: "pro", presentation: pro, slide: proSlide, ...(proSlides[proSlide]?.text ? { text: proSlides[proSlide].text } : {}) });
+                else if (v === "pro-pick") setPickSlide(true);
                 else if (v.startsWith("pco:")) setTrigger({ kind: "pco", title: v.slice(4) });
               }}
             >
               <option value="tap">Only when someone taps it</option>
               {trigger.kind === "pro" && <option value="pro">Pro: {trigger.presentation}, slide {trigger.slide + 1}</option>}
               {pro && proSlide !== null && <option value="pro-now">Pro slide showing now: {pro}, slide {proSlide + 1}</option>}
+              {pro && proSlides.length > 0 && <option value="pro-pick">Pick a slide in {pro}...</option>}
               <optgroup label="Every song, when ProPresenter reaches">
                 {[...new Set([...COMMON_GROUPS, ...(trigger.kind === "group" ? [trigger.name] : []), ...(liveGroupName ? [liveGroupName.replace(/\s*[0-9]+$/, "")] : [])])].map((g) => (
                   <option key={g} value={`group:${g}`}>
@@ -1697,6 +1701,40 @@ function Build() {
                 ))}
             </select>
           </div>
+          {pickSlide && pro && (
+            <div className="lx-slide-pick" role="list" aria-label={`Slides in ${pro}`}>
+              <div className="lx-row">
+                <span className="lx-cap">Slides in {pro}</span>
+                <button className="lx-link" onClick={() => setPickSlide(false)}>
+                  Done
+                </button>
+              </div>
+              {proSlides.map((sl, n) => {
+                const on = trigger.kind === "pro" && trigger.presentation === pro && trigger.slide === n;
+                return (
+                  <button
+                    key={n}
+                    role="listitem"
+                    className={`lx-slide-row${on ? " on" : ""}${proSlide === n ? " live" : ""}`}
+                    onClick={() => {
+                      setTrigger({ kind: "pro", presentation: pro, slide: n, ...(sl.text ? { text: sl.text } : {}) });
+                      setPickSlide(false);
+                    }}
+                  >
+                    <span className="lx-num">{n + 1}</span>
+                    <span className="lx-slide-group" style={sl.color ? { color: sl.color } : undefined}>
+                      {sl.group.trim() || "No group"}
+                    </span>
+                    <span className="lx-slide-text">{sl.text || (sl.notes ? `Notes: ${sl.notes.replace(/\s+/g, " ").slice(0, 60)}` : "No words")}</span>
+                    {proSlide === n && <span className="lx-muted">showing</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <span className="lx-muted">
+            Or type <b>lights: {name.trim() || "the look's name"}</b> in a slide's notes in ProPresenter. That slide plays this look, whatever the file is called and wherever the slide moves.
+          </span>
           <div className="lx-row">
             <label htmlFor="lx-then">Then</label>
             <span className="lx-then">

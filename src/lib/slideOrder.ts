@@ -22,6 +22,8 @@ export interface Slide {
   group: string;
   color?: string;
   text: string;
+  /** The slide's notes in ProPresenter ("lights: Sermon" plays a look). */
+  notes?: string;
 }
 
 function groupColor(c: any): string | undefined {
@@ -42,7 +44,8 @@ function flatten(sequence: any[]): Slide[] {
     const slides = Array.isArray(g?.slides) ? g.slides : [];
     for (const s of slides) {
       const text = (s?.text ?? "").toString().replace(/\s+/g, " ").trim();
-      out.push({ index: idx, group, color, text });
+      const notes = typeof s?.notes === "string" && s.notes.trim() ? s.notes : undefined;
+      out.push({ index: idx, group, color, text, ...(notes ? { notes } : {}) });
       idx += 1;
     }
   }

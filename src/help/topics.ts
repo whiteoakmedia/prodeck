@@ -1213,11 +1213,12 @@ If ProDeck restarts, it comes back on the look that was on.
     id: "lighting-build",
     group: "Lighting",
     title: "Making looks",
-    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song", "undo", "colour theme", "christmas colours", "recolour", "lightkey looks", "import lightkey cues", "timecode", "midi clock", "set colour", "front light colour", "same white every look"],
+    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song", "undo", "colour theme", "christmas colours", "recolour", "lightkey looks", "import lightkey cues", "timecode", "midi clock", "set colour", "front light colour", "same white every look", "slide notes", "lights:", "specific slide", "link a slide"],
     body: `**Lighting, Build:** pick lights on the stage or with the group buttons, then use **Colour**, **Brightness**, **Move**, **Beam** and **Effect**. Name the look and **Save look**.
 
 - **Live:** the stage shows only the look you're making, starting from black. **Preview only:** the stage isn't touched and the picture shows the look. During a service Build starts in Preview only.
-- **Plays on:** only when tapped, a plan item, a ProPresenter slide, or **every Chorus** (or Verse, Bridge) in any song.
+- **Plays on:** only when tapped, a plan item, a ProPresenter slide, or **every Chorus** (or Verse, Bridge) in any song. **Pick a slide** lists every slide in the presentation ProPresenter is on, so you can link any one of them; the link follows the slide's words if slides are added before it.
+- **One exact slide, from ProPresenter:** type **lights: Sermon** (the look's name) in a slide's notes in ProPresenter. When that slide goes live, that look plays, whatever the file is called and wherever the slide moves. A notes link wins over everything else; a name with no look shows a warning in the log.
 - **Then:** after a few seconds, play the next look or a chosen one. Good for walk in and countdowns.
 - **⧉** next to a look duplicates it.
 - **Describe it instead** drafts a look from words; **Draft looks from the plan** drafts looks for each plan item. Both use Ask ProDeck. Check every draft before Sunday.

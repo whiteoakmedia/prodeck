@@ -32,7 +32,9 @@ export const CATEGORIES: LookCategory[] = ["Worship", "Speaking", "Before and af
 export type Trigger =
   | { kind: "tap" }
   | { kind: "pco"; title: string }
-  | { kind: "pro"; presentation: string; slide: number }
+  /** One exact slide. `text` is the slide's words when linked, so the
+   *  link follows the slide if slides are added before it. */
+  | { kind: "pro"; presentation: string; slide: number; text?: string }
   /** Whenever ProPresenter reaches a slide group with this name ("Chorus"
    *  also matches "Chorus 2"): in one song when `song` is set, else in any. */
   | { kind: "group"; name: string; song?: string };
@@ -76,6 +78,27 @@ export function lookForGroup(looks: Look[], song: string, group: string): Look |
     null;
   const borrow = borrowsFrom(group);
   return forKey(groupKey(group)) ?? (borrow ? forKey(borrow) : null) ?? (song ? looks.find((l) => l.song && !l.section && sameSong(song, l.song)) ?? null : null);
+}
+
+/** The look a slide's notes ask for: a line "lights: Sermon" (or
+ *  "light: Sermon") in the notes in ProPresenter. */
+export function lightsCue(notes: string | undefined): string | null {
+  const m = /^\s*lights?\s*:\s*(.+?)\s*$/im.exec(notes ?? "");
+  return m ? m[1] : null;
+}
+export const lookNamed = (looks: Look[], name: string): Look | null => looks.find((l) => l.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
+
+/** Whether a look linked to one exact slide is on now. The slide number
+ *  counts, unless the slide's words were saved and have moved: then the
+ *  slide with those words counts instead. */
+export function onLinkedSlide(t: Extract<Trigger, { kind: "pro" }>, presentation: string, slide: number, slides: { text: string }[]): boolean {
+  if (t.presentation.trim() !== presentation.trim()) return false;
+  if (!t.text) return t.slide === slide;
+  const here = slides[slide]?.text ?? "";
+  if (t.slide === slide && (slides[t.slide]?.text ?? "") === t.text) return true;
+  // The saved slide no longer has those words: find where they went.
+  if ((slides[t.slide]?.text ?? "") !== t.text) return here === t.text && slides.findIndex((x) => x.text === t.text) === slide;
+  return false;
 }
 
 /** Group names worth offering for "Plays on". */

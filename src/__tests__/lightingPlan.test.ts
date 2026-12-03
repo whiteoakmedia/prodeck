@@ -84,7 +84,8 @@ describe("lamps that don't dim evenly", () => {
   });
 });
 
-import { borrowsFrom, groupKey, lookForGroup } from "../lib/lighting/show";
+import { borrowsFrom, groupKey, lightsCue, lookForGroup, lookNamed, onLinkedSlide } from "../lib/lighting/show";
+import { parseSlides } from "../lib/slideOrder";
 
 describe("looks that follow the song", () => {
   it("matches slide groups without case or numbers", () => {
@@ -299,5 +300,40 @@ describe("a sequence on ProPresenter's media clock", () => {
     expect(st.stoppedSince).toBeNull();
     st = followMedia(st, { uuid: "intro", is_playing: false }, 30_000, 0);
     expect(followMedia(st, { uuid: "intro", is_playing: false }, 61_000, 0).end).toBe(true);
+  });
+});
+
+describe("looks on one exact slide", () => {
+  it("reads lights: from a slide's notes", () => {
+    expect(lightsCue("lights: Sermon")).toBe("Sermon");
+    expect(lightsCue("Pastor walks up\nLight:  Altar Call  \nmore")).toBe("Altar Call");
+    expect(lightsCue("tap:go")).toBe(null);
+    expect(lightsCue(undefined)).toBe(null);
+    expect(lightsCue("Turn the lights: down later")).toBe(null);
+  });
+
+  it("finds the look by name, any case", () => {
+    const looks = [{ id: "a", name: "Sermon " }, { id: "b", name: "Altar call" }] as Parameters<typeof lookNamed>[0];
+    expect(lookNamed(looks, "sermon")?.id).toBe("a");
+    expect(lookNamed(looks, "Altar Call")?.id).toBe("b");
+    expect(lookNamed(looks, "Prayer")).toBe(null);
+  });
+
+  it("keeps each slide's notes", () => {
+    const slides = parseSlides({ presentation: { groups: [{ name: "Sermon Look", slides: [{ text: "", notes: "lights: Sermon" }, { text: "Point 1" }] }] } });
+    expect(slides.map((x) => x.notes ?? null)).toEqual(["lights: Sermon", null]);
+  });
+
+  it("a slide link follows its words when slides are added before it", () => {
+    const t = { kind: "pro" as const, presentation: "SERMON TEMPLATE", slide: 2, text: "Let's pray" };
+    const before = [{ text: "Welcome" }, { text: "Point 1" }, { text: "Let's pray" }];
+    expect(onLinkedSlide(t, "SERMON TEMPLATE", 2, before)).toBe(true);
+    expect(onLinkedSlide(t, "SERMON TEMPLATE", 1, before)).toBe(false);
+    expect(onLinkedSlide(t, "Other file", 2, before)).toBe(false);
+    const after = [{ text: "Welcome" }, { text: "New slide" }, { text: "Point 1" }, { text: "Let's pray" }];
+    expect(onLinkedSlide(t, "SERMON TEMPLATE", 3, after)).toBe(true);
+    expect(onLinkedSlide(t, "SERMON TEMPLATE", 2, after)).toBe(false);
+    // An old link with no words saved goes by number.
+    expect(onLinkedSlide({ kind: "pro", presentation: "X", slide: 1 }, "X", 1, after)).toBe(true);
   });
 });

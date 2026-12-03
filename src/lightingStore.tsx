@@ -42,7 +42,7 @@ import { lookWarnings } from "./lib/lighting/rehearse";
 import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lookForGroup, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
@@ -780,12 +780,24 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const lastGroup = useRef<string | null>(null);
   useEffect(() => {
     if (!followRef.current || !proName || proSlide === null) return;
-    const exact = showRef.current.looks.find((x) => x.trigger.kind === "pro" && x.trigger.presentation === proName && x.trigger.slide === proSlide);
+    const key = liveGroup ? `${proName}|${groupKey(liveGroup)}` : null;
+    // "lights: Sermon" in the slide's notes plays that look, on that slide.
+    const asked = lightsCue(slides[proSlide]?.notes);
+    if (asked) {
+      const l = lookNamed(showRef.current.looks, asked);
+      if (l) {
+        lastGroup.current = key;
+        go(l.id, "auto");
+        return;
+      }
+      log("warning", `A slide in ${proName} asks for a look called ${asked}, and there's no look by that name`);
+    }
+    const exact = showRef.current.looks.find((x) => x.trigger.kind === "pro" && onLinkedSlide(x.trigger, proName, proSlide, slides));
     if (exact) {
+      lastGroup.current = key;
       go(exact.id, "auto");
       return;
     }
-    const key = liveGroup ? `${proName}|${groupKey(liveGroup)}` : null;
     if (!key || key === lastGroup.current) return;
     lastGroup.current = key;
     // This song's own look for the group wins over an every-song one; a
