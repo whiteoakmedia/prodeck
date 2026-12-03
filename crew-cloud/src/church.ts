@@ -131,6 +131,16 @@ const MAX_RELAY_BODY = 1024 * 1024;
 const OWNER_RECHECK_MS = 3600 * 1000;
 /** A booth whose socket has said nothing for this long is treated as gone. */
 export const LINK_STALE_MS = 90 * 1000;
+/** How often the booth link's "last heard" time is saved. Saving it is a
+ *  storage write, and the booth sends a message for every piece of every
+ *  reply it relays: saving each one used up the account's whole free
+ *  allowance of writes every day (100,000 rows), which stopped every other
+ *  Worker's storage too (TapLink). Pings are answered without waking this,
+ *  and count as heard (link()), so this only needs to be rough. */
+export const SEEN_SAVE_MS = 30 * 1000;
+export function shouldSaveSeen(lastSaved: unknown, now: number, hello: boolean): boolean {
+  return hello || !(typeof lastSaved === "number") || now - lastSaved >= SEEN_SAVE_MS;
+}
 /** How long the booth gets to start answering a relayed request. */
 const HEAD_TIMEOUT_MS = 15 * 1000;
 /** Wrong passwords: this many different ones from one address, then a wait. */
@@ -270,7 +280,8 @@ export class Church extends DurableObject<Env> {
       return;
     }
     const att = (ws.deserializeAttachment() ?? {}) as Record<string, unknown>;
-    ws.serializeAttachment({ ...att, seen: Date.now(), ...(f.t === "hello" ? { version: f.version ?? "" } : {}) });
+    const now = Date.now();
+    if (shouldSaveSeen(att.seen, now, f.t === "hello")) ws.serializeAttachment({ ...att, seen: now, ...(f.t === "hello" ? { version: f.version ?? "" } : {}) });
     if (f.t === "hello") return;
     const p = this.pending.get(f.id);
     if (!p) {

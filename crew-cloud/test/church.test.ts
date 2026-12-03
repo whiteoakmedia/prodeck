@@ -1,6 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { verifier } from "../src/util";
+import { LINK_STALE_MS, SEEN_SAVE_MS, shouldSaveSeen } from "../src/church";
 
 const SALT = "pepper-salt-0123";
 const host = (name: string) => `https://${name}-crew.prodeck.live`;
@@ -335,5 +336,17 @@ describe("booth on: the relay", () => {
     expect(r.status).toBe(200);
     expect(asked).toBe(false);
     ws.close();
+  });
+});
+
+describe("the booth link's last heard time", () => {
+  it("is saved now and then, not on every message (each save is a storage write)", () => {
+    const t = 1_000_000;
+    expect(shouldSaveSeen(undefined, t, false)).toBe(true);
+    expect(shouldSaveSeen(t, t + 1000, false)).toBe(false);
+    expect(shouldSaveSeen(t, t + SEEN_SAVE_MS, false)).toBe(true);
+    expect(shouldSaveSeen(t, t + 1000, true)).toBe(true);
+    // Saved often enough that a link that's talking never looks stale.
+    expect(SEEN_SAVE_MS * 2).toBeLessThan(LINK_STALE_MS);
   });
 });
