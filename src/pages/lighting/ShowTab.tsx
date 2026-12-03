@@ -12,7 +12,7 @@ import { IS_WEB, ppGet } from "../../lib/tauri";
 import { activePresentation, currentSlideIndex } from "../../lib/status";
 import { parseSlides, type Slide } from "../../lib/slideOrder";
 import { SlideThumb } from "../../components/SlideThumb";
-import { cueOnSlide, sameSong, slidePlan, type Look, type SlideCue } from "../../lib/lighting/show";
+import { cueOnSlide, itemLook, sameSong, slidePlan, type Look, type SlideCue } from "../../lib/lighting/show";
 
 interface PlNode {
   uuid: string;
@@ -134,7 +134,10 @@ export function ShowTab() {
 
   const looks = L.show.looks;
   const cues = L.show.slideCues;
-  const plan = useMemo(() => (item && slides ? slidePlan(looks, cues, item.name, item.presUuid, slides) : []), [looks, cues, item, slides]);
+  // The look the item's Planning Center link starts it with (a song's own
+  // look, or one like Sermon), so the song's lights show from slide 1.
+  const start = useMemo(() => (item ? itemLook(looks, item.name) : null), [looks, item]);
+  const plan = useMemo(() => (item && slides ? slidePlan(looks, cues, item.name, item.presUuid, slides, start) : []), [looks, cues, item, slides, start]);
   const inFile = (c: SlideCue, it: Item) => (!!it.presUuid && c.presUuid === it.presUuid) || c.presentation.trim() === it.name.trim();
   const songLooks = item ? looks.filter((l) => l.song && sameSong(item.name, l.song)) : [];
   const palette = useMemo(() => {
@@ -156,6 +159,8 @@ export function ShowTab() {
       "placing a look on a slide",
       ["slideCues"],
     );
+    // On the slide that's on screen now: play it, as moving onto it would.
+    if (L.follow && item.presUuid && item.presUuid === live.uuid && liveSlide === slide) L.go(lookId);
   };
   const remove = (id: string) => L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => c.id !== id) }), "taking a look off a slide", ["slideCues"]);
   const clearSong = () => item && L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => !inFile(c, item)) }), `clearing ${item.name}'s slide looks`, ["slideCues"]);
@@ -313,11 +318,19 @@ export function ShowTab() {
                         {p.look.name} <span className="lx-muted">· linked</span>
                       </span>
                     ) : p?.changes && p.look ? (
-                      <span className="lx-show-auto">
+                      <span
+                        className="lx-show-auto"
+                        title={p.why === "song" ? "Starts when this item goes live in Planning Center" : "Starts with this section of the song"}
+                      >
+                        <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
+                        {p.look.name} <span className="lx-muted">· {p.why === "song" ? "item" : "section"}</span>
+                      </span>
+                    ) : p?.look ? (
+                      <span className="lx-show-still" title="Still on from an earlier slide">
                         <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
                         {p.look.name}
                       </span>
-                    ) : i === 0 && !p?.look ? (
+                    ) : i === 0 ? (
                       <span className="lx-muted">Keeps the look before</span>
                     ) : null}
                   </div>

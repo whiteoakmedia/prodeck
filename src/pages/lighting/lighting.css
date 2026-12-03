@@ -664,10 +664,12 @@
 .lx-show-num { position: absolute; left: 6px; bottom: 4px; width: auto; height: auto; padding: 0 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
 .lx-show-group { padding-left: 6px; border-left: 3px solid var(--lx-line); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lx-show-plays { min-height: 26px; display: flex; align-items: center; font-size: 12px; }
-.lx-show-cue, .lx-show-auto { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px; border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lx-show-cue, .lx-show-auto, .lx-show-still { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px; border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lx-show-cue { background: var(--lx-ink); color: var(--lx-ground); font-weight: 600; }
 .lx-show-cue.fixed { background: var(--lx-raised); color: var(--lx-ink); }
-.lx-show-auto { color: var(--lx-muted); box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-show-auto { color: var(--lx-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-show-still { color: var(--lx-muted); padding-left: 0; }
+.lx-show-still .lx-show-dot { opacity: 0.55; }
 .lx-show-x { margin-left: 2px; padding: 0 2px; border: none; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
 .lx-show-warn { font-size: 12px; color: var(--lx-warn); }
 @media (max-width: 900px) {

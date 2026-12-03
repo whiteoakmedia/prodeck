@@ -128,7 +128,35 @@ export function cuesInFile(cues: SlideCue[], name: string, uuid: string | null |
   return out;
 }
 
-export type SlideWhy = "notes" | "cue" | "link" | "section" | "held";
+/** The look linked to a Planning Center item (Build, Plays on: an item in
+ *  the plan), found for a ProPresenter file: its exact title first, then a
+ *  song name match ("Sermon" for SERMON TEMPLATE). */
+export function itemLook(looks: Look[], name: string): Look | null {
+  const pco = looks.filter((l) => l.trigger.kind === "pco");
+  const title = (l: Look) => (l.trigger.kind === "pco" ? l.trigger.title : "");
+  return pco.find((l) => title(l).trim().toLowerCase() === name.trim().toLowerCase()) ?? pco.find((l) => sameSong(name, title(l))) ?? null;
+}
+
+/** A look that belongs to this exact slide: its notes, a look dropped on it,
+ *  a slide link, or a look made for its section. Not the song's own look,
+ *  which is a fallback. When Planning Center moves on to an item that
+ *  ProPresenter is already showing, a slide with one of these keeps it. */
+export function slideOwnLook(looks: Look[], cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { group: string; text: string; notes?: string }[]): Look | null {
+  const sl = slides[slide];
+  if (!sl) return null;
+  const asked = lightsCue(sl.notes);
+  const byNotes = asked ? lookNamed(looks, asked) : null;
+  if (byNotes) return byNotes;
+  const cue = cueOnSlide(cues, name, uuid, slide, slides);
+  const byCue = cue ? looks.find((l) => l.id === cue.lookId) ?? null : null;
+  if (byCue) return byCue;
+  const byLink = looks.find((l) => l.trigger.kind === "pro" && onLinkedSlide(l.trigger, name, slide, slides));
+  if (byLink) return byLink;
+  const g = lookForGroup(looks, name, sl.group);
+  return g && g.trigger.kind === "group" ? g : null;
+}
+
+export type SlideWhy = "notes" | "cue" | "link" | "section" | "song" | "held";
 /** What each slide of a presentation plays, walked from its first slide the
  *  way the live follow does: notes, then a dropped cue, then a slide link,
  *  then a new section's look. `look` is what's on stage at that slide
@@ -139,6 +167,8 @@ export function slidePlan(
   name: string,
   uuid: string | null | undefined,
   slides: { group: string; text: string; notes?: string }[],
+  /** The look the item's Planning Center link plays as it starts. */
+  start: Look | null = null,
 ): { look: Look | null; why: SlideWhy; changes: boolean; cue: SlideCue | null; missing?: string }[] {
   let on: Look | null = null;
   let lastKey: string | null = null;
@@ -164,6 +194,10 @@ export function slidePlan(
         on = l;
         why = "section";
       }
+    }
+    if (i === 0 && why === "held" && start) {
+      on = start;
+      why = "song";
     }
     return { look: on, why, changes: !!on && on.id !== before?.id, cue, ...(missing ? { missing } : {}) };
   });

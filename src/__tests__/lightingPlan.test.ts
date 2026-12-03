@@ -84,7 +84,7 @@ describe("lamps that don't dim evenly", () => {
   });
 });
 
-import { borrowsFrom, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, onLinkedSlide, sameSlide, slidePlan, type SlideCue } from "../lib/lighting/show";
+import { borrowsFrom, cueOnSlide, groupKey, itemLook, slideOwnLook, lightsCue, lookForGroup, lookNamed, onLinkedSlide, sameSlide, slidePlan, type SlideCue } from "../lib/lighting/show";
 import { parseSlides } from "../lib/slideOrder";
 
 describe("looks that follow the song", () => {
@@ -356,6 +356,29 @@ describe("looks dropped on slides", () => {
     { group: "Chorus", text: "big line 2" },
   ];
   const cue = (slide: number, lookId: string, extra: Partial<SlideCue> = {}): SlideCue => ({ id: `c${slide}`, presentation: "No One (feat. ", presUuid: "U1", slide, text: slides[slide].text || undefined, lookId, ...extra });
+
+  it("starts an item with its Planning Center look, and a slide's own look wins", () => {
+    const sermon = [...looks, mk("SermonItem", { kind: "pco", title: "Sermon" })];
+    expect(itemLook(sermon, "SERMON TEMPLATE")?.id).toBe("SermonItem");
+    expect(itemLook(sermon, "Announcements")).toBeNull();
+    const two = [{ group: "", text: "Title" }, { group: "", text: "Point one" }];
+    const plan = slidePlan(sermon, [], "SERMON TEMPLATE", "S1", two, itemLook(sermon, "SERMON TEMPLATE"));
+    expect(plan.map((p) => [p.look?.id, p.why, p.changes])).toEqual([
+      ["SermonItem", "song", true],
+      ["SermonItem", "held", false],
+    ]);
+    // A look dropped on the first slide beats the item's look.
+    const dropped = slidePlan(sermon, [{ id: "x", presentation: "SERMON TEMPLATE", slide: 0, lookId: "Hit" }], "SERMON TEMPLATE", "S1", two, itemLook(sermon, "SERMON TEMPLATE"));
+    expect(dropped[0].look?.id).toBe("Hit");
+  });
+
+  it("knows which slides keep their own look when Planning Center moves on", () => {
+    // A dropped look and a section look count; the song's own look doesn't.
+    expect(slideOwnLook(looks, [cue(0, "Hit")], "No One (feat. ", "U1", 0, slides)?.id).toBe("Hit");
+    expect(slideOwnLook(looks, [], "No One (feat. ", "U1", 1, slides)?.id).toBe("verse");
+    expect(slideOwnLook(looks, [], "No One (feat. ", "U1", 0, slides)).toBeNull();
+    expect(slideOwnLook(looks, [], "No One (feat. ", "U1", 9, slides)).toBeNull();
+  });
 
   it("knows a slide by number, or by its words when it moved", () => {
     expect(sameSlide(2, "line b", 2, slides)).toBe(true);

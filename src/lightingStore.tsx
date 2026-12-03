@@ -42,7 +42,7 @@ import { lookWarnings } from "./lib/lighting/rehearse";
 import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { slideOwnLook, sameSong, autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
@@ -764,6 +764,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const proName = activePresentation(status).name;
   const proUuid = activePresentation(status).uuid;
   const proSlide = currentSlideIndex(status);
+  const slides = useMemo(() => slidesForActivePresentation(status.activePresentation, currentTotalCues(status)), [status.activePresentation, status.slideIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const liveTitle = pco.items.find((i) => i.id === pco.liveItemId)?.title ?? null;
   const currentRef = useRef(currentId);
   currentRef.current = currentId;
@@ -772,12 +773,16 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!followRef.current || !liveTitle) return;
     const l = showRef.current.looks.find((x) => x.trigger.kind === "pco" && x.trigger.title.toLowerCase() === liveTitle.toLowerCase());
-    if (l) go(l.id, "auto");
+    if (!l) return;
+    // ProPresenter is already on this item, on a slide with a look of its own
+    // (one dropped on it, its notes, a link, its section's): that's the more
+    // exact choice, so the item's look doesn't cover it.
+    if (proName && proSlide !== null && sameSong(proName, liveTitle) && slideOwnLook(showRef.current.looks, showRef.current.slideCues, proName, proUuid, proSlide, slides)) return;
+    go(l.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveTitle]);
   // A slide linked to a look plays it; otherwise entering a new slide group
   // (Verse, Chorus, Bridge) plays the look linked to that group, once.
-  const slides = useMemo(() => slidesForActivePresentation(status.activePresentation, currentTotalCues(status)), [status.activePresentation, status.slideIndex]); // eslint-disable-line react-hooks/exhaustive-deps
   const liveGroup = proSlide !== null ? slides[proSlide]?.group ?? null : null;
   const lastGroup = useRef<string | null>(null);
   useEffect(() => {
