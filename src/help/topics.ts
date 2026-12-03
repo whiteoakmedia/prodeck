@@ -1189,7 +1189,7 @@ Every output carries the same 512 channels.
 
 > "Another app is using the DMX box": quit Lightkey, QLC+ or any other lighting app and ProDeck takes the box over by itself.
 
-> **Handing the lights to another app** without quitting ProDeck: turn off **USB box** here. ProDeck lets go of the box and leaves it alone until you turn it back on. Quitting ProDeck also lets go, but clicking its icon in the Dock opens it again and it takes the box back.`,
+> **Handing the lights to another app** without quitting ProDeck: turn off **USB box** here. ProDeck stops the box sending, so another desk or app on the same DMX line takes over, and leaves it alone until you turn it back on. Quitting ProDeck does the same, but clicking its icon in the Dock opens it again and it takes the box back.`,
     related: ["lighting-trouble", "lighting-start"],
   },
   {

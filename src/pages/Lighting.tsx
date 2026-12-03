@@ -2392,7 +2392,7 @@ function Setup() {
           <div className="lx-row">
             <span>
               <span className="lx-strong">Lights go dark when ProDeck quits</span>
-              <span className="lx-muted">{show.quitDark ? "Quitting turns every light off and lets go of the box. Moving lights stay where they point." : "Quitting leaves the lights as they are until another app takes the box."}</span>
+              <span className="lx-muted">{show.quitDark ? "Quitting turns every light off, then hands the DMX line back so another desk or app can run the lights. Moving lights stay where they point." : "Quitting hands the DMX line back without turning the lights off first."}</span>
             </span>
             <button role="switch" aria-checked={show.quitDark} aria-label="Lights go dark when ProDeck quits" className={`lx-switch small${show.quitDark ? " on" : ""}`} onClick={() => L.updateShow((s) => ({ ...s, quitDark: !s.quitDark }))}>
               <span />

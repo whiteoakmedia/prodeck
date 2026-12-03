@@ -601,6 +601,22 @@ fn guard_exit_signals() {
     }
 }
 
+/// The DMX USB Pro repeats the last frame it was sent for as long as it has
+/// power, even after the port closes, so another desk or app on the same
+/// line stays shut out. "Receive DMX on change" (label 8) turns its one DMX
+/// port round to input, so it stops driving the line. The next frame ProDeck
+/// sends (label 6) turns it back to output. Verified on the booth's box
+/// 2026-12-03: the lights went straight back to the other controller.
+pub fn listen_packet() -> [u8; 6] {
+    [0x7E, 8, 1, 0, 1, 0xE7]
+}
+
+/// Stop the box driving the DMX line, before letting go of it.
+fn stop_sending(p: &mut Box<dyn serialport::SerialPort>) {
+    let _ = p.write_all(&listen_packet());
+    std::thread::sleep(Duration::from_millis(40));
+}
+
 /// Let go of the box without ever blocking the output thread: throw away
 /// whatever is still queued, then close it on a thread of its own.
 fn let_go(p: Box<dyn serialport::SerialPort>) {
@@ -657,7 +673,8 @@ fn run(state: LightingState) {
             e.status.usb_on = usb_on;
         }
         if !usb_on {
-            if let Some(p) = port.take() {
+            if let Some(mut p) = port.take() {
+                stop_sending(&mut p);
                 let_go(p);
             }
             if opening.is_none() {
@@ -681,8 +698,10 @@ fn run(state: LightingState) {
                     let _ = p.write_all(&enttec_packet(&frame));
                     std::thread::sleep(Duration::from_millis(30));
                 }
-                // Give the last frame a moment to go out, then close.
+                // Give the last frame a moment to go out, then stop the box
+                // repeating it and close.
                 std::thread::sleep(Duration::from_millis(60));
+                stop_sending(&mut p);
                 let_go(p);
             }
             let mut e = state.lock().unwrap_or_else(|p| p.into_inner());
@@ -1373,6 +1392,8 @@ mod tests {
         f[0] = 255;
         let p = enttec_packet(&f);
         assert_eq!(&p[..5], &[0x7E, 6, 0x01, 0x02, 0]);
+        // Letting go turns the box to input: label 8, one data byte.
+        assert_eq!(listen_packet(), [0x7E, 8, 1, 0, 1, 0xE7]);
         assert_eq!(p[5], 255);
         assert_eq!(*p.last().unwrap(), 0xE7);
         assert_eq!(p.len(), 512 + 6);
