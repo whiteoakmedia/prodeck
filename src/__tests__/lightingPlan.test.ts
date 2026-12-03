@@ -84,7 +84,7 @@ describe("lamps that don't dim evenly", () => {
   });
 });
 
-import { borrowsFrom, groupKey, lightsCue, lookForGroup, lookNamed, onLinkedSlide } from "../lib/lighting/show";
+import { borrowsFrom, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, onLinkedSlide, sameSlide, slidePlan, type SlideCue } from "../lib/lighting/show";
 import { parseSlides } from "../lib/slideOrder";
 
 describe("looks that follow the song", () => {
@@ -335,5 +335,90 @@ describe("looks on one exact slide", () => {
     expect(onLinkedSlide(t, "SERMON TEMPLATE", 2, after)).toBe(false);
     // An old link with no words saved goes by number.
     expect(onLinkedSlide({ kind: "pro", presentation: "X", slide: 1 }, "X", 1, after)).toBe(true);
+  });
+});
+
+describe("looks dropped on slides", () => {
+  const mk = (id: string, trigger: Look["trigger"], song?: string, section?: string): Look => ({ id, name: id, category: "song" as Look["category"], fade: 2, trigger, values: {}, effects: [], song, section });
+  const looks: Look[] = [
+    mk("main", { kind: "pco", title: "No One" }, "No One"),
+    mk("verse", { kind: "group", name: "Verse", song: "No One" }, "No One", "Verse"),
+    mk("chorus", { kind: "group", name: "Chorus", song: "No One" }, "No One", "Chorus"),
+    mk("Hit", { kind: "tap" }),
+    mk("Sermon", { kind: "tap" }),
+  ];
+  const slides = [
+    { group: "Intro", text: "" },
+    { group: "Verse 1", text: "line a" },
+    { group: "Verse 1", text: "line b" },
+    { group: "Pre Chorus", text: "build" },
+    { group: "Chorus", text: "big line" },
+    { group: "Chorus", text: "big line 2" },
+  ];
+  const cue = (slide: number, lookId: string, extra: Partial<SlideCue> = {}): SlideCue => ({ id: `c${slide}`, presentation: "No One (feat. ", presUuid: "U1", slide, text: slides[slide].text || undefined, lookId, ...extra });
+
+  it("knows a slide by number, or by its words when it moved", () => {
+    expect(sameSlide(2, "line b", 2, slides)).toBe(true);
+    const moved = [{ text: "new" }, ...slides];
+    expect(sameSlide(2, "line b", 3, moved)).toBe(true);
+    expect(sameSlide(2, "line b", 2, moved)).toBe(false);
+    expect(sameSlide(2, undefined, 2, moved)).toBe(true);
+  });
+
+  it("finds a cue by the file's id, or by its name when the id changed", () => {
+    const c = [cue(4, "Hit")];
+    expect(cueOnSlide(c, "Renamed", "U1", 4, slides)?.lookId).toBe("Hit");
+    expect(cueOnSlide(c, "No One (feat. ", "U2", 4, slides)?.lookId).toBe("Hit");
+    expect(cueOnSlide(c, "Other", "U2", 4, slides)).toBe(null);
+    expect(cueOnSlide(c, "No One (feat. ", "U1", 5, slides)).toBe(null);
+  });
+
+  it("walks the song like the live follow does", () => {
+    const plan = slidePlan(looks, [], "No One (feat. ", "U1", slides);
+    expect(plan.map((p) => [p.look?.id ?? null, p.why, p.changes])).toEqual([
+      ["main", "section", true], // the intro borrows the song's own look
+      ["verse", "section", true],
+      ["verse", "held", false],
+      ["verse", "section", false], // pre chorus borrows the verse look: no change
+      ["chorus", "section", true],
+      ["chorus", "held", false],
+    ]);
+  });
+
+  it("a dropped look wins on its slide, and the next section takes over", () => {
+    const plan = slidePlan(looks, [cue(2, "Hit")], "No One (feat. ", "U1", slides);
+    expect(plan.map((p) => [p.look?.id, p.why])).toEqual([
+      ["main", "section"],
+      ["verse", "section"],
+      ["Hit", "cue"],
+      ["verse", "section"],
+      ["chorus", "section"],
+      ["chorus", "held"],
+    ]);
+  });
+
+  it("a dropped look on a section's first slide holds through that section", () => {
+    const plan = slidePlan(looks, [cue(4, "Hit")], "No One (feat. ", "U1", slides);
+    expect(plan.slice(4).map((p) => [p.look?.id, p.why])).toEqual([
+      ["Hit", "cue"],
+      ["Hit", "held"],
+    ]);
+  });
+
+  it("notes win over a dropped look, and a missing name is flagged", () => {
+    const withNotes = slides.map((x, i) => (i === 4 ? { ...x, notes: "lights: Sermon" } : i === 5 ? { ...x, notes: "lights: Nope" } : x));
+    const plan = slidePlan(looks, [cue(4, "Hit")], "No One (feat. ", "U1", withNotes);
+    expect([plan[4].look?.id, plan[4].why]).toEqual(["Sermon", "notes"]);
+    expect(plan[5].missing).toBe("Nope");
+  });
+
+  it("ignores a cue whose look is gone", () => {
+    const plan = slidePlan(looks, [cue(2, "deleted")], "No One (feat. ", "U1", slides);
+    expect([plan[2].look?.id, plan[2].why]).toEqual(["verse", "held"]);
+  });
+
+  it("reads saved cues, dropping broken ones", () => {
+    const s = readShow({ slideCues: [cue(1, "Hit"), { id: "x", presentation: "A", slide: -1, lookId: "Hit" }, { id: "y", slide: 2, lookId: "Hit" }, null] });
+    expect(s.slideCues.map((c) => c.id)).toEqual(["c1"]);
   });
 });

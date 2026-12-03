@@ -1218,6 +1218,7 @@ If ProDeck restarts, it comes back on the look that was on.
 
 - **Live:** the stage shows only the look you're making, starting from black. **Preview only:** the stage isn't touched and the picture shows the look. During a service Build starts in Preview only.
 - **Plays on:** only when tapped, a plan item, a ProPresenter slide, or **every Chorus** (or Verse, Bridge) in any song. **Pick a slide** lists every slide in the presentation ProPresenter is on, so you can link any one of them; the link follows the slide's words if slides are added before it.
+- **Lighting, Show** lays out ProPresenter's playlist slide by slide: drag a look onto any slide.
 - **One exact slide, from ProPresenter:** type **lights: Sermon** (the look's name) in a slide's notes in ProPresenter. When that slide goes live, that look plays, whatever the file is called and wherever the slide moves. A notes link wins over everything else; a name with no look shows a warning in the log.
 - **Then:** after a few seconds, play the next look or a chosen one. Good for walk in and countdowns.
 - **⧉** next to a look duplicates it.
@@ -1233,7 +1234,22 @@ If ProDeck restarts, it comes back on the look that was on.
 - **Undo** takes back the last changes to looks: saving, deleting, moving, drafting, new colours. ProDeck also keeps a copy of everything before big changes and at the start of each day; **Setup, Backup** lists them with **Put back**.
 - **Colours:** tap **Select**, tick looks (or a whole song), then **Colours**. Pick a season (Christmas, Advent, Lent, Easter, Pentecost) or **Make your own**. Each look keeps which lights are on and how bright; its main colour becomes the theme's first. Faces and whites stay as they are. Drafting from the plan can use a theme too.
 - **Bring in looks from Lightkey** reads a Lightkey project: every cue becomes a look, with its fade, effects and MIDI note, matched to your lights by name or address. A Lightkey sequence becomes a look that plays its steps and starts over. Check moving light positions afterwards.`,
-    related: ["lighting-effects", "lighting-movers", "lighting-run"],
+    related: ["lighting-effects", "lighting-movers", "lighting-run", "lighting-show"],
+  },
+  {
+    id: "lighting-show",
+    group: "Lighting",
+    title: "Lights on each slide",
+    aliases: ["show tab", "light show", "drag a look", "drop a look on a slide", "cue a slide", "slide cues", "lighting cue on a slide", "which look plays"],
+    body: `**Lighting, Show** lists ProPresenter's playlist, starting on the one it's playing from. Pick an item to see every slide in order, with the look each slide plays.
+
+- **Drag a look onto a slide** and that slide plays it when it goes live. On a touch screen, tap a look, then tap slides; **Done** stops.
+- **×** takes a look off a slide. **Clear this one's slide looks** takes them all off that item.
+- Looks drafted for a song already play on its sections (Verse, Chorus and so on); they show in grey where they start. A look you drop on a slide wins over them, and the next section's look takes over when that section starts.
+- A slide whose notes say **lights:** with a look's name shows that look and **notes**; it wins over a dropped look. A look linked to a slide in Build shows **linked**.
+- Dropped looks follow the slide's words, so adding slides before it is fine, and they still work if the file is renamed. Deleting a look takes it off its slides.
+- The slide on screen now has a yellow outline.`,
+    related: ["lighting-build", "lighting-run"],
   },
   {
     id: "lighting-effects",

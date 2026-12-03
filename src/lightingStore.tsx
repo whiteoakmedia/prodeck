@@ -42,7 +42,7 @@ import { lookWarnings } from "./lib/lighting/rehearse";
 import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
@@ -588,7 +588,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const what = ids.length === 1 ? `deleting ${showRef.current.looks.find((l) => l.id === ids[0])?.name ?? "a look"}` : `deleting ${ids.length} looks`;
     void saveCopy(`Before ${what}`);
     remember(what);
-    setShow((s) => ({ ...s, looks: removeLooks(s.looks, ids) }));
+    // Its slide cues (the Show tab) go with it.
+    setShow((s) => ({ ...s, looks: removeLooks(s.looks, ids), slideCues: s.slideCues.filter((c) => !ids.includes(c.lookId)) }));
     if (editingId && ids.includes(editingId)) {
       setEditingId(null);
       setProgrammer({});
@@ -761,6 +762,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   // Follow the service: only looks linked to this item or slide play.
   const { status } = useProDeck();
   const proName = activePresentation(status).name;
+  const proUuid = activePresentation(status).uuid;
   const proSlide = currentSlideIndex(status);
   const liveTitle = pco.items.find((i) => i.id === pco.liveItemId)?.title ?? null;
   const currentRef = useRef(currentId);
@@ -791,6 +793,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         return;
       }
       log("warning", `A slide in ${proName} asks for a look called ${asked}, and there's no look by that name`);
+    }
+    // A look dropped on this slide in the Show tab.
+    const cue = cueOnSlide(showRef.current.slideCues, proName, proUuid, proSlide, slides);
+    const dropped = cue ? showRef.current.looks.find((l) => l.id === cue.lookId) : undefined;
+    if (dropped) {
+      lastGroup.current = key;
+      go(dropped.id, "auto");
+      return;
     }
     const exact = showRef.current.looks.find((x) => x.trigger.kind === "pro" && onLinkedSlide(x.trigger, proName, proSlide, slides));
     if (exact) {

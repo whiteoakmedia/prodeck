@@ -632,3 +632,45 @@
 .lx-slide-row.live .lx-num { color: var(--lx-accent, #f5a524); }
 .lx-slide-group { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lx-slide-text { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85; }
+/* Show: ProPresenter's playlist, slide by slide. */
+.lx-show { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.lx-show-items { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; max-height: calc(100vh - 140px); overflow-y: auto; }
+.lx-show-items .lx-select { max-width: none; width: 100%; }
+.lx-show-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: none; border-radius: 10px; background: none; color: var(--lx-ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.lx-show-item:hover:not(:disabled) { background: var(--lx-raised); }
+.lx-show-item.on { background: var(--lx-raised); box-shadow: inset 0 0 0 1px var(--lx-line); font-weight: 600; }
+.lx-show-item.live .lx-show-item-name::after { content: " · on screen"; color: var(--lx-muted); font-weight: 400; }
+.lx-show-item:disabled { opacity: 0.4; cursor: default; }
+.lx-show-item-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-show-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lx-show-palette { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 8px; }
+.lx-show-palette .lx-row { flex-wrap: wrap; gap: 8px; }
+.lx-show-search { max-width: 200px; height: 32px; }
+.lx-show-looks { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }
+.lx-show-look { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: none; border-radius: 999px; background: var(--lx-raised); color: var(--lx-ink); font: inherit; font-size: 13px; cursor: grab; }
+.lx-show-look.mine { box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-show-look.on { background: var(--lx-ink); color: var(--lx-ground); }
+.lx-show-look:active { cursor: grabbing; }
+.lx-show-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.lx-show-head { gap: 10px; }
+.lx-show-slides { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.lx-show-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 12px; background: var(--lx-panel); box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-show-card.armed { cursor: copy; }
+.lx-show-card.over { box-shadow: inset 0 0 0 2px var(--lx-ink); background: var(--lx-raised); }
+.lx-show-card.live { box-shadow: inset 0 0 0 2px var(--lx-warn); }
+.lx-show-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+.lx-show-thumb > * { width: 100%; height: 100%; }
+.lx-show-thumb img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.lx-show-num { position: absolute; left: 6px; bottom: 4px; width: auto; height: auto; padding: 0 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+.lx-show-group { padding-left: 6px; border-left: 3px solid var(--lx-line); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lx-show-plays { min-height: 26px; display: flex; align-items: center; font-size: 12px; }
+.lx-show-cue, .lx-show-auto { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 8px; border-radius: 999px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lx-show-cue { background: var(--lx-ink); color: var(--lx-ground); font-weight: 600; }
+.lx-show-cue.fixed { background: var(--lx-raised); color: var(--lx-ink); }
+.lx-show-auto { color: var(--lx-muted); box-shadow: inset 0 0 0 1px var(--lx-line); }
+.lx-show-x { margin-left: 2px; padding: 0 2px; border: none; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; }
+.lx-show-warn { font-size: 12px; color: var(--lx-warn); }
+@media (max-width: 900px) {
+  .lx-show { grid-template-columns: 1fr; }
+  .lx-show-items { position: static; max-height: 220px; }
+}

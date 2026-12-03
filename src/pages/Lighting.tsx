@@ -21,6 +21,7 @@ import { ThemePick } from "./lighting/ThemePick";
 import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
+import { ShowTab } from "./lighting/ShowTab";
 import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, SetColoursPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
@@ -41,7 +42,7 @@ import { askConfirm } from "../lib/dialogs";
 import { openHelp } from "../help/nav";
 import "./lighting/lighting.css";
 
-type Mode = "run" | "build" | "setup";
+type Mode = "run" | "show" | "build" | "setup";
 
 export function LightingPage() {
   const [mode, setMode] = useState<Mode>("run");
@@ -54,15 +55,15 @@ export function LightingPage() {
       <header className="lx-head">
         <h1>Lighting</h1>
         <nav className="lx-seg" aria-label="Lighting mode">
-          {(["run", "build", "setup"] as Mode[]).map((m) => (
+          {(["run", "show", "build", "setup"] as Mode[]).map((m) => (
             <button key={m} className={mode === m ? "on" : ""} aria-current={mode === m ? "page" : undefined} onClick={() => pick(m)}>
-              {{ run: "Run", build: "Build", setup: "Setup" }[m]}
+              {{ run: "Run", show: "Show", build: "Build", setup: "Setup" }[m]}
               {m !== "run" && !unlocked && <LockIcon />}
             </button>
           ))}
         </nav>
         <div className="lx-spacer" />
-        <button className="lx-link" onClick={() => openHelp(mode === "run" ? "lighting-run" : mode === "build" ? "lighting-build" : "lighting-start")}>
+        <button className="lx-link" onClick={() => openHelp(mode === "run" ? "lighting-run" : mode === "show" ? "lighting-show" : mode === "build" ? "lighting-build" : "lighting-start")}>
           Help
         </button>
         <span className={`lx-status ${outputLive(st) ? "good" : "warn"}`}>
@@ -83,6 +84,7 @@ export function LightingPage() {
         />
       )}
       {mode === "run" && show.fixtures.length > 0 && <Run />}
+      {mode === "show" && <ShowTab />}
       {mode === "build" && <Build />}
       {mode === "setup" && <Setup />}
       {asking && <PinAsk onDone={(ok) => { if (ok) setMode(asking); setAsking(null); }} />}

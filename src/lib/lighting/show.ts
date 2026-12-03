@@ -88,17 +88,85 @@ export function lightsCue(notes: string | undefined): string | null {
 }
 export const lookNamed = (looks: Look[], name: string): Look | null => looks.find((l) => l.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? null;
 
-/** Whether a look linked to one exact slide is on now. The slide number
- *  counts, unless the slide's words were saved and have moved: then the
+/** Whether a slide saved by number (and maybe its words) is this one. The
+ *  number counts, unless the words were saved and have moved: then the
  *  slide with those words counts instead. */
-export function onLinkedSlide(t: Extract<Trigger, { kind: "pro" }>, presentation: string, slide: number, slides: { text: string }[]): boolean {
-  if (t.presentation.trim() !== presentation.trim()) return false;
-  if (!t.text) return t.slide === slide;
-  const here = slides[slide]?.text ?? "";
-  if (t.slide === slide && (slides[t.slide]?.text ?? "") === t.text) return true;
+export function sameSlide(saved: number, text: string | undefined, slide: number, slides: { text: string }[]): boolean {
+  if (!text) return saved === slide;
+  if ((slides[saved]?.text ?? "") === text) return saved === slide;
   // The saved slide no longer has those words: find where they went.
-  if ((slides[t.slide]?.text ?? "") !== t.text) return here === t.text && slides.findIndex((x) => x.text === t.text) === slide;
-  return false;
+  return (slides[slide]?.text ?? "") === text && slides.findIndex((x) => x.text === text) === slide;
+}
+
+/** Whether a look linked to one exact slide is on now. */
+export function onLinkedSlide(t: Extract<Trigger, { kind: "pro" }>, presentation: string, slide: number, slides: { text: string }[]): boolean {
+  return t.presentation.trim() === presentation.trim() && sameSlide(t.slide, t.text, slide, slides);
+}
+
+/** A look dropped on one slide in the Show tab. The file is matched by
+ *  ProPresenter's id or its name, so a renamed file or a fresh copy of a
+ *  template both still work. */
+export interface SlideCue {
+  id: string;
+  presentation: string;
+  presUuid?: string;
+  slide: number;
+  text?: string;
+  lookId: string;
+}
+const sameFile = (c: SlideCue, name: string, uuid: string | null | undefined) => (!!uuid && c.presUuid === uuid) || c.presentation.trim() === name.trim();
+export function cueOnSlide(cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { text: string }[]): SlideCue | null {
+  return cues.find((c) => sameFile(c, name, uuid) && sameSlide(c.slide, c.text, slide, slides)) ?? null;
+}
+/** Where each cue in a file sits now, by slide number. */
+export function cuesInFile(cues: SlideCue[], name: string, uuid: string | null | undefined, slides: { text: string }[]): Map<number, SlideCue> {
+  const out = new Map<number, SlideCue>();
+  slides.forEach((_, i) => {
+    const c = cueOnSlide(cues, name, uuid, i, slides);
+    if (c) out.set(i, c);
+  });
+  return out;
+}
+
+export type SlideWhy = "notes" | "cue" | "link" | "section" | "held";
+/** What each slide of a presentation plays, walked from its first slide the
+ *  way the live follow does: notes, then a dropped cue, then a slide link,
+ *  then a new section's look. `look` is what's on stage at that slide
+ *  (null: whatever was on before the file), `changes` when it starts here. */
+export function slidePlan(
+  looks: Look[],
+  cues: SlideCue[],
+  name: string,
+  uuid: string | null | undefined,
+  slides: { group: string; text: string; notes?: string }[],
+): { look: Look | null; why: SlideWhy; changes: boolean; cue: SlideCue | null; missing?: string }[] {
+  let on: Look | null = null;
+  let lastKey: string | null = null;
+  return slides.map((sl, i) => {
+    const key = groupKey(sl.group);
+    const before = on;
+    let why: SlideWhy = "held";
+    let missing: string | undefined;
+    const asked = lightsCue(sl.notes);
+    const byNotes = asked ? lookNamed(looks, asked) : null;
+    if (asked && !byNotes) missing = asked;
+    const cue = cueOnSlide(cues, name, uuid, i, slides);
+    const byCue = cue ? looks.find((l) => l.id === cue.lookId) ?? null : null;
+    const byLink = looks.find((l) => l.trigger.kind === "pro" && onLinkedSlide(l.trigger, name, i, slides)) ?? null;
+    if (byNotes || byCue || byLink) {
+      on = (byNotes ?? byCue ?? byLink)!;
+      why = byNotes ? "notes" : byCue ? "cue" : "link";
+      lastKey = key;
+    } else if (key !== lastKey) {
+      lastKey = key;
+      const l = lookForGroup(looks, name, sl.group);
+      if (l) {
+        on = l;
+        why = "section";
+      }
+    }
+    return { look: on, why, changes: !!on && on.id !== before?.id, cue, ...(missing ? { missing } : {}) };
+  });
 }
 
 /** Group names worth offering for "Plays on". */
@@ -378,6 +446,8 @@ export interface Show {
   /** Lights with one colour in every look (the front light's warm white),
    *  by light id. Looks still set how bright; off stays off. */
   setColours: Record<string, { r: number; g: number; b: number }>;
+  /** Looks dropped on exact ProPresenter slides (the Show tab). */
+  slideCues: SlideCue[];
   /** MIDI faders: "all", "haze" or "area:<id>" to the fader that runs it. */
   faders: Record<string, CcKey>;
   /** How each light type's beams look, by profile id (beams.ts). */
@@ -411,6 +481,7 @@ export function emptyShow(): Show {
     serviceTimes: [],
     screen: emptyScreenMatch(),
     setColours: {},
+    slideCues: [],
     faders: {},
     beams: {},
   };
@@ -474,6 +545,10 @@ export function readShow(raw: unknown): Show {
           )),
       fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 2,
     };
+  if (Array.isArray(r.slideCues))
+    s.slideCues = r.slideCues.filter(
+      (c: Partial<SlideCue>) => c && typeof c.id === "string" && typeof c.presentation === "string" && typeof c.slide === "number" && c.slide >= 0 && typeof c.lookId === "string",
+    );
   if (r.setColours && typeof r.setColours === "object") {
     const byte = (x: unknown) => (typeof x === "number" && x >= 0 && x <= 255 ? Math.round(x) : null);
     s.setColours = Object.fromEntries(
