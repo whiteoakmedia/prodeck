@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screenChanged, screenColours, screenFollowers, withScreenColours } from "../lib/lighting/screen";
+import { screenChanged, screenColours, screenFollowers, withScreenColours, withSetColours } from "../lib/lighting/screen";
 import { beatTempo, keepBeats } from "../lib/lighting/beats";
 import { starterLooks, DEFAULT_COLOURS } from "../lib/lighting/starter";
 import { addEntry, readLog, reportFor, type LogEntry } from "../lib/lighting/servicelog";
@@ -317,5 +317,40 @@ describe("the show keeps the new settings", () => {
     expect(s.beams.p1).toEqual({ layout: "strip", cells: 3 });
     expect(s.haze.tankHours).toBe(6);
     expect(s.looks[0].ownColours).toBe(true);
+  });
+});
+
+import { withoutLights } from "../lib/lighting/effects";
+
+describe("effects off one or two lights", () => {
+  const fx = (id: string, ids: string[]) => ({ id, kind: "pulse" as const, fixtureIds: ids, bpm: null, beats: 4, size: 1, spread: 0 });
+  it("takes just those lights out and drops an effect left empty", () => {
+    const out = withoutLights([fx("a", ["f1", "f2", "f3"]), fx("b", ["f2"])], ["f2"]);
+    expect(out.map((e) => [e.id, e.fixtureIds])).toEqual([["a", ["f1", "f3"]]]);
+  });
+  it("changes nothing with no lights picked", () => {
+    const list = [fx("a", ["f1"])];
+    expect(withoutLights(list, [])).toBe(list);
+  });
+});
+
+describe("set colours", () => {
+  const warm = { r: 255, g: 200, b: 140 };
+  it("gives lit lights their set colour, keeps the look's brightness, leaves off alone", () => {
+    const out = withSetColours(
+      { f1: { intensity: 0.7, color: { r: 0, g: 0, b: 255 } }, f2: { intensity: 0 }, f3: { intensity: 1, color: { r: 255, g: 0, b: 0 } } },
+      { f1: warm, f2: warm },
+    );
+    expect(out.f1).toEqual({ intensity: 0.7, color: warm });
+    expect(out.f2).toEqual({ intensity: 0 });
+    expect(out.f3.color).toEqual({ r: 255, g: 0, b: 0 });
+  });
+  it("wins over the screens' colours", () => {
+    const screened = withScreenColours({ f1: { intensity: 1, color: { r: 255, g: 255, b: 255 } } }, [{ r: 0, g: 0, b: 255 }], ["f1"]);
+    expect(withSetColours(screened, { f1: warm }).f1.color).toEqual(warm);
+  });
+  it("is read back from the show file, dropping bad colours", () => {
+    const s = readShow({ setColours: { f1: warm, f2: { r: 300, g: 0, b: 0 }, f3: "x" } });
+    expect(s?.setColours).toEqual({ f1: warm });
   });
 });

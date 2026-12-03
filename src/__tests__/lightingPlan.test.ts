@@ -84,7 +84,7 @@ describe("lamps that don't dim evenly", () => {
   });
 });
 
-import { groupKey } from "../lib/lighting/show";
+import { borrowsFrom, groupKey, lookForGroup } from "../lib/lighting/show";
 
 describe("looks that follow the song", () => {
   it("matches slide groups without case or numbers", () => {
@@ -92,6 +92,47 @@ describe("looks that follow the song", () => {
     expect(groupKey("Pre-Chorus")).toBe("pre chorus");
     expect(groupKey("Pre-Chorus")).not.toBe(groupKey("Chorus"));
     expect(groupKey("Verse 1")).toBe("verse");
+  });
+
+  const mk = (id: string, trigger: Look["trigger"], song?: string, section?: string): Look => ({ id, name: id, category: "song" as Look["category"], fade: 2, trigger, values: {}, effects: [], song, section });
+  const looks: Look[] = [
+    mk("main", { kind: "pco", title: "No One" }, "No One"),
+    mk("verse", { kind: "group", name: "Verse", song: "No One" }, "No One", "Verse"),
+    mk("chorus", { kind: "group", name: "Chorus", song: "No One" }, "No One", "Chorus"),
+    mk("bridge", { kind: "group", name: "Bridge", song: "No One" }, "No One", "Bridge"),
+    mk("sermon", { kind: "pco", title: "Sermon" }),
+    mk("anyTag", { kind: "group", name: "Tag" }),
+  ];
+  const pick = (song: string, group: string, from = looks) => lookForGroup(from, song, group)?.id ?? null;
+
+  it("plays the song's own section look, numbers and all", () => {
+    expect(pick("No One (feat. ", "Bridge 2")).toBe("bridge");
+    expect(pick("No One (feat. ", "Chorus")).toBe("chorus");
+  });
+
+  it("lends a look to sections that have none", () => {
+    expect(pick("No One (feat. ", "Pre Chorus")).toBe("verse");
+    expect(pick("No One (feat. ", "Pre-Chorus")).toBe("verse");
+    expect(pick("No One (feat. ", "Refrain")).toBe("chorus");
+    expect(pick("No One (feat. ", "Intro")).toBe("main");
+    expect(pick("No One (feat. ", "Interlude")).toBe("main");
+    expect(pick("No One (feat. ", "Ending")).toBe("main");
+  });
+
+  it("an every-song look for the section still wins over borrowing", () => {
+    expect(pick("No One (feat. ", "Tag")).toBe("anyTag");
+    expect(pick("No One (feat. ", "Tag", looks.filter((l) => l.id !== "anyTag"))).toBe("chorus");
+  });
+
+  it("never pulls the lights back on slides that aren't a song", () => {
+    expect(pick("Sermon Notes", "Point 1")).toBe(null);
+    expect(pick("Announcements", "Intro")).toBe(null);
+  });
+
+  it("knows what borrows what", () => {
+    expect(borrowsFrom("Pre Chorus 2")).toBe("verse");
+    expect(borrowsFrom("Tag")).toBe("chorus");
+    expect(borrowsFrom("Outro")).toBe(null);
   });
 });
 

@@ -71,15 +71,15 @@ describe("rehearsal", () => {
     expect(steps.map((s) => [s.part ?? s.item, s.look?.name ?? null])).toEqual([
       ["Welcome", null],
       ["Way Maker", "Way Maker"],
-      ["Verse 1", null],
+      // Verse 1 has no look of its own: the song's look is already on, so
+      // it isn't a step. Chorus 2 changes nothing either.
       ["Chorus 1", "Way Maker: Chorus"],
-      // Chorus 2 changes nothing, so it isn't a step.
-      ["Verse 2", null],
+      // Verse 2 goes back to the song's own look, so Chorus 3 plays again.
+      ["Verse 2", "Way Maker"],
+      ["Chorus 3", "Way Maker: Chorus"],
       ["Bridge", "Way Maker: Bridge"],
       ["Goodness of God", null],
     ]);
-    expect(steps[2].stays?.name).toBe("Way Maker");
-    expect(steps[4].stays?.name).toBe("Way Maker: Chorus");
     expect(steps[5].warnings).toEqual(["Faces are dark: no front light"]);
     expect(steps[6].warnings).toEqual(["No looks for this song yet"]);
     expect(steps[0].warnings).toEqual([]);

@@ -100,6 +100,16 @@ export function memberOf(f: PatchedFixture, m: FixtureMode): EngineMember {
   };
 }
 
+/** Effects without these lights. An effect left with no lights is gone. */
+export function withoutLights(effects: LookEffect[], ids: string[]): LookEffect[] {
+  if (!ids.length) return effects;
+  const off = new Set(ids);
+  return effects.flatMap((e) => {
+    const left = e.fixtureIds.filter((id) => !off.has(id));
+    return left.length ? [{ ...e, fixtureIds: left }] : [];
+  });
+}
+
 /** A look's effects for the engine, `prefix` naming the set ("look:", "edit:"). */
 export function toEngine(
   effects: LookEffect[],

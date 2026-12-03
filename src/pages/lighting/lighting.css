@@ -57,6 +57,7 @@
 }
 .lx-chip.big { height: 38px; font-size: 14px; }
 .lx-chip.on { background: var(--lx-ink); color: var(--lx-ground); }
+.lx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lx-chip:disabled { opacity: 0.4; cursor: default; }
 .lx-count { font-size: 12px; opacity: 0.7; }
 .lx-input, .lx-select {
@@ -500,10 +501,6 @@
 .lx-welcome-n { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--lx-raised); font-weight: 700; font-size: 14px; }
 .lx-midi { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; }
 .lx-deck { display: block; white-space: pre; overflow-x: auto; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); font-family: var(--mono); font-size: 12px; color: #c9d6e6; }
-.lx-perSong { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.lx-perSong-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border: none; border-radius: 12px; background: var(--lx-ground); color: var(--lx-ink); font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--lx-line); }
-.lx-perSong-opt .lx-muted { font-size: 12px; }
-.lx-perSong-opt.on { box-shadow: inset 0 0 0 2px var(--lx-ink); }
 .lx-drafts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
 .lx-drafts li { padding: 8px 10px; border-radius: 12px; background: var(--lx-ground); }
 .lx-drafts .lx-check { align-items: flex-start; }
@@ -522,7 +519,6 @@
 .lx-fadepick-row .lx-row { flex-wrap: wrap; gap: 6px; }
 .lx-draft-fade { display: inline-flex; align-items: center; gap: 6px; }
 .lx-reuse { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--lx-ground); }
-@media (max-width: 640px) { .lx-perSong { grid-template-columns: 1fr; } }
 .lx-make { display: flex; flex-direction: column; gap: 10px; }
 .lx-make-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .lx-make-starts { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
@@ -624,3 +620,8 @@
 .lx-chip.part { box-shadow: inset 0 0 0 1px var(--lx-ink, #e8eef6); }
 .lx-screen-each summary { cursor: pointer; font-size: 14px; }
 .lx-screen-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 10px; margin-top: 8px; max-height: 260px; overflow-y: auto; }
+.lx-set-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--lx-line); flex: none; }
+.lx-set-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; }
+.lx-set-pick .lx-chip { display: inline-flex; align-items: center; gap: 6px; }
+.lx-set-other { position: relative; cursor: pointer; }
+.lx-set-other input { width: 22px; height: 18px; padding: 0; border: none; background: none; cursor: pointer; }

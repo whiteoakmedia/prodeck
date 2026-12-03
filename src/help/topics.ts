@@ -1213,7 +1213,7 @@ If ProDeck restarts, it comes back on the look that was on.
     id: "lighting-build",
     group: "Lighting",
     title: "Making looks",
-    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song", "undo", "colour theme", "christmas colours", "recolour", "lightkey looks", "import lightkey cues", "timecode", "midi clock"],
+    aliases: ["make a look", "new look", "edit a look", "duplicate look", "copy a look", "preview only", "blind", "chorus look", "follow the song", "undo", "colour theme", "christmas colours", "recolour", "lightkey looks", "import lightkey cues", "timecode", "midi clock", "set colour", "front light colour", "same white every look"],
     body: `**Lighting, Build:** pick lights on the stage or with the group buttons, then use **Colour**, **Brightness**, **Move**, **Beam** and **Effect**. Name the look and **Save look**.
 
 - **Live:** the stage shows only the look you're making, starting from black. **Preview only:** the stage isn't touched and the picture shows the look. During a service Build starts in Preview only.
@@ -1225,7 +1225,9 @@ If ProDeck restarts, it comes back on the look that was on.
 - Drafts keep one colour per song and always keep the front light on the people on stage. A look you make yourself can be as dark as you like.
 - **Sequences:** under **Then**, **Make this a sequence** adds timed cues: at each time, another look plays (with its own fade, or one you set). Times count from when the look starts, however it was started, or follow the video or audio playing in ProPresenter, so jumping the media back or forward lands on the right cue. With the media playing, **Add one at ProPresenter's time now** catches the moment. Run shows the sequence while it plays, with **Stop**; tapping any other look ends it.
 - **Timecode:** a sequence can follow MIDI timecode from backing tracks (MultiTracks Playback, Ableton). Times are hours:minutes:seconds; with Follow on it starts by itself when the timecode reaches its first cue. **Add one at the timecode now** catches a moment while the tracks play. A MIDI clock from the tracks sets the tempo for effects.
-- **Drafting from the plan:** add a note to any song or moment (it wins for that item), and pick fade times from item to item and between a song's parts. Each draft's fade can be changed before you add it.
+- **Drafting from the plan:** pick which sections get their own looks (Intro, Verse, Pre Chorus, Chorus, Bridge, Refrain, Tag, Interlude, Outro), or **One look only**. Add a note to any song or moment (it wins for that item), and pick fade times from item to item and between a song's parts. Each draft's fade can be changed before you add it.
+- **Set colours:** in **Setup, Lights**, pick lights (the front light to start with), then Warm white, Soft white, Cool white or another colour. Those lights use it in every look; each look still sets how bright they are, and a light a look has off stays off. A set colour wins over the screens. **Back to each look's own** undoes it.
+- **Sections without a look borrow one:** a pre chorus uses the song's verse look, a refrain or tag its chorus look, and an intro, interlude, outro or ending the song's own look. A look made for that section always wins. Slides that aren't a song (the sermon) never pull the lights back.
 - **Deleting:** pick a look, then **Delete this look** under Save look. Deleting a song asks whether its parts go too. To delete several, tap **Select** at the top of the list, tick them (a song brings its parts), then **Delete**. **Undo** at the top of the list (or Command Z) takes it back.
 - **Undo** takes back the last changes to looks: saving, deleting, moving, drafting, new colours. ProDeck also keeps a copy of everything before big changes and at the start of each day; **Setup, Backup** lists them with **Put back**.
 - **Colours:** tap **Select**, tick looks (or a whole song), then **Colours**. Pick a season (Christmas, Advent, Lent, Easter, Pentecost) or **Make your own**. Each look keeps which lights are on and how bright; its main colour becomes the theme's first. Faces and whites stay as they are. Drafting from the plan can use a theme too.
@@ -1236,11 +1238,11 @@ If ProDeck restarts, it comes back on the look that was on.
     id: "lighting-effects",
     group: "Lighting",
     title: "Effects",
-    aliases: ["chase", "pulse", "rainbow", "strobe", "remove an effect", "stop an effect", "effect won't go away"],
+    aliases: ["chase", "pulse", "rainbow", "strobe", "remove an effect", "stop an effect", "effect won't go away", "effect on one light", "take a light out of an effect"],
     body: `In **Build, Effect** pick lights, then an effect: Pulse, Chase, Bounce, Sparkle, Rainbow, Colour jump, Sweep, Circle, Figure eight, Nod, Flicker, Lightning or Strobe. Speed follows the song's tempo from the plan, or **Tap** on Run.
 
-- **Remove** takes one effect out of the look; **Remove all** takes them all. Save the look to keep the change.
-- On **Run**, **Effects running** shows what's moving, with **Stop** until the next look plays.
+- **Remove** takes one effect out of the look; **Remove all** takes them all. To take just one or two lights out, pick them, then **Take the picked lights out**. Save the look to keep the change.
+- On **Run**, **Effects running** shows what's moving, with **Stop** until the next look plays. To stop effects on just some lights, tap them on the stage, then **Stop effects on these**. The rest keep going until the next look.
 
 > Strobe and Lightning never flash more than 3 times a second.`,
     related: ["lighting-build"],

@@ -119,3 +119,21 @@ export function withScreenColours(values: Record<string, FixtureValues>, colours
   }
   return out;
 }
+
+/** Lights with a set colour (Setup) take it in every look, after the
+ *  screens. A light the look has off stays off, and one with no dimmer
+ *  keeps its level. */
+export function withSetColours(values: Record<string, FixtureValues>, set: Record<string, RGB>): Record<string, FixtureValues> {
+  const ids = Object.keys(set).filter((id) => values[id]);
+  if (!ids.length) return values;
+  const out = { ...values };
+  for (const id of ids) {
+    const v = values[id];
+    const lit = (v.intensity ?? 0) > 0.02 || (v.intensity === undefined && !!v.color && Math.max(v.color.r, v.color.g, v.color.b) > 10);
+    if (!lit) continue;
+    const to = set[id];
+    const level = v.intensity === undefined && v.color ? Math.max(v.color.r, v.color.g, v.color.b) / 255 : 1;
+    out[id] = { ...v, color: { r: Math.round(to.r * level), g: Math.round(to.g * level), b: Math.round(to.b * level) } };
+  }
+  return out;
+}

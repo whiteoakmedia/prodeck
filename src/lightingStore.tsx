@@ -31,7 +31,7 @@ import {
   ndiStart,
   ndiStop,
 } from "./lib/tauri";
-import { screenChanged, screenColours, screenFollowers, withScreenColours } from "./lib/lighting/screen";
+import { screenChanged, screenColours, screenFollowers, withScreenColours, withSetColours } from "./lib/lighting/screen";
 import { beatTempo, keepBeats } from "./lib/lighting/beats";
 import { addEntry, readLog, type LogEntry, type LogKind } from "./lib/lighting/servicelog";
 import { countUsage, readUsage, tankLeft, type Usage } from "./lib/lighting/usage";
@@ -42,14 +42,14 @@ import { lookWarnings } from "./lib/lighting/rehearse";
 import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, sameSong, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, groupKey, lookForGroup, lookOutline, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
 import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
 import { hazeNow, hazeValue } from "./lib/lighting/haze";
 import { allServices, firedBetween, nextStart, runningNow, type ScheduleItem, type Service } from "./lib/lighting/schedule";
-import { EFFECTS, tapTempo, toEngine, type LookEffect } from "./lib/lighting/effects";
+import { EFFECTS, tapTempo, toEngine, withoutLights, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
 
 /** The lights a schedule level aims at: "area:<id>" or "group:<id>". */
@@ -126,6 +126,11 @@ interface LightingStore {
   effectsRunning: string[];
   /** Stop the playing look's effects until the next look plays. */
   stopEffects: () => void;
+  /** Lights in the playing look's effects right now. */
+  effectLights: string[];
+  /** Take these lights out of the playing look's effects until the next
+   *  look plays. The rest keep going. */
+  stopEffectsFor: (ids: string[]) => void;
   tap: () => void;
   clearTap: () => void;
   setHazeManual: (on: boolean) => void;
@@ -537,9 +542,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         : songBpm
           ? { bpm: songBpm, from: "song" as const }
           : { bpm: 72, from: "default" as const };
-  const sendLookEffects = (look: Look | null | undefined) => {
+  // Lights taken out of the playing look's effects, until the next look.
+  const [effectsOff, setEffectsOff] = useState<string[]>([]);
+  const sendLookEffects = (look: Look | null | undefined, off: string[] = []) => {
     if (IS_WEB) return;
-    lightingSetEffects("look:", look ? toEngine(look.effects, byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
+    lightingSetEffects("look:", look ? toEngine(withoutLights(look.effects, off), byId, modeOf, tempo.bpm, "look:") : []).catch(() => {});
   };
   // The playing look's effects follow its saved list and the tempo. While
   // that same look is open in Build, Build's copy runs instead, so taking an
@@ -548,9 +555,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [effectsStopped, setEffectsStopped] = useState(false);
   const liveLook = show.looks.find((l) => l.id === currentId);
   useEffect(() => {
-    sendLookEffects(effectsStopped || (editingId && editingId === currentId) ? null : liveLook);
+    sendLookEffects(effectsStopped || (editingId && editingId === currentId) ? null : liveLook, effectsOff);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tempo.bpm, liveLook, editingId, currentId, effectsStopped]);
+  }, [tempo.bpm, liveLook, editingId, currentId, effectsStopped, effectsOff]);
   // Build's effects preview live on stage.
   useEffect(() => {
     if (IS_WEB) return;
@@ -612,6 +619,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setHouseUp(false);
     setBlackout(false);
     setEffectsStopped(false);
+    setEffectsOff([]);
     if (!IS_WEB) lightingGo(toChannels(withScreen(look)), fadeOver ?? look.fade).catch(() => {});
     sendLookEffects(look);
     log("look", look.name, by === "hand" ? "hand" : by === "cue" ? "sequence" : "auto");
@@ -755,6 +763,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const proName = activePresentation(status).name;
   const proSlide = currentSlideIndex(status);
   const liveTitle = pco.items.find((i) => i.id === pco.liveItemId)?.title ?? null;
+  const currentRef = useRef(currentId);
+  currentRef.current = currentId;
   const followRef = useRef(follow);
   followRef.current = follow;
   useEffect(() => {
@@ -778,12 +788,11 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const key = liveGroup ? `${proName}|${groupKey(liveGroup)}` : null;
     if (!key || key === lastGroup.current) return;
     lastGroup.current = key;
-    // This song's own look for the group wins over an every-song one.
-    const groupLooks = showRef.current.looks.filter((x) => x.trigger.kind === "group" && groupKey(x.trigger.name) === groupKey(liveGroup!));
-    const byGroup =
-      groupLooks.find((x) => x.trigger.kind === "group" && x.trigger.song && sameSong(proName, x.trigger.song)) ??
-      groupLooks.find((x) => x.trigger.kind === "group" && !x.trigger.song);
-    if (byGroup) go(byGroup.id, "auto");
+    // This song's own look for the group wins over an every-song one; a
+    // section with no look borrows one (a tag the chorus's, an intro the
+    // song's own). A look already on stays as it is.
+    const byGroup = lookForGroup(showRef.current.looks, proName, liveGroup!);
+    if (byGroup && byGroup.id !== currentRef.current) go(byGroup.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proName, proSlide, liveGroup]);
 
@@ -982,7 +991,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   screenRef.current = { cols: screenActive ? screenCols : [], ids: screenIds };
   function withScreen(look: Look): Record<string, FixtureValues> {
     const sc = screenRef.current;
-    return look.ownColours || !sc.cols.length ? look.values : withScreenColours(look.values, sc.cols, sc.ids);
+    const vals = look.ownColours || !sc.cols.length ? look.values : withScreenColours(look.values, sc.cols, sc.ids);
+    return withSetColours(vals, showRef.current.setColours);
   }
   useEffect(() => {
     if (!screenActive) {
@@ -1041,7 +1051,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     };
   }, [screenActive, show.screen.source]);
   // A new screen colour (or turning it off) recolours the look on stage.
-  const screenKey = screenActive ? screenCols.map((c) => `${c.r},${c.g},${c.b}`).join("|") : "off";
+  // A changed set colour (Setup) does the same.
+  const screenKey = `${screenActive ? screenCols.map((c) => `${c.r},${c.g},${c.b}`).join("|") : "off"}#${JSON.stringify(show.setColours)}`;
   const firstScreen = useRef(true);
   useEffect(() => {
     if (firstScreen.current) {
@@ -1167,8 +1178,10 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         .sort((a, b) => a.at - b.at)[0] ?? null;
       return { running, next, skipped };
     })(),
-    effectsRunning: effectsStopped || !liveLook ? [] : [...new Set(liveLook.effects.map((e) => e.kind))].map((k) => EFFECTS.find((x) => x.kind === k)?.name ?? k),
+    effectsRunning: effectsStopped || !liveLook ? [] : [...new Set(withoutLights(liveLook.effects, effectsOff).map((e) => e.kind))].map((k) => EFFECTS.find((x) => x.kind === k)?.name ?? k),
     stopEffects: () => setEffectsStopped(true),
+    effectLights: effectsStopped || !liveLook ? [] : [...new Set(withoutLights(liveLook.effects, effectsOff).flatMap((e) => e.fixtureIds))],
+    stopEffectsFor: (ids) => setEffectsOff((off) => [...new Set([...off, ...ids])]),
     view: show.fixtures.some((f) => f.plan) ? view : "stage",
     setView,
     setSelected,

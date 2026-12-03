@@ -174,6 +174,129 @@ export function ScreensPanel() {
   );
 }
 
+/* --------------------------------------------------------- Set colours */
+
+const SET_WHITES: [string, { r: number; g: number; b: number }][] = [
+  ["Warm white", { r: 255, g: 200, b: 140 }],
+  ["Soft white", { r: 255, g: 228, b: 196 }],
+  ["Cool white", { r: 255, g: 255, b: 255 }],
+];
+const hexToRgb = (h: string) => ({ r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) });
+const rgbHex = (c: { r: number; g: number; b: number }) => `#${[c.r, c.g, c.b].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+
+/** Setup: lights that keep one colour in every look, like the front light. */
+export function SetColoursPanel() {
+  const L = useLighting();
+  const set = L.show.setColours;
+  const lights = L.show.fixtures.filter((f) => !["haze", "fog"].includes(kindOf(f)));
+  const lightIds = new Set(lights.map((f) => f.id));
+  const sets = [...L.show.areas, ...L.show.groups]
+    .map((g) => ({ id: g.id, name: g.name, ids: g.fixtureIds.filter((id) => lightIds.has(id)) }))
+    .filter((g, i, all) => g.ids.length && all.findIndex((o) => o.name.toLowerCase() === g.name.toLowerCase()) === i);
+  // The lights the next colour goes to: the front light to start with.
+  const [pick, setPick] = useState<Set<string>>(() => new Set(Object.keys(set).length ? [] : frontLights(L.show).filter((id) => lightIds.has(id))));
+  const save = (next: Record<string, { r: number; g: number; b: number }>) => L.updateShow((s) => ({ ...s, setColours: next }), "changing set colours", ["setColours"]);
+  const give = (c: { r: number; g: number; b: number } | null) => {
+    const next = { ...set };
+    for (const id of pick) c ? (next[id] = c) : delete next[id];
+    save(next);
+  };
+  // What's set now, one row per colour, named by the area or group it fills.
+  const rows = Object.values(
+    Object.entries(set).reduce<Record<string, { c: { r: number; g: number; b: number }; ids: string[] }>>((acc, [id, c]) => {
+      if (!lightIds.has(id)) return acc;
+      const k = rgbHex(c);
+      (acc[k] ??= { c, ids: [] }).ids.push(id);
+      return acc;
+    }, {}),
+  );
+  const nameOf = (ids: string[]) => sets.find((g) => g.ids.length === ids.length && g.ids.every((id) => ids.includes(id)))?.name ?? (ids.length === 1 ? lights.find((f) => f.id === ids[0])?.name ?? "1 light" : `${ids.length} lights`);
+  const pickedColour = [...pick].map((id) => set[id]).find(Boolean);
+  return (
+    <section className="lx-panel">
+      <span className="lx-cap">Set colours</span>
+      <span className="lx-muted">
+        Lights with a set colour use it in every look, so the front light is always the same white. Each look still sets how bright they are, and a light a look has off stays off. A set colour wins over the screens; changes made live on Run still win.
+      </span>
+      {rows.map((r) => (
+        <div key={rgbHex(r.c)} className="lx-row">
+          <span className="lx-set-dot" style={{ background: rgbHex(r.c) }} aria-hidden />
+          <span>
+            {nameOf(r.ids)} <span className="lx-muted">· {SET_WHITES.find(([, w]) => rgbHex(w) === rgbHex(r.c))?.[0] ?? rgbHex(r.c)}</span>
+          </span>
+          <span className="lx-spacer" />
+          <button className="lx-link" onClick={() => setPick(new Set(r.ids))}>
+            Change
+          </button>
+          <button className="lx-link danger" onClick={() => save(Object.fromEntries(Object.entries(set).filter(([id]) => !r.ids.includes(id))))}>
+            Clear
+          </button>
+        </div>
+      ))}
+      <span className="lx-strong">Lights</span>
+      <div className="lx-screen-sets" role="group" aria-label="Pick whole areas and groups">
+        {sets.map((g) => {
+          const n = g.ids.filter((id) => pick.has(id)).length;
+          const all = n === g.ids.length;
+          return (
+            <button
+              key={g.id}
+              className={`lx-chip${all ? " on" : n ? " part" : ""}`}
+              aria-pressed={all ? true : n ? "mixed" : false}
+              onClick={() => {
+                const next = new Set(pick);
+                for (const id of g.ids) all ? next.delete(id) : next.add(id);
+                setPick(next);
+              }}
+            >
+              {g.name}
+              {n > 0 && !all && <span className="lx-count">{n}/{g.ids.length}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <details className="lx-screen-each">
+        <summary>Each light</summary>
+        <div className="lx-screen-list">
+          {lights.map((f) => (
+            <label key={f.id} className="lx-check">
+              <input
+                type="checkbox"
+                checked={pick.has(f.id)}
+                onChange={(e) => {
+                  const next = new Set(pick);
+                  e.target.checked ? next.add(f.id) : next.delete(f.id);
+                  setPick(next);
+                }}
+              />
+              <span>{f.name}</span>
+              {set[f.id] && <span className="lx-set-dot" style={{ background: rgbHex(set[f.id]) }} aria-hidden />}
+            </label>
+          ))}
+        </div>
+      </details>
+      <div className="lx-row lx-set-pick">
+        {SET_WHITES.map(([n, c]) => (
+          <button key={n} className={`lx-chip${pickedColour && rgbHex(pickedColour) === rgbHex(c) ? " on" : ""}`} disabled={!pick.size} onClick={() => give(c)}>
+            <span className="lx-set-dot" style={{ background: rgbHex(c) }} aria-hidden />
+            {n}
+          </button>
+        ))}
+        <label className="lx-chip lx-set-other">
+          Other
+          <input type="color" aria-label="Another colour for the picked lights" disabled={!pick.size} value={pickedColour ? rgbHex(pickedColour) : "#ffc88c"} onChange={(e) => give(hexToRgb(e.target.value))} />
+        </label>
+        {[...pick].some((id) => set[id]) && (
+          <button className="lx-link danger" onClick={() => give(null)}>
+            Back to each look's own
+          </button>
+        )}
+      </div>
+      {!pick.size && <span className="lx-muted">Pick lights above, then a colour.</span>}
+    </section>
+  );
+}
+
 /* -------------------------------------------------------------- Tempo */
 
 /** Setup, Connections: the kick drum's channel, for the band's tempo. */

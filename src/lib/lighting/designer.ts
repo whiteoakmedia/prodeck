@@ -35,13 +35,22 @@ export interface DesignedLook {
   section?: string;
 }
 
-/** How many looks a song gets when drafting from the plan. */
-export type PerSong = "one" | "vcb" | "sections";
-export const PER_SONG: { id: PerSong; name: string; what: string }[] = [
-  { id: "one", name: "One look", what: "One look per song, playing when the plan reaches it." },
-  { id: "vcb", name: "Verse, Chorus, Bridge", what: "A look for the song, plus its verses, choruses and bridge, each firing on that song's slides." },
-  { id: "sections", name: "Every section", what: "A look for each section in the song's arrangement, each firing on that song's slides." },
-];
+/** Sections a song can get its own look for when drafting from the plan,
+ *  in song order. None picked: one look per song. Sections left out borrow
+ *  a look as lookForGroup does (show.ts). */
+export const SONG_SECTIONS = ["Intro", "Verse", "Pre Chorus", "Chorus", "Bridge", "Refrain", "Tag", "Interlude", "Outro"];
+export const DEFAULT_SECTIONS = ["Verse", "Chorus", "Bridge"];
+
+/** What the drafter is told a song gets. */
+export function songRule(sections: string[]): string {
+  if (!sections.length) return "A song gets one look.";
+  return (
+    `A song gets a main look plus a look for each of these sections it has: ${sections.join(", ")}. ` +
+    "Leave out any it doesn't have, and make no looks for other sections: those borrow one (a pre chorus the verse's, a refrain or tag the chorus's, the rest the main look). " +
+    "Section looks set plays_on.slide_group to the section name as written here and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. " +
+    "Same colour throughout: verses gentler, choruses fuller, the bridge the most movement. Front light on the people in every one."
+  );
+}
 
 /** Where a light is, in words a designer uses. */
 function placeWords(f: PatchedFixture, show: Show): string {
@@ -394,7 +403,7 @@ export async function designPlan(
   show: Show,
   h: RigHelpers,
   complete: Complete,
-  perSong: PerSong = "one",
+  sections: string[] = [],
   progress?: (done: number, total: number) => void,
   /** Songs that already have looks: left out, so their looks are reused. */
   skipSongs: string[] = [],
@@ -410,16 +419,11 @@ export async function designPlan(
   const sketchRes = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, `${direction ? `Direction: ${direction}\n\n` : ""}Sketch the lighting for this service plan:\n${plan}`, SKETCH_TOOL, 6000));
   const sketch = toolInput(sketchRes, "sketch_service") as { overall?: string; items?: { title: string; idea: string }[] };
   const ideaFor = (title: string) => sketch.items?.find((x) => x.title.trim().toLowerCase() === title.trim().toLowerCase())?.idea ?? "";
-  const songRule =
-    perSong === "one"
-      ? "A song gets one look."
-      : perSong === "vcb"
-        ? "A song gets a main look plus looks for its verses, choruses and bridge (only the ones it has). Section looks set plays_on.slide_group to Verse, Chorus or Bridge and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Same colour throughout: verses gentler, choruses fuller, the bridge the most movement. Front light on the people in every one."
-        : "A song gets a main look plus a look for each different section in its arrangement (one per section name, not per repeat). Section looks set plays_on.slide_group to the section name without numbers and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. Same colour throughout; sections change brightness and movement. Front light on the people in every one.";
+  const rule = songRule(sections);
   let done = 0;
   const per = await pool(items, 4, async (item, n) => {
     const song = /song/i.test(item.type);
-    const user = `${direction ? `Direction: ${direction}\n` : ""}The whole service: ${sketch.overall ?? ""}\nThis item's idea: ${ideaFor(item.title)}\n\nDraft the looks for this one plan item:\n${describe(item, n)}\n\nSet plays_on.plan_item to "${item.title}" on its main look. ${song ? songRule : "It gets one look."}`;
+    const user = `${direction ? `Direction: ${direction}\n` : ""}The whole service: ${sketch.overall ?? ""}\nThis item's idea: ${ideaFor(item.title)}\n\nDraft the looks for this one plan item:\n${describe(item, n)}\n\nSet plays_on.plan_item to "${item.title}" on its main look. ${song ? rule : "It gets one look."}`;
     try {
       const res = await complete(request(`${DESIGNER_SYSTEM}\n\n${brief}`, user, LOOKS_TOOL, 7000));
       const out = toolInput(res, "make_looks") as { looks?: DesignedLook[] };

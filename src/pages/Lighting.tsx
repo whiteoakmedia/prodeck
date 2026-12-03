@@ -21,13 +21,13 @@ import { ThemePick } from "./lighting/ThemePick";
 import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
-import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
+import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, SetColoursPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingCopies, lightingCopyRead, lightingExport, ppGet, type Json, type LightingCopy } from "../lib/tauri";
-import { ASKS_FOR_DARK, PER_SONG, applyDesign, designLook, designPlan, type PerSong, type RigHelpers } from "../lib/lighting/designer";
-import { EFFECTS, newEffect, type LookEffect } from "../lib/lighting/effects";
+import { ASKS_FOR_DARK, DEFAULT_SECTIONS, SONG_SECTIONS, applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
+import { EFFECTS, newEffect, withoutLights, type LookEffect } from "../lib/lighting/effects";
 import { SEASONS, describeTheme } from "../lib/lighting/themes";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -460,6 +460,7 @@ function LivePanel() {
   const level = first?.intensity ?? 1;
   const movers = selFx.filter((f) => moves(f)).sort((a, b) => a.x - b.x);
   const with1 = (v: import("../lib/lighting/dmx").FixtureValues) => L.setForSelected({ intensity: first?.intensity ?? 1, ...v });
+  const inEffects = selected.filter((id) => L.effectLights.includes(id));
   return (
     <div className="lx-panel lx-live">
       <div className="lx-row">
@@ -496,6 +497,11 @@ function LivePanel() {
           </button>
         ) : (
           <span className="lx-muted">On top of the look until cleared.</span>
+        )}
+        {inEffects.length > 0 && (
+          <button className="lx-link" onClick={() => L.stopEffectsFor(inEffects)}>
+            {inEffects.length === 1 ? "Stop effects on this light" : `Stop effects on these ${inEffects.length}`}
+          </button>
         )}
         {changed > 0 && (
           <button className="lx-link danger" onClick={() => L.cancelEdit()}>
@@ -868,7 +874,24 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
   const ready = useDesigner();
   const items = pco.items.filter((i) => i.type !== "header");
   const [direction, setDirection] = useState("");
-  const [perSong, setPerSong] = useState<PerSong>("vcb");
+  // Which sections get their own looks; remembered for next time.
+  const [sections, setSectionsState] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("lx-plan-sections") ?? "null");
+      return Array.isArray(v) ? v.filter((x): x is string => SONG_SECTIONS.includes(x)) : DEFAULT_SECTIONS;
+    } catch {
+      return DEFAULT_SECTIONS;
+    }
+  });
+  const setSections = (next: string[]) => {
+    const ordered = SONG_SECTIONS.filter((x) => next.includes(x));
+    setSectionsState(ordered);
+    try {
+      localStorage.setItem("lx-plan-sections", JSON.stringify(ordered));
+    } catch {
+      /* private window */
+    }
+  };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [drafts, setDrafts] = useState<{ look: Look; why: string; keep: boolean }[] | null>(null);
@@ -911,7 +934,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
         L.show,
         RIG_HELPERS,
         (body) => assistComplete(body as Json),
-        perSong,
+        sections,
         (done, total) => setStep({ done, total }),
         redo ? [] : haveLooks,
       );
@@ -963,14 +986,24 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <span className="lx-cap">Looks for each song</span>
-            <div className="lx-perSong">
-              {PER_SONG.map((p) => (
-                <button key={p.id} className={`lx-perSong-opt${perSong === p.id ? " on" : ""}`} aria-pressed={perSong === p.id} onClick={() => setPerSong(p.id)}>
-                  <span className="lx-strong">{p.name}</span>
-                  <span className="lx-muted">{p.what}</span>
-                </button>
-              ))}
+            <div className="lx-chips" role="group" aria-label="Sections that get their own look">
+              <button className={`lx-chip${sections.length ? "" : " on"}`} aria-pressed={!sections.length} onClick={() => setSections([])}>
+                One look only
+              </button>
+              {SONG_SECTIONS.map((name) => {
+                const on = sections.includes(name);
+                return (
+                  <button key={name} className={`lx-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => setSections(on ? sections.filter((x) => x !== name) : [...sections, name])}>
+                    {name}
+                  </button>
+                );
+              })}
             </div>
+            <span className="lx-muted">
+              {sections.length
+                ? "A main look for each song, plus these sections. Any other section borrows one: a pre chorus uses the verse look, a refrain or tag the chorus look, and the rest the song's main look."
+                : "One look per song, playing when the plan reaches it."}
+            </span>
             <span className="lx-cap">The whole service</span>
             <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the whole service" value={direction} onChange={(e) => setDirection(e.target.value)} />
             <label className="lx-row lx-plan-theme">
@@ -1937,6 +1970,7 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
   const cur = fx.find((e) => e.id === active) ?? fx[fx.length - 1];
   const names = Object.fromEntries(EFFECTS.map((e) => [e.kind, e.name]));
   const update = (id: string, patch: Partial<LookEffect>) => L.setEditEffects(fx.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  const pickedIn = selFx.filter((f) => fx.some((e) => e.fixtureIds.includes(f.id))).map((f) => f.id);
   return (
     <>
       <div className="lx-fx-grid">
@@ -1967,6 +2001,11 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
         <div className="lx-fx-list">
           <div className="lx-row">
             <span className="lx-cap">Effects in this look</span>
+            {pickedIn.length > 0 && (
+              <button className="lx-link" onClick={() => L.setEditEffects(withoutLights(fx, pickedIn))}>
+                {pickedIn.length === 1 ? "Take the picked light out" : `Take the ${pickedIn.length} picked lights out`}
+              </button>
+            )}
             {fx.length > 1 && (
               <button className="lx-link danger" onClick={() => L.setEditEffects([])}>
                 Remove all
@@ -2364,6 +2403,7 @@ function Setup() {
           )}
         </section>
         {show.fixtures.some((f) => moves(f)) && <MoversPanel />}
+        {show.fixtures.length > 0 && <SetColoursPanel />}
         {show.fixtures.length > 0 && <TestLights />}
         </div>
       )}

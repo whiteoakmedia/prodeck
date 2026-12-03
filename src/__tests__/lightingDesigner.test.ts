@@ -123,7 +123,7 @@ describe("the lighting designer", () => {
       show,
       h,
       complete,
-      "vcb",
+      ["Verse", "Chorus", "Bridge"],
       undefined,
       ["way maker"],
     );
@@ -157,7 +157,7 @@ describe("notes for one plan item", () => {
       show,
       h,
       complete,
-      "one",
+      [],
     );
     const forA = bodies.find((b) => b.includes("this one plan item") && b.includes("Song A") && !b.includes("Welcome (item"));
     const forWelcome = bodies.find((b) => b.includes("this one plan item") && b.includes("Welcome (item"));

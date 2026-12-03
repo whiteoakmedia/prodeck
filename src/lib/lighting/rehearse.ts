@@ -4,7 +4,7 @@
 // nothing lit, a song with no looks). Shown on screen only, so it can be run
 // any time without touching the stage. Pure, so it's tested without a plan.
 
-import { groupKey, sameSong, songLooks, type Look } from "./show";
+import { groupKey, lookForGroup, sameSong, songLooks, type Look } from "./show";
 import type { FixtureValues } from "./dmx";
 
 export interface RehearseItem {
@@ -71,7 +71,7 @@ export function rehearsal(items: RehearseItem[], looks: Look[], front: string[])
       looks.find((l) => l.trigger.kind === "group" && l.trigger.song && sameSong(it.title, l.trigger.song) && groupKey(l.trigger.name) === groupKey(name)) ??
       mine.find((l) => l.section && groupKey(l.section) === groupKey(name)) ??
       looks.find((l) => l.trigger.kind === "group" && !l.trigger.song && groupKey(l.trigger.name) === groupKey(name)) ??
-      null;
+      lookForGroup(looks, it.title, name);
     const order = it.sections?.length ? it.sections : mine.filter((l) => l.section).map((l) => l.section!);
     order.forEach((name, n) => {
       const look = partLook(name);

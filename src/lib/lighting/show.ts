@@ -53,6 +53,31 @@ export const groupKey = (name: string) =>
     .replace(/[^a-z]+/g, " ")
     .trim();
 
+/** A section with no look of its own borrows one: a pre chorus the verse's,
+ *  a refrain or tag the chorus's. Anything else (intro, interlude, outro)
+ *  goes back to the song's own look. Keys as groupKey gives them. */
+const BORROWS: [RegExp, string][] = [
+  [/^(pre ?chorus|build|lift|channel)$/, "verse"],
+  [/^(refrain|tag|post ?chorus|vamp|hook)$/, "chorus"],
+];
+export function borrowsFrom(group: string): string | null {
+  const k = groupKey(group);
+  return BORROWS.find(([re]) => re.test(k))?.[1] ?? null;
+}
+
+/** The look a ProPresenter slide group plays in a song: that song's look for
+ *  the group, then an every-song one, then the section it borrows from, then
+ *  the song's own look. The last only for real songs (looks made for a
+ *  song), so sermon slides never pull the lights back. */
+export function lookForGroup(looks: Look[], song: string, group: string): Look | null {
+  const forKey = (k: string) =>
+    looks.find((l) => l.trigger.kind === "group" && !!l.trigger.song && sameSong(song, l.trigger.song) && groupKey(l.trigger.name) === k) ??
+    looks.find((l) => l.trigger.kind === "group" && !l.trigger.song && groupKey(l.trigger.name) === k) ??
+    null;
+  const borrow = borrowsFrom(group);
+  return forKey(groupKey(group)) ?? (borrow ? forKey(borrow) : null) ?? (song ? looks.find((l) => l.song && !l.section && sameSong(song, l.song)) ?? null : null);
+}
+
 /** Group names worth offering for "Plays on". */
 export const COMMON_GROUPS = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Tag", "Instrumental", "Turnaround", "Interlude", "Outro", "Ending"];
 
@@ -327,6 +352,9 @@ export interface Show {
   serviceTimes: WeeklyService[];
   /** The stage's colours following ProPresenter's screens (screen.ts). */
   screen: ScreenMatch;
+  /** Lights with one colour in every look (the front light's warm white),
+   *  by light id. Looks still set how bright; off stays off. */
+  setColours: Record<string, { r: number; g: number; b: number }>;
   /** MIDI faders: "all", "haze" or "area:<id>" to the fader that runs it. */
   faders: Record<string, CcKey>;
   /** How each light type's beams look, by profile id (beams.ts). */
@@ -359,6 +387,7 @@ export function emptyShow(): Show {
     themes: [],
     serviceTimes: [],
     screen: emptyScreenMatch(),
+    setColours: {},
     faders: {},
     beams: {},
   };
@@ -422,6 +451,15 @@ export function readShow(raw: unknown): Show {
           )),
       fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 2,
     };
+  if (r.setColours && typeof r.setColours === "object") {
+    const byte = (x: unknown) => (typeof x === "number" && x >= 0 && x <= 255 ? Math.round(x) : null);
+    s.setColours = Object.fromEntries(
+      Object.entries(r.setColours as Record<string, { r?: unknown; g?: unknown; b?: unknown }>).flatMap(([id, c]) => {
+        const [rr, gg, bb] = [byte(c?.r), byte(c?.g), byte(c?.b)];
+        return rr === null || gg === null || bb === null ? [] : [[id, { r: rr, g: gg, b: bb }]];
+      }),
+    );
+  }
   if (r.faders && typeof r.faders === "object")
     s.faders = Object.fromEntries(Object.entries(r.faders).filter(([, k]) => k && typeof k.channel === "number" && typeof k.cc === "number"));
   if (r.beams && typeof r.beams === "object") s.beams = Object.fromEntries(Object.entries(r.beams).filter(([, b]) => b && typeof b === "object"));
