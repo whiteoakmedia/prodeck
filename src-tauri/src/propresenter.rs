@@ -624,54 +624,48 @@ fn spawn_status_streams(
     config: &ProPresenterConfig,
     app: AppHandle,
 ) -> Vec<JoinHandle<()>> {
-    // (stream name, endpoint path)
-    let endpoints = [
-        // status/slide carries the current slide's NOTES, which drive TapLink
-        // (tap:<keyword> → NFC destination switch). See tap.rs.
-        ("current_slide", "status/slide"),
-        // The announcements layer is a separate slide state (the pre-service
-        // loop runs there) with its own streams — TapLink watches both layers.
-        ("active_announcement", "announcement/active"),
-        ("announcement_slide_index", "announcement/slide_index"),
-        ("slide_index", "presentation/slide_index"),
-        ("active_presentation", "presentation/active"),
-        ("layers", "status/layers"),
-        ("current_timers", "timers/current"),
-        ("current_look", "look/current"),
-        ("stage_message", "stage/message"),
-    ];
-
+    // One connection for every status feed. ProPresenter's API stops
+    // accepting connections once about ten are open (measured on Pro 22.1,
+    // 2026-12-03), and ProDeck used to hold one chunked stream per endpoint,
+    // nine in all. That left no room for button presses, the health probe or
+    // Companion, so the API looked like it was dropping in and out every few
+    // seconds. POST /v1/status/updates streams all of them over one socket;
+    // an older ProPresenter without it falls back to one stream each.
     // When did any stream last deliver data? Recorded for diagnostics only —
     // silence is NOT a death signal, because ProPresenter only pushes on
     // change. See the health probe below.
     let last_ok = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(
         crate::identity::now_ms(),
     ));
-
-    let mut handles: Vec<tokio::task::JoinHandle<()>> = endpoints
-        .iter()
-        .map(|(name, path)| {
-            let name = name.to_string();
-            let url = format!("{}/v1/{}?chunked=true", config.base(), path);
-            let client = client.clone();
-            let app = app.clone();
-            let last_ok = last_ok.clone();
-            tokio::spawn(async move {
-                loop {
-                    if let Err(e) = stream_one(&client, &url, &name, &app, &last_ok).await {
-                        // Surface transient errors but keep retrying so the UI
-                        // recovers automatically when ProPresenter comes back.
+    let base = config.base();
+    let mut handles: Vec<tokio::task::JoinHandle<()>> = Vec::new();
+    {
+        let client = client.clone();
+        let app = app.clone();
+        let last_ok = last_ok.clone();
+        handles.push(tokio::spawn(async move {
+            loop {
+                match stream_combined(&client, &base, &app, &last_ok).await {
+                    Err(StreamFail::Unsupported(code)) => {
+                        crate::diag::log(&format!(
+                            "[pp] status/updates answered {code}, using one stream per feed"
+                        ));
+                        stream_each(&client, &base, &app, &last_ok).await;
+                        return;
+                    }
+                    Err(StreamFail::Other(e)) => {
                         app.emit(
                             "pp:stream_error",
-                            serde_json::json!({ "stream": name, "error": e }),
+                            serde_json::json!({ "stream": "updates", "error": e }),
                         )
                         .ok();
                     }
-                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    Ok(()) => {}
                 }
-            })
-        })
-        .collect();
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+        }));
+    }
 
     // The death watch.
     //
@@ -757,6 +751,125 @@ fn spawn_status_streams(
     handles
 }
 
+/// (stream name the frontend knows, ProPresenter endpoint path)
+const STATUS_STREAMS: [(&str, &str); 9] = [
+    // status/slide carries the current slide's NOTES, which drive TapLink
+    // (tap:<keyword> → NFC destination switch). See tap.rs.
+    ("current_slide", "status/slide"),
+    // The announcements layer is a separate slide state (the pre-service
+    // loop runs there) with its own streams — TapLink watches both layers.
+    ("active_announcement", "announcement/active"),
+    ("announcement_slide_index", "announcement/slide_index"),
+    ("slide_index", "presentation/slide_index"),
+    ("active_presentation", "presentation/active"),
+    ("layers", "status/layers"),
+    ("current_timers", "timers/current"),
+    ("current_look", "look/current"),
+    ("stage_message", "stage/message"),
+];
+
+enum StreamFail {
+    /// ProPresenter answered but doesn't offer the combined stream.
+    Unsupported(u16),
+    Other(String),
+}
+
+/// One message from /v1/status/updates is `{"url": "<endpoint>", "data": ...}`.
+/// Returns the stream name ProDeck uses for it and the data, or None for an
+/// endpoint ProDeck didn't ask for (Pro also sends timer/system_time).
+fn split_update(mut value: serde_json::Value) -> Option<(&'static str, serde_json::Value)> {
+    let url = value.get("url")?.as_str()?.trim_start_matches('/').to_string();
+    let url = url.strip_prefix("v1/").unwrap_or(&url).to_string();
+    let url = url.split('?').next().unwrap_or("").to_string();
+    let name = STATUS_STREAMS.iter().find(|(_, path)| *path == url)?.0;
+    Some((name, value.get_mut("data")?.take()))
+}
+
+async fn dispatch_status(app: &AppHandle, name: &str, value: serde_json::Value) {
+    if name == "current_slide" {
+        crate::tap::on_slide(app, &value).await;
+    } else if name == "active_presentation" {
+        crate::tap::on_active_presentation(app, &value).await;
+    } else if name == "active_announcement" {
+        crate::tap::on_active_announcement(app, &value).await;
+    } else if name == "announcement_slide_index" {
+        crate::tap::on_announcement_index(app, &value).await;
+    }
+    app.emit(
+        "pp:status",
+        serde_json::json!({ "stream": name, "data": value }),
+    )
+    .ok();
+}
+
+async fn stream_combined(
+    client: &reqwest::Client,
+    base: &str,
+    app: &AppHandle,
+    last_ok: &std::sync::atomic::AtomicU64,
+) -> Result<(), StreamFail> {
+    let paths: Vec<&str> = STATUS_STREAMS.iter().map(|(_, p)| *p).collect();
+    let resp = client
+        .post(format!("{}/v1/status/updates?chunked=true", base))
+        .json(&paths)
+        .send()
+        .await
+        .map_err(|e| StreamFail::Other(e.to_string()))?;
+    let code = resp.status();
+    if matches!(code.as_u16(), 400 | 404 | 405 | 501) {
+        return Err(StreamFail::Unsupported(code.as_u16()));
+    }
+    if !code.is_success() {
+        return Err(StreamFail::Other(format!("HTTP {code}")));
+    }
+    let mut stream = resp.bytes_stream();
+    let mut chunker = JsonChunker::default();
+    while let Some(item) = stream.next().await {
+        let bytes = item.map_err(|e| StreamFail::Other(e.to_string()))?;
+        last_ok.store(
+            crate::identity::now_ms(),
+            std::sync::atomic::Ordering::Release,
+        );
+        let text = String::from_utf8_lossy(&bytes);
+        let mut objects = Vec::new();
+        chunker.push(&text, &mut objects);
+        for obj in objects {
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(&obj) else { continue };
+            if let Some((name, data)) = split_update(value) {
+                dispatch_status(app, name, data).await;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The old way, for a ProPresenter without /v1/status/updates: one chunked
+/// stream per feed, each retrying on its own. Runs inside the caller's task so
+/// aborting the connection still stops every stream.
+async fn stream_each(
+    client: &reqwest::Client,
+    base: &str,
+    app: &AppHandle,
+    last_ok: &std::sync::atomic::AtomicU64,
+) {
+    let loops = STATUS_STREAMS.iter().map(|(name, path)| {
+        let url = format!("{}/v1/{}?chunked=true", base, path);
+        async move {
+            loop {
+                if let Err(e) = stream_one(client, &url, name, app, last_ok).await {
+                    app.emit(
+                        "pp:stream_error",
+                        serde_json::json!({ "stream": name, "error": e }),
+                    )
+                    .ok();
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+        }
+    });
+    futures_util::future::join_all(loops).await;
+}
+
 async fn stream_one(
     client: &reqwest::Client,
     url: &str,
@@ -778,20 +891,7 @@ async fn stream_one(
         chunker.push(&text, &mut objects);
         for obj in objects {
             if let Ok(value) = serde_json::from_str::<serde_json::Value>(&obj) {
-                if name == "current_slide" {
-                    crate::tap::on_slide(app, &value).await;
-                } else if name == "active_presentation" {
-                    crate::tap::on_active_presentation(app, &value).await;
-                } else if name == "active_announcement" {
-                    crate::tap::on_active_announcement(app, &value).await;
-                } else if name == "announcement_slide_index" {
-                    crate::tap::on_announcement_index(app, &value).await;
-                }
-                app.emit(
-                    "pp:status",
-                    serde_json::json!({ "stream": name, "data": value }),
-                )
-                .ok();
+                dispatch_status(app, name, value).await;
             }
         }
     }
@@ -1050,5 +1150,39 @@ mod view_only_tests {
         set_view_only(false);
         assert!(guard("GET", "trigger/next").is_ok());
         assert!(guard("PUT", "playlist/abc").is_ok());
+    }
+}
+
+#[cfg(test)]
+mod status_update_tests {
+    use super::*;
+
+    #[test]
+    fn combined_updates_map_to_the_old_stream_names() {
+        // Shapes copied from Pro 22.1's /v1/status/updates on 2026-12-03.
+        let v = serde_json::json!({"url": "status/slide", "data": {"current": {"notes": "tap:give"}}});
+        let (name, data) = split_update(v).unwrap();
+        assert_eq!(name, "current_slide");
+        assert_eq!(data["current"]["notes"], "tap:give");
+
+        let v = serde_json::json!({"url": "/v1/presentation/slide_index?chunked=true", "data": {"presentation_index": null}});
+        assert_eq!(split_update(v).unwrap().0, "slide_index");
+
+        // Pro adds feeds nobody asked for; they're skipped, not misfiled.
+        assert!(split_update(serde_json::json!({"url": "timer/system_time", "data": 1})).is_none());
+        assert!(split_update(serde_json::json!({"data": 1})).is_none());
+        assert!(split_update(serde_json::json!({"url": "look/current"})).is_none());
+    }
+
+    #[test]
+    fn every_feed_has_a_unique_name_and_path() {
+        let mut names: Vec<_> = STATUS_STREAMS.iter().map(|(n, _)| *n).collect();
+        let mut paths: Vec<_> = STATUS_STREAMS.iter().map(|(_, p)| *p).collect();
+        names.sort();
+        names.dedup();
+        paths.sort();
+        paths.dedup();
+        assert_eq!(names.len(), STATUS_STREAMS.len());
+        assert_eq!(paths.len(), STATUS_STREAMS.len());
     }
 }
