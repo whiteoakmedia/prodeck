@@ -128,3 +128,18 @@ describe("beams drawn the way they go", () => {
     expect(draftYaw(-30, true)).toBe(-150);
   });
 });
+
+import { MIN_MOVE_SECONDS, paceBeats } from "../lib/lighting/effects";
+
+describe("moving lights keep to the tempo, slower rather than faster", () => {
+  it("doubles a movement's beats until a cycle takes long enough", () => {
+    expect(paceBeats("circle", 8, 72)).toBe(8); // 6.7 s already
+    expect(paceBeats("circle", 8, 120)).toBe(16); // 4 s became 8 s
+    expect(paceBeats("nod", 4, 140)).toBe(16);
+    expect((paceBeats("sweep", 2, 180) * 60) / 180).toBeGreaterThanOrEqual(MIN_MOVE_SECONDS);
+  });
+  it("leaves brightness and colour effects as set", () => {
+    expect(paceBeats("pulse", 4, 140)).toBe(4);
+    expect(paceBeats("chase", 1, 140)).toBe(1);
+  });
+});

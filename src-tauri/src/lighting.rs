@@ -354,10 +354,13 @@ fn valid(ch: u16) -> bool {
 /// Change `out` by one effect, `t` seconds after it started. It works on top
 /// of the look: a pulse dims what the look lit, a sweep swings around where
 /// the look points.
+fn cycle_secs(e: &EffectSpec) -> f32 {
+    (60.0 / e.bpm.max(1.0)) * e.beats.max(0.25)
+}
+
 pub fn apply_effect(out: &mut [u8; UNIVERSE], e: &EffectSpec, t: f32) {
     let n = e.members.len().max(1) as f32;
-    let cycle_secs = (60.0 / e.bpm.max(1.0)) * e.beats.max(0.25);
-    let base = t / cycle_secs;
+    let base = t / cycle_secs(e);
     let size = e.size.clamp(0.0, 1.0);
     for (i, m) in e.members.iter().enumerate() {
         let phase = (base + (i as f32 / n) * e.spread.clamp(0.0, 1.0)).rem_euclid(1.0);
@@ -382,7 +385,7 @@ pub fn apply_effect(out: &mut [u8; UNIVERSE], e: &EffectSpec, t: f32) {
             }
             EffectKind::Strobe => {
                 // Never faster than the cap: slow the cycle down if needed.
-                let hz = (1.0 / cycle_secs).min(STROBE_MAX_HZ);
+                let hz = (1.0 / cycle_secs(e)).min(STROBE_MAX_HZ);
                 let p = (t * hz + (i as f32 / n) * e.spread).rem_euclid(1.0);
                 dim_by(out, if p < 0.2 { 1.0 } else { 1.0 - size });
             }
@@ -1106,6 +1109,16 @@ pub fn apply_effects(e: &mut Engine, group: &str, specs: Vec<EffectSpec>, now: I
     e.effects.retain(|r| !r.spec.id.starts_with(group) || keep.contains(&r.spec.id));
     for spec in specs {
         if let Some(r) = e.effects.iter_mut().find(|r| r.spec.id == spec.id) {
+            // A new tempo carries on from the same point in the cycle. Timing
+            // from the old start at the new speed jumped the phase on every
+            // tempo change (the band's tempo is re-heard every few seconds),
+            // so moving lights snapped instead of swinging.
+            let old = cycle_secs(&r.spec);
+            let new = cycle_secs(&spec);
+            if (old - new).abs() > f32::EPSILON {
+                let t = now.saturating_duration_since(r.started).as_secs_f32();
+                r.started = now.checked_sub(std::time::Duration::from_secs_f32((t * new / old).max(0.0))).unwrap_or(r.started);
+            }
             r.spec = spec;
         } else {
             e.effects.push(Running { spec, started: now });
@@ -1384,6 +1397,21 @@ mod tests {
         apply_effects(&mut e, "look:", vec![mk("look:b")], t0);
         let ids: Vec<_> = e.effects.iter().map(|r| r.spec.id.clone()).collect();
         assert_eq!(ids, vec!["look:b", "edit:z"]);
+    }
+
+    #[test]
+    fn a_tempo_change_carries_on_from_the_same_point() {
+        let mut e = Engine::default();
+        let t0 = Instant::now();
+        let at = |bpm: f32| EffectSpec { id: "look:s".into(), bpm, ..spec(EffectKind::Sweep, vec![]) };
+        apply_effects(&mut e, "look:", vec![at(120.0)], t0);
+        let later = t0 + std::time::Duration::from_secs(10);
+        let r = &e.effects[0];
+        let before = later.duration_since(r.started).as_secs_f32() / cycle_secs(&r.spec);
+        apply_effects(&mut e, "look:", vec![at(90.0)], later);
+        let r = &e.effects[0];
+        let after = later.duration_since(r.started).as_secs_f32() / cycle_secs(&r.spec);
+        assert!((before - after).abs() < 1e-3, "phase {before} became {after}");
     }
 
     #[test]

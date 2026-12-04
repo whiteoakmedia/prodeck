@@ -110,6 +110,20 @@ export function withoutLights(effects: LookEffect[], ids: string[]): LookEffect[
   });
 }
 
+/** The shortest time a moving light takes for one sweep, circle or nod. */
+export const MIN_MOVE_SECONDS = 6;
+
+/** Beats for one cycle of an effect at this tempo. Moving lights keep to the
+ *  tempo but err slower: below MIN_MOVE_SECONDS a cycle doubles its beats
+ *  (half time, then quarter time), so it still lands on the music without
+ *  whipping the heads round in a fast song. Other effects keep their beats. */
+export function paceBeats(kind: EffectKind, beats: number, bpm: number): number {
+  if (!EFFECTS.find((e) => e.kind === kind)?.moving || !(bpm > 0) || !(beats > 0)) return beats;
+  let b = beats;
+  while ((b * 60) / bpm < MIN_MOVE_SECONDS && b < 64) b *= 2;
+  return b;
+}
+
 /** A look's effects for the engine, `prefix` naming the set ("look:", "edit:"). */
 export function toEngine(
   effects: LookEffect[],
@@ -128,7 +142,8 @@ export function toEngine(
         return m ? [memberOf(f, m)] : [];
       });
     if (!members.length) return [];
-    return [{ id: `${prefix}${e.id}`, kind: e.kind, bpm: e.bpm ?? tempo, beats: e.beats, size: e.size, spread: e.spread, members }];
+    const bpm = e.bpm ?? tempo;
+    return [{ id: `${prefix}${e.id}`, kind: e.kind, bpm, beats: paceBeats(e.kind, e.beats, bpm), size: e.size, spread: e.spread, members }];
   });
 }
 

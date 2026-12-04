@@ -28,7 +28,7 @@ import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingCopies, lightingCopyRead, lightingExport, ppGet, type Json, type LightingCopy } from "../lib/tauri";
 import { ASKS_FOR_DARK, DEFAULT_SECTIONS, SONG_SECTIONS, applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
-import { EFFECTS, newEffect, withoutLights, type LookEffect } from "../lib/lighting/effects";
+import { EFFECTS, newEffect, paceBeats, withoutLights, type LookEffect } from "../lib/lighting/effects";
 import { SEASONS, describeTheme } from "../lib/lighting/themes";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
@@ -2095,6 +2095,15 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
               ))}
             </select>
           </div>
+          {(() => {
+            const bpm = cur.bpm ?? L.tempo.bpm;
+            const paced = paceBeats(cur.kind, cur.beats, bpm);
+            return paced !== cur.beats ? (
+              <span className="lx-muted">
+                At {bpm} beats a minute that's too quick for moving lights, so it takes {paced} beats ({Math.round((paced * 60) / bpm)} seconds) and stays on the beat.
+              </span>
+            ) : null;
+          })()}
           <div className="lx-slider">
             <label htmlFor="lx-size">
               How strong <span className="lx-num">{Math.round(cur.size * 100)}%</span>
