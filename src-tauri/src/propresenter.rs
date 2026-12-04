@@ -644,23 +644,33 @@ fn spawn_status_streams(
         let app = app.clone();
         let last_ok = last_ok.clone();
         handles.push(tokio::spawn(async move {
+            let mut gate = FallbackGate::default();
             loop {
-                match stream_combined(&client, &base, &app, &last_ok).await {
-                    Err(StreamFail::Unsupported(code)) => {
-                        crate::diag::log(&format!(
-                            "[pp] status/updates answered {code}, using one stream per feed"
+                let result = stream_combined(&client, &base, &app, &last_ok, &mut gate.worked).await;
+                let unsupported = matches!(result, Err(StreamFail::Unsupported(_)));
+                if let Err(StreamFail::Other(e)) = &result {
+                    app.emit(
+                        "pp:stream_error",
+                        serde_json::json!({ "stream": "updates", "error": e }),
+                    )
+                    .ok();
+                }
+                if gate.observe(unsupported) {
+                    if let Err(StreamFail::Unsupported(code)) = result {
+                        crate::diag::log(format!(
+                            "[pp] status/updates answered {code} {} times, using one stream per feed for a while",
+                            FallbackGate::IN_A_ROW
                         ));
-                        stream_each(&client, &base, &app, &last_ok).await;
-                        return;
                     }
-                    Err(StreamFail::Other(e)) => {
-                        app.emit(
-                            "pp:stream_error",
-                            serde_json::json!({ "stream": "updates", "error": e }),
-                        )
-                        .ok();
-                    }
-                    Ok(()) => {}
+                    // Not for good: a ProPresenter that was only struggling
+                    // gets asked again, so ProDeck goes back to one connection.
+                    let _ = tokio::time::timeout(
+                        FallbackGate::RETRY_AFTER,
+                        stream_each(&client, &base, &app, &last_ok),
+                    )
+                    .await;
+                    gate = FallbackGate::default();
+                    continue;
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(2)).await;
             }
@@ -768,6 +778,33 @@ const STATUS_STREAMS: [(&str, &str); 9] = [
     ("stage_message", "stage/message"),
 ];
 
+/// When to give up on the combined stream. A ProPresenter whose API is stuck
+/// can answer anything for a while (seen 2026-12-03: one bad answer dropped
+/// ProDeck back to nine connections until the next restart), so it takes
+/// several "unsupported" answers in a row, never after the combined stream has
+/// worked, and the fallback is retried after a few minutes.
+#[derive(Default)]
+struct FallbackGate {
+    /// The combined stream delivered at least one update on this connection.
+    worked: bool,
+    unsupported_in_a_row: u32,
+}
+
+impl FallbackGate {
+    const IN_A_ROW: u32 = 5;
+    const RETRY_AFTER: std::time::Duration = std::time::Duration::from_secs(600);
+
+    /// Feed one attempt's outcome; true means switch to one stream per feed.
+    fn observe(&mut self, unsupported: bool) -> bool {
+        if !unsupported {
+            self.unsupported_in_a_row = 0;
+            return false;
+        }
+        self.unsupported_in_a_row += 1;
+        !self.worked && self.unsupported_in_a_row >= Self::IN_A_ROW
+    }
+}
+
 enum StreamFail {
     /// ProPresenter answered but doesn't offer the combined stream.
     Unsupported(u16),
@@ -807,6 +844,7 @@ async fn stream_combined(
     base: &str,
     app: &AppHandle,
     last_ok: &std::sync::atomic::AtomicU64,
+    worked: &mut bool,
 ) -> Result<(), StreamFail> {
     let paths: Vec<&str> = STATUS_STREAMS.iter().map(|(_, p)| *p).collect();
     let resp = client
@@ -836,6 +874,7 @@ async fn stream_combined(
         for obj in objects {
             let Ok(value) = serde_json::from_str::<serde_json::Value>(&obj) else { continue };
             if let Some((name, data)) = split_update(value) {
+                *worked = true;
                 dispatch_status(app, name, data).await;
             }
         }
@@ -1172,6 +1211,25 @@ mod status_update_tests {
         assert!(split_update(serde_json::json!({"url": "timer/system_time", "data": 1})).is_none());
         assert!(split_update(serde_json::json!({"data": 1})).is_none());
         assert!(split_update(serde_json::json!({"url": "look/current"})).is_none());
+    }
+
+    #[test]
+    fn one_bad_answer_does_not_leave_the_combined_stream() {
+        let mut g = FallbackGate::default();
+        for _ in 0..FallbackGate::IN_A_ROW - 1 {
+            assert!(!g.observe(true));
+        }
+        assert!(!g.observe(false)); // a good attempt resets the count
+        for _ in 0..FallbackGate::IN_A_ROW - 1 {
+            assert!(!g.observe(true));
+        }
+        assert!(g.observe(true)); // consistently unsupported: fall back
+
+        // Once it has worked, a stuck ProPresenter never causes the fallback.
+        let mut g = FallbackGate { worked: true, ..Default::default() };
+        for _ in 0..20 {
+            assert!(!g.observe(true));
+        }
     }
 
     #[test]
