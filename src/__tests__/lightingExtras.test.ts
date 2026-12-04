@@ -301,7 +301,7 @@ describe("beam shapes", () => {
 describe("the show keeps the new settings", () => {
   it("fills defaults and keeps good saved values", () => {
     const empty = readShow({});
-    expect(empty.screen).toEqual({ source: "", fade: 2 });
+    expect(empty.screen).toEqual({ source: "", fade: 3 });
     expect(empty.faders).toEqual({});
     expect(empty.beams).toEqual({});
     const s = readShow({
@@ -352,5 +352,43 @@ describe("set colours", () => {
   it("is read back from the show file, dropping bad colours", () => {
     const s = readShow({ setColours: { f1: warm, f2: { r: 300, g: 0, b: 0 }, f3: "x" } });
     expect(s?.setColours).toEqual({ f1: warm });
+  });
+});
+
+import { blendColour, blendValues, easeInOut } from "../lib/lighting/screen";
+describe("screen colour glide", () => {
+  it("goes round the colour wheel, staying vivid, not through grey", () => {
+    const mid = blendColour({ r: 0, g: 0, b: 255 }, { r: 255, g: 255, b: 0 }, 0.5);
+    // Blue to yellow straight across in RGB is grey (128,128,128).
+    expect(Math.max(mid.r, mid.g, mid.b) - Math.min(mid.r, mid.g, mid.b)).toBeGreaterThan(200);
+  });
+  it("takes the short way round", () => {
+    // Red to magenta passes through pink, not green.
+    const mid = blendColour({ r: 255, g: 0, b: 0 }, { r: 255, g: 0, b: 255 }, 0.5);
+    expect(mid.g).toBe(0);
+    expect(mid.r).toBe(255);
+  });
+  it("ends exactly on both colours and keeps a white end's hue", () => {
+    const a = { r: 10, g: 200, b: 30 };
+    const b = { r: 255, g: 255, b: 255 };
+    expect(blendColour(a, b, 0)).toEqual(a);
+    expect(blendColour(a, b, 1)).toEqual(b);
+    const mid = blendColour(a, b, 0.5);
+    expect(mid.g).toBeGreaterThan(mid.r);
+  });
+  it("eases in and out", () => {
+    expect(easeInOut(0)).toBe(0);
+    expect(easeInOut(1)).toBe(1);
+    expect(easeInOut(0.5)).toBeCloseTo(0.5);
+    expect(easeInOut(0.1)).toBeLessThan(0.1);
+  });
+  it("blends only the following lights' colours", () => {
+    const from = { a: { intensity: 1, color: { r: 255, g: 0, b: 0 } }, b: { intensity: 1, color: { r: 255, g: 0, b: 0 } } };
+    const to = { a: { intensity: 0.5, color: { r: 0, g: 0, b: 255 } }, b: { intensity: 1, color: { r: 0, g: 0, b: 255 } } };
+    const out = blendValues(from, to, ["a"], 0.5);
+    expect(out.a.intensity).toBe(0.5);
+    expect(out.a.color!.g).toBe(0);
+    expect(out.a.color!.r).toBeGreaterThan(200);
+    expect(out.b).toEqual(to.b);
   });
 });

@@ -167,7 +167,7 @@ export function ScreensPanel() {
             <input id="lx-screen-fade" className="lx-input lx-num-in" type="number" min={0} max={10} step={0.5} value={sc.fade} onChange={(e) => set({ fade: Math.max(0, Math.min(10, Number(e.target.value) || 0)) })} />
             <span className="lx-muted">s</span>
           </div>
-          <span className="lx-muted">Turn it on and off on Run. A new colour has to stay on screen for about a second before the stage changes, so transitions and flashes don't.</span>
+          <span className="lx-muted">Turn it on and off on Run. A new colour has to stay on screen for about a second before the stage changes, so transitions and flashes don't. The stage then glides to it round the colour wheel, so it stays vivid on the way.</span>
         </>
       )}
     </section>

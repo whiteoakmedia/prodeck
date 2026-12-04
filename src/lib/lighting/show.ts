@@ -577,7 +577,7 @@ export function readShow(raw: unknown): Show {
             Array.isArray(old) && old.length ? { lights: s.areas.filter((a) => old.includes(a.id) && a.id !== "front" && a.id !== "house").flatMap((a) => a.fixtureIds) } : {})(
             (r.screen as { areaIds?: unknown }).areaIds,
           )),
-      fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 2,
+      fade: typeof r.screen.fade === "number" ? Math.max(0, Math.min(10, r.screen.fade)) : 3,
     };
   if (Array.isArray(r.slideCues))
     s.slideCues = r.slideCues.filter(

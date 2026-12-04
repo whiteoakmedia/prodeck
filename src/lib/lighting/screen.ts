@@ -20,7 +20,7 @@ export interface ScreenMatch {
   fade: number;
 }
 
-export const emptyScreenMatch = (): ScreenMatch => ({ source: "", fade: 2 });
+export const emptyScreenMatch = (): ScreenMatch => ({ source: "", fade: 3 });
 
 /** The lights that follow, left to right as the room sees them. */
 export function screenFollowers(
@@ -87,6 +87,43 @@ export function screenColours(px: Uint8ClampedArray, w: number, h: number): RGB[
   const out = [main];
   const second = order.slice(1).find((o) => o.wt >= order[0].wt * 0.25 && hueGap(o.i * 30, order[0].i * 30) >= 60);
   if (second) out.push(vivid(second.i));
+  return out;
+}
+
+/** Slow off the mark and slow into the new colour (a straight fade starts
+ *  and stops with a jolt). */
+export const easeInOut = (t: number) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, t)));
+
+const fromHsv = (h: number, s: number, v: number): RGB => {
+  const c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+};
+
+/** `t` of the way from one colour to another, round the colour wheel the
+ *  short way, so the stage stays vivid on the way. Straight across in RGB,
+ *  blue to yellow went through grey and red to cyan through a dim white,
+ *  which read as a flicker when the screens changed (Cornerstone,
+ *  2026-12-03). A white or grey end takes the other end's hue. */
+export function blendColour(a: RGB, b: RGB, t: number): RGB {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  const x = hsv(a.r, a.g, a.b), y = hsv(b.r, b.g, b.b);
+  const hx = x.s < 0.08 ? y.h : x.h, hy = y.s < 0.08 ? x.h : y.h;
+  let d = hy - hx;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return fromHsv((hx + d * t + 360) % 360, x.s + (y.s - x.s) * t, x.v + (y.v - x.v) * t);
+}
+
+/** A look on its way from one set of colours to another: `to` with the
+ *  colour of each light in `ids` blended from what it had in `from`. */
+export function blendValues(from: Record<string, FixtureValues>, to: Record<string, FixtureValues>, ids: string[], t: number): Record<string, FixtureValues> {
+  const out = { ...to };
+  for (const id of ids) {
+    const a = from[id]?.color, b = to[id]?.color;
+    if (a && b) out[id] = { ...to[id], color: blendColour(a, b, t) };
+  }
   return out;
 }
 

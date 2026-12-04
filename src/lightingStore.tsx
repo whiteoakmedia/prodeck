@@ -31,7 +31,7 @@ import {
   ndiStart,
   ndiStop,
 } from "./lib/tauri";
-import { screenChanged, screenColours, screenFollowers, withScreenColours, withSetColours } from "./lib/lighting/screen";
+import { blendValues, easeInOut, screenChanged, screenColours, screenFollowers, withScreenColours, withSetColours } from "./lib/lighting/screen";
 import { beatTempo, keepBeats } from "./lib/lighting/beats";
 import { addEntry, readLog, type LogEntry, type LogKind } from "./lib/lighting/servicelog";
 import { countUsage, readUsage, tankLeft, type Usage } from "./lib/lighting/usage";
@@ -262,6 +262,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const [follow, setFollow] = useState(true);
   const [allLights, setAllLights] = useState(1);
   const [blackout, setBlackout] = useState(false);
+  /** Counts every change sent to the stage, so a colour glide from the
+   *  screens stops the moment anything else changes the lights. */
+  const glide = useRef(0);
   const [hazeManual, setHazeManualState] = useState<{ on: boolean; since: number } | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -487,6 +490,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         setSequence(null);
         setCurrentId(null);
         setHouseUp(false);
+        glide.current++;
         lightingGo([], 3).catch(() => {});
         sendLookEffects(null);
       }
@@ -621,6 +625,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setBlackout(false);
     setEffectsStopped(false);
     setEffectsOff([]);
+    glide.current++;
     if (!IS_WEB) lightingGo(toChannels(withScreen(look)), fadeOver ?? look.fade).catch(() => {});
     sendLookEffects(look);
     log("look", look.name, by === "hand" ? "hand" : by === "cue" ? "sequence" : "auto");
@@ -724,6 +729,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setHouseUp(true);
     log("house", "House lights up");
     setBlackout(false);
+    glide.current++;
     if (!IS_WEB) lightingGo(toChannels(vals, "keep"), fade).catch(() => {});
     sendLookEffects(null);
   };
@@ -1016,9 +1022,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const screenIds = useMemo(() => screenFollowers(show.screen, show.fixtures, show.areas, frontLights(show)), [show.fixtures, show.areas, show.groups, show.screen]);
   const screenRef = useRef<{ cols: RGB[]; ids: string[] }>({ cols: [], ids: [] });
   screenRef.current = { cols: screenActive ? screenCols : [], ids: screenIds };
-  function withScreen(look: Look): Record<string, FixtureValues> {
+  function withScreen(look: Look, cols: RGB[] = screenRef.current.cols): Record<string, FixtureValues> {
     const sc = screenRef.current;
-    const vals = look.ownColours || !sc.cols.length ? look.values : withScreenColours(look.values, sc.cols, sc.ids);
+    const vals = look.ownColours || !cols.length ? look.values : withScreenColours(look.values, cols, sc.ids);
     return withSetColours(vals, showRef.current.setColours);
   }
   useEffect(() => {
@@ -1107,14 +1113,44 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   // A changed set colour (Setup) does the same.
   const screenKey = `${screenActive ? screenCols.map((c) => `${c.r},${c.g},${c.b}`).join("|") : "off"}#${JSON.stringify(show.setColours)}`;
   const firstScreen = useRef(true);
+  // The screen colours on stage now, to glide from.
+  const shownCols = useRef<RGB[]>([]);
   useEffect(() => {
+    const was = shownCols.current;
+    shownCols.current = screenRef.current.cols;
     if (firstScreen.current) {
       firstScreen.current = false;
       return;
     }
     if (IS_WEB || blackout || houseUp || !currentId) return;
     const look = showRef.current.looks.find((l) => l.id === currentId);
-    if (look) lightingGo(toChannels(withScreen(look)), showRef.current.screen.fade).catch(() => {});
+    if (!look) return;
+    const secs = showRef.current.screen.fade;
+    const to = withScreen(look);
+    const run = ++glide.current;
+    if (secs < 0.3) {
+      lightingGo(toChannels(to), secs).catch(() => {});
+      return;
+    }
+    // Glide round the colour wheel, eased, a small step at a time (the
+    // engine fades each step straight, so the steps join up smoothly).
+    const from = withScreen(look, was);
+    const ids = screenRef.current.ids;
+    // Each step fades over the time the last one took: if macOS slows the
+    // timer (a hidden window), the steps still run into each other.
+    const t0 = performance.now();
+    const STEP = 80;
+    let last = t0;
+    const tick = () => {
+      if (glide.current !== run) return;
+      const now = performance.now();
+      const t = Math.min(1, (now - t0) / (secs * 1000));
+      const over = Math.min(1, Math.max(STEP, now - last) / 1000);
+      last = now;
+      lightingGo(toChannels(t < 1 ? blendValues(from, to, ids, easeInOut(t)) : to), over).catch(() => {});
+      if (t < 1) setTimeout(tick, STEP);
+    };
+    tick();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screenKey]);
 
