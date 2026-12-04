@@ -299,7 +299,11 @@ const rogueR2Wash: FixtureProfile = {
             cap(250, 255, "Closed"),
           ],
         }),
-        ch("Zoom", "zoom"),
+        // 0 is the tightest beam (12°) and 255 the widest (49°). Left at 0, a
+        // look that never set the zoom played this wash as a narrow spot and
+        // it barely showed (Cornerstone's riser washes, 2026-12-03). About
+        // 40° unless a look sets its own on the Beam tab.
+        ch("Zoom", "zoom", { default: 190 }),
         ch("Control", "control", {
           capabilities: [
             cap(0, 9, "No function"),

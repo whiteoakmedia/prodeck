@@ -91,3 +91,15 @@ describe("lighting fixture library", () => {
     }
   });
 });
+
+import { patchInfo } from "../lib/lighting/dmx";
+import { profileById } from "../lib/lighting/library";
+describe("Rogue R2 Wash", () => {
+  it("opens wide when a look doesn't set the zoom", () => {
+    const p = profileById("chauvet/rogue-r2-wash")!;
+    const m = p.modes.find((x) => x.name === "15CH")!;
+    const zoom = m.channels.findIndex((c) => c.attr === "zoom");
+    const { defaults } = patchInfo([{ id: "w", name: "w", profileId: p.id, mode: "15CH", address: 1, universe: 1, x: 0, y: 0 } as never], () => m);
+    expect(defaults[zoom]).toBeGreaterThan(150);
+  });
+});
