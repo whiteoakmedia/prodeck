@@ -22,10 +22,11 @@ import { AddLights } from "./lighting/AddLights";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { ShowTab } from "./lighting/ShowTab";
+import { ServiceTimeline } from "./lighting/ServiceTimeline";
 import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, SetColoursPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
-import { CATEGORIES, COMMON_GROUPS, cueAt, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
+import { CATEGORIES, COMMON_GROUPS, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingCopies, lightingCopyRead, lightingExport, ppGet, type Json, type LightingCopy } from "../lib/tauri";
 import { ASKS_FOR_DARK, DEFAULT_SECTIONS, SONG_SECTIONS, applyDesign, designLook, designPlan, type RigHelpers } from "../lib/lighting/designer";
 import { EFFECTS, newEffect, paceBeats, withoutLights, type LookEffect } from "../lib/lighting/effects";
@@ -195,28 +196,6 @@ function Run() {
                 GO
               </button>
             </div>
-            {L.sequence &&
-              (() => {
-                const owner = show.looks.find((l) => l.id === L.sequence!.ownerId);
-                if (!owner?.cues?.length) return null;
-                const sorted = [...owner.cues].sort((a, b) => a.at - b.at);
-                const upcoming = sorted.find((c) => c.at > L.sequence!.t + 0.05);
-                const name = (id: string) => show.looks.find((l) => l.id === id)?.name ?? "a look";
-                return (
-                  <div className="lx-seqbar" role="status">
-                    <span className="lx-cap">{L.sequence.clock === "look" ? "Sequence" : L.sequence.clock === "timecode" ? "Following the timecode" : "Following ProPresenter"}</span>
-                    <span className="lx-strong">
-                      {owner.name} <span className="lx-num lx-muted">{showTime(Math.floor(L.sequence.t))}</span>
-                    </span>
-                    <span className="lx-muted">
-                      {upcoming ? `Next: ${name(upcoming.lookId)} at ${showTime(upcoming.at)}` : "Last cue"} · cue {Math.max(0, cueAt(owner.cues, L.sequence.t) + 1)} of {owner.cues.length}
-                    </span>
-                    <button className="lx-link" onClick={L.stopSequence}>
-                      Stop
-                    </button>
-                  </div>
-                );
-              })()}
       {placed && (
         <div className="lx-seg small lx-viewpick" role="group" aria-label="Show the stage as">
           <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => pickRun("room")}>
@@ -240,10 +219,11 @@ function Run() {
               {overlays}
             </div>
           ) : (
-            <StageView mode="pick" height={560}>
+            <StageView mode="pick" height={520}>
               {overlays}
             </StageView>
           )}
+          <ServiceTimeline />
         </div>
 
         <aside className="lx-rail">

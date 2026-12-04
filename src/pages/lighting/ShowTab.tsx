@@ -13,38 +13,11 @@ import { activePresentation, currentSlideIndex } from "../../lib/status";
 import { parseSlides, type Slide } from "../../lib/slideOrder";
 import { SlideThumb } from "../../components/SlideThumb";
 import { cueOnSlide, itemLook, sameSong, slidePlan, type Look, type SlideCue } from "../../lib/lighting/show";
+import { flattenPlaylists, playlistItems, type PlItem, type PlNode } from "../../lib/lighting/timeline";
 
-interface PlNode {
-  uuid: string;
-  name: string;
-}
-interface Item {
-  itemUuid: string;
-  presUuid: string;
-  plIndex: number;
-  arrangementUuid: string;
-  name: string;
-  type: string;
-}
+type Item = PlItem;
 
 const DRAG = "text/x-prodeck-look";
-
-/** Leaf playlists, through any playlist folders. */
-function flattenPlaylists(j: unknown): PlNode[] {
-  const top = Array.isArray(j) ? j : Array.isArray((j as { playlists?: unknown })?.playlists) ? (j as { playlists: unknown[] }).playlists : [];
-  const out: PlNode[] = [];
-  const walk = (nodes: unknown[]) => {
-    for (const n of nodes as { id?: { uuid?: string; name?: string }; field_type?: string; type?: string; children?: unknown[] }[]) {
-      const kids = n?.children;
-      const group = `${n?.field_type ?? n?.type ?? ""}`.toLowerCase().includes("group") || (Array.isArray(kids) && kids.length > 0);
-      if (group) {
-        if (Array.isArray(kids)) walk(kids);
-      } else if (n?.id?.uuid) out.push({ uuid: n.id.uuid, name: n.id.name ?? "Playlist" });
-    }
-  };
-  walk(top);
-  return out;
-}
 
 /** A look's colours, for its chip. */
 function swatch(l: Look): string {
@@ -95,17 +68,7 @@ export function ShowTab() {
     ppGet(`playlist/${encodeURIComponent(plId)}`)
       .then((j) => {
         if (!on) return;
-        const raw = (j as { items?: unknown[]; playlist?: { items?: unknown[] } })?.items ?? (j as { playlist?: { items?: unknown[] } })?.playlist?.items ?? [];
-        const its: Item[] = (raw as { id?: { uuid?: string; name?: string }; type?: string; presentation_info?: { presentation_uuid?: string; arrangement_uuid?: string } }[])
-          .map((it, n) => ({
-            itemUuid: it?.id?.uuid ?? "",
-            presUuid: it?.presentation_info?.presentation_uuid ?? "",
-            plIndex: n,
-            arrangementUuid: it?.presentation_info?.arrangement_uuid ?? "",
-            name: it?.id?.name ?? "Item",
-            type: `${it?.type ?? "presentation"}`.toLowerCase(),
-          }))
-          .filter((it) => it.itemUuid);
+        const its = playlistItems(j);
         setItems(its);
         // Open the one on screen now, else the first with slides.
         setItemId((cur) => (its.some((i) => i.itemUuid === cur) ? cur : (its.find((i) => i.presUuid && i.presUuid === live.uuid) ?? its.find((i) => i.presUuid))?.itemUuid ?? ""));
