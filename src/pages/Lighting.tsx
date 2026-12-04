@@ -23,6 +23,7 @@ import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { ShowTab } from "./lighting/ShowTab";
 import { ServiceTimeline } from "./lighting/ServiceTimeline";
+import { RunPlan } from "./lighting/RunPlan";
 import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, SetColoursPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
 import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
@@ -52,7 +53,7 @@ export function LightingPage() {
   const st = snapshot?.status;
   const pick = (m: Mode) => (m !== "run" && !unlocked ? setAsking(m) : setMode(m));
   return (
-    <div className="page lx">
+    <div className={`page lx${mode === "run" ? " lx-on-run" : ""}`}>
       <header className="lx-head">
         <h1>Lighting</h1>
         <nav className="lx-seg" aria-label="Lighting mode">
@@ -172,79 +173,152 @@ function Run() {
   });
 
   const placed = show.fixtures.some((f) => f.plan);
-  const runOn = L.view;
-  const pickRun = L.setView;
-  const overlays = (
-    <>
-            <div className="lx-now">
-              <span className="lx-cap">Now</span>
-              <span className="lx-now-name">{L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? "House lights up" : show.looks.length ? "Nothing yet" : "No looks yet")}</span>
-            </div>
-            <button className={`lx-follow${L.follow ? "" : " paused"}`} aria-pressed={L.follow} onClick={() => L.setFollow(!L.follow)}>
-              <span className="lx-dot" />
-              {L.follow ? "Following ProPresenter and the plan · Pause" : "Paused: looks change only when you tap · Resume"}
-            </button>
-            <div className="lx-gobar">
-              <div className="lx-next">
-                <span className="lx-cap">{followSecs !== null ? `Next in ${followSecs}s` : "Next"}</span>
-                <span>{followSecs !== null ? show.looks.find((l) => l.id === L.followOn!.lookId)?.name : next?.name ?? "End of the list"}</span>
-              </div>
-              <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={!prevLook(show.looks, currentId)}>
-                ‹
-              </button>
-              <button className="lx-go" onClick={L.goNext} disabled={!next}>
-                GO
-              </button>
-            </div>
-      {placed && (
-        <div className="lx-seg small lx-viewpick" role="group" aria-label="Show the stage as">
-          <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => pickRun("room")}>
-            Room plan
-          </button>
-          <button className={runOn === "stage" ? "on" : ""} aria-pressed={runOn === "stage"} onClick={() => pickRun("stage")}>
-            Stage
-          </button>
-        </div>
-      )}
-    </>
-  );
+  const runOn = placed ? L.view : "stage";
+  const nextUp = followSecs !== null ? show.looks.find((l) => l.id === L.followOn!.lookId) : next;
+  const nowName = L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? "House lights up" : show.looks.length ? "Nothing yet" : "No looks yet");
+  const tempoFrom =
+    L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "click" ? "From the tracks' click" : L.tempo.from === "band" ? "From the kick drum" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet";
+  // Numbered in list order, so a look keeps its number whichever tab is open.
+  const numberOf = new Map(outline.map((o, i) => [o.look.id, i + 1]));
 
   return (
     <div className="lx-run">
-      <div className="lx-run-top">
-        <div className="lx-stage-card">
-          {runOn === "room" ? (
-            <div className="lx-run-plan">
-              <PlanView mode="pick" names={false} fitHeight />
-              {overlays}
-            </div>
-          ) : (
-            <StageView mode="pick" height={520}>
-              {overlays}
-            </StageView>
-          )}
-          <ServiceTimeline />
-        </div>
-
-        <aside className="lx-rail">
-          <LivePanel />
-          <div className="lx-panel lx-levels">
-            <div className="lx-level-head">
-              <label htmlFor="lx-all">All lights</label>
-              <span className="lx-big-num">{Math.round(L.allLights * 100)}%</span>
-            </div>
-            <input id="lx-all" type="range" min={0} max={100} value={Math.round(L.allLights * 100)} onChange={(e) => L.setAllLights(Number(e.target.value) / 100)} />
-            {show.areas.length > 0 && <span className="lx-cap">Areas</span>}
-            {show.areas.map((a) => (
-              <div key={a.id} className="lx-area">
-                <div className="lx-area-head">
-                  <label htmlFor={`lx-a-${a.id}`}>{a.name}</label>
-                  <span>{Math.round(a.level * 100)}%</span>
-                </div>
-                <input id={`lx-a-${a.id}`} type="range" min={0} max={100} value={Math.round(a.level * 100)} onChange={(e) => L.setAreaLevel(a.id, Number(e.target.value) / 100)} />
+      <div className="lx-run-main">
+        <section className="lx-run-stage" aria-label="Stage">
+          <div className="lx-run-bar">
+            <span className="lx-onair">Live output</span>
+            <span className="lx-spacer" />
+            {placed && (
+              <div className="lx-mini-seg" role="group" aria-label="Show the stage as">
+                <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => L.setView("room")}>
+                  Room
+                </button>
+                <button className={runOn === "stage" ? "on" : ""} aria-pressed={runOn === "stage"} onClick={() => L.setView("stage")}>
+                  Stage
+                </button>
               </div>
+            )}
+          </div>
+          {runOn === "room" ? <RunPlan /> : <StageView mode="pick" height={480} />}
+        </section>
+        <ServiceTimeline />
+        <section className="lx-looks" aria-label="Looks">
+          <div className="lx-looks-head">
+            <span className="lx-looks-title">Looks</span>
+            {cats.length > 2 && (
+              <div className="lx-tabs" role="group" aria-label="Show looks for">
+                {cats.map((c) => (
+                  <button key={c} className={cat === c ? "on" : ""} aria-pressed={cat === c} onClick={() => setCat(c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="lx-spacer" />
+            <span className="lx-hint">Tap to fade</span>
+            <button className="lx-link" onClick={() => setRehearsing(true)}>
+              Rehearse the service
+            </button>
+          </div>
+          {show.looks.length === 0 ? (
+            <p className="lx-empty">No looks yet. Make your first one in Build, or start with the usual moments there.</p>
+          ) : (
+            <div className="lx-lrows">
+              {shown.map(({ look: l, parts }) => {
+                const livePart = parts.find((p) => p.id === currentId);
+                const live = (l.id === currentId || !!livePart) && !L.blackout;
+                return (
+                  <div key={l.id} className={`lx-lrow${live ? " live" : ""}`}>
+                    <button className="lx-lrow-main" aria-pressed={l.id === currentId} onClick={() => L.go(l.id)} title={triggerText(l.trigger, l.fade)}>
+                      <span className="lx-lrow-no lx-num">{live ? <span className="lx-lrow-dot" aria-label="Live" /> : String(numberOf.get(l.id) ?? 0).padStart(2, "0")}</span>
+                      <span className="lx-lrow-sw" style={{ background: lookPreview(l) }} aria-hidden />
+                      <span className="lx-lrow-name">{l.name}</span>
+                    </button>
+                    {parts.length > 0 && (
+                      <span className="lx-lrow-parts" role="group" aria-label={`${l.name} parts, they play on the song's slides`}>
+                        {parts.map((p) => (
+                          <button key={p.id} className={p.id === currentId && !L.blackout ? "on" : ""} aria-pressed={p.id === currentId} title={`Play ${p.name} now`} onClick={() => L.go(p.id)}>
+                            {p.section}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                    <span className="lx-lrow-fade lx-num">{l.fade}s</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <aside className="lx-insp" aria-label="Running the lights">
+        <section className="lx-insp-now">
+          <span className="lx-cap">{L.blackout ? "Stage" : "Now"}</span>
+          <span className="lx-now-name">{nowName}</span>
+          <span className="lx-now-line" style={{ background: cur && !L.blackout ? lookPreview(cur) : "rgba(255,255,255,0.08)" }} aria-hidden />
+          {cur && !L.blackout && <span className="lx-now-meta">{triggerText(cur.trigger, cur.fade)}</span>}
+        </section>
+
+        <section className="lx-insp-go">
+          <span className="lx-cap">{followSecs !== null ? `Next in ${followSecs}s` : "Up next"}</span>
+          <div className="lx-next-row">
+            <span className="lx-next-sw" style={{ background: nextUp ? lookPreview(nextUp) : "transparent" }} aria-hidden />
+            <span className="lx-next-name">{nextUp?.name ?? "End of the list"}</span>
+            {nextUp && <span className="lx-next-why">{triggerText(nextUp.trigger, nextUp.fade)}</span>}
+          </div>
+          <div className="lx-go-row">
+            <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={!prevLook(show.looks, currentId)}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button className="lx-go" onClick={L.goNext} disabled={!next}>
+              <b>GO</b>
+              <span className="lx-go-name">{next?.name ?? ""}</span>
+              <kbd>Space</kbd>
+            </button>
+          </div>
+          <button className="lx-follow-row" role="switch" aria-checked={L.follow} onClick={() => L.setFollow(!L.follow)}>
+            <span className={`lx-switch small${L.follow ? " on" : ""}`} aria-hidden>
+              <span />
+            </span>
+            {L.follow ? "Following ProPresenter and the plan" : "Paused, looks change when you tap"}
+          </button>
+        </section>
+
+        <LivePanel />
+
+        <section className="lx-insp-levels" aria-label="Levels">
+          <span className="lx-cap">Levels</span>
+          <div className="lx-faders">
+            <Fader label="All" value={L.allLights} onChange={L.setAllLights} main />
+            {show.areas.map((a) => (
+              <Fader key={a.id} label={a.name} value={a.level} onChange={(v) => L.setAreaLevel(a.id, v)} />
             ))}
           </div>
+        </section>
+
+        <section className="lx-insp-rows">
+          <div className="lx-panel lx-tempo">
+            <div>
+              <div className="lx-strong">
+                Tempo <span className="lx-num">{L.tempo.bpm}</span>
+              </div>
+              <div className="lx-muted">{tempoFrom}</div>
+            </div>
+            <div className="lx-tempo-btns">
+              {L.tempo.from === "tap" && (
+                <button className="lx-link" onClick={L.clearTap}>
+                  Stop
+                </button>
+              )}
+              <button className="lx-btn" onClick={L.tap}>
+                Tap
+              </button>
+            </div>
+          </div>
+          <ScreenRunCard />
           {L.haze.present && (
             <div className="lx-panel lx-haze-row">
               <div>
@@ -257,10 +331,20 @@ function Run() {
               </button>
             </div>
           )}
-          <ScreenRunCard />
+          {L.effectsRunning.length > 0 && (
+            <div className="lx-panel lx-tempo">
+              <div>
+                <div className="lx-strong">Effects</div>
+                <div className="lx-muted">{L.effectsRunning.join(", ")}</div>
+              </div>
+              <button className="lx-btn" onClick={L.stopEffects}>
+                Stop
+              </button>
+            </div>
+          )}
           {(L.scheduleNow.running.length > 0 || L.scheduleNow.next || L.scheduleNow.skipped) && (
             <div className="lx-panel lx-schednow">
-              <span className="lx-cap">Schedule</span>
+              <span className="lx-strong">Schedule</span>
               {L.scheduleNow.running
                 .filter((r) => r.item.what.kind !== "haze")
                 .map((r) => (
@@ -279,91 +363,15 @@ function Run() {
               })()}
             </div>
           )}
-          {L.effectsRunning.length > 0 && (
-            <div className="lx-panel lx-tempo">
-              <div>
-                <div className="lx-strong">Effects running</div>
-                <div className="lx-muted">{L.effectsRunning.join(", ")}</div>
-              </div>
-              <button className="lx-btn" onClick={L.stopEffects}>
-                Stop
-              </button>
-            </div>
-          )}
-          <div className="lx-panel lx-tempo">
-            <div>
-              <div className="lx-strong">
-                Tempo <span className="lx-num">{L.tempo.bpm}</span>
-              </div>
-              <div className="lx-muted">{L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "click" ? "From the tracks' click" : L.tempo.from === "band" ? "From the kick drum" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet"}</div>
-            </div>
-            <div className="lx-tempo-btns">
-              {L.tempo.from === "tap" && (
-                <button className="lx-link" onClick={L.clearTap}>
-                  Stop tapping
-                </button>
-              )}
-              <button className="lx-btn" onClick={L.tap}>
-                Tap
-              </button>
-            </div>
-          </div>
+        </section>
+
+        <section className="lx-insp-foot">
           <HoldButton label="Hold for blackout" active={L.blackout} activeLabel="Blackout. Tap a look to come back" onDone={() => L.setBlackout(true)} />
-          <button className="lx-btn wide" onClick={L.serviceOver}>
+          <button className="lx-quiet-btn" onClick={L.serviceOver}>
             Service over: house up, stage off
           </button>
-        </aside>
-      </div>
-
-      <section className="lx-looks" aria-label="Looks">
-        <div className="lx-looks-head">
-          <span className="lx-h2">Looks</span>
-          {cats.length > 2 &&
-            cats.map((c) => (
-              <button key={c} className={`lx-chip${cat === c ? " on" : ""}`} aria-pressed={cat === c} onClick={() => setCat(c)}>
-                {c}
-              </button>
-            ))}
-          <span className="lx-muted lx-push">Tap a look to fade to it</span>
-          <button className="lx-link" onClick={() => setRehearsing(true)}>
-            Rehearse the service
-          </button>
-        </div>
-        {show.looks.length === 0 ? (
-          <p className="lx-empty">No looks yet. Make your first one in Build, or start with the usual moments there.</p>
-        ) : (
-          <div className="lx-tiles">
-            {shown.map(({ look: l, parts }) => {
-              const livePart = parts.find((p) => p.id === currentId);
-              const live = (l.id === currentId || !!livePart) && !L.blackout;
-              return (
-                <div key={l.id} className={`lx-tile${live ? " live" : ""}${parts.length ? " song" : ""}`}>
-                  <button className="lx-tile-main" aria-pressed={l.id === currentId} onClick={() => L.go(l.id)}>
-                    <span className="lx-tile-preview" style={{ background: lookPreview(l) }} />
-                    <span className="lx-tile-body">
-                      <span>
-                        <span className="lx-tile-name">{l.name}</span>
-                        <span className="lx-tile-meta">{triggerText(l.trigger, l.fade)}</span>
-                      </span>
-                      {live && <span className="lx-live-tag">{livePart ? livePart.section : "Live"}</span>}
-                    </span>
-                  </button>
-                  {parts.length > 0 && (
-                    <span className="lx-tile-parts" role="group" aria-label={`${l.name} parts, they play on the song's slides`}>
-                      {parts.map((p) => (
-                        <button key={p.id} className={`lx-part${p.id === currentId && !L.blackout ? " on" : ""}`} aria-pressed={p.id === currentId} title={`Play ${p.name} now`} onClick={() => L.go(p.id)}>
-                          <span className="lx-part-sw" style={{ background: lookPreview(p) }} />
-                          {p.section}
-                        </button>
-                      ))}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        </section>
+      </aside>
       {rehearsing && <Rehearse onClose={() => setRehearsing(false)} />}
     </div>
   );
@@ -425,6 +433,54 @@ function HoldButton({ label, active, activeLabel, onDone }: { label: string; act
       <span className="lx-hold-fill" style={{ width: `${p}%` }} />
       <span className="lx-hold-label">{active ? activeLabel : p > 0 ? "Keep holding" : label}</span>
     </button>
+  );
+}
+
+/** A console fader: drag, tap the track, or arrow keys. Tall and thin. */
+function Fader({ label, value, onChange, main }: { label: string; value: number; onChange: (v: number) => void; main?: boolean }) {
+  const track = useRef<HTMLDivElement>(null);
+  const pct = Math.round(value * 100);
+  const from = (y: number) => {
+    const r = track.current!.getBoundingClientRect();
+    onChange(Math.max(0, Math.min(1, 1 - (y - r.top) / r.height)));
+  };
+  const nudge = (by: number) => onChange(Math.max(0, Math.min(1, Math.round((value + by) * 100) / 100)));
+  return (
+    <div className={`lx-fader${main ? " main" : ""}`}>
+      <span className="lx-fader-val lx-num">{pct}</span>
+      <div
+        ref={track}
+        className="lx-fader-track"
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+        aria-valuetext={`${pct}%`}
+        style={{ "--v": value } as React.CSSProperties}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          from(e.clientY);
+        }}
+        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && from(e.clientY)}
+        onKeyDown={(e) => {
+          const by = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.1, PageDown: -0.1 }[e.key];
+          if (by !== undefined) {
+            e.preventDefault();
+            nudge(by);
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            onChange(e.key === "End" ? 1 : 0);
+          }
+        }}
+      >
+        <span className="lx-fader-fill" />
+        <span className="lx-fader-cap" />
+      </div>
+      <span className="lx-fader-label">{label}</span>
+    </div>
   );
 }
 
