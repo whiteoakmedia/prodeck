@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from "react";
 import { kindOf, modeOf, moves, profileOf, useLighting } from "../../lightingStore";
 import { lookFromFrame } from "../../lib/lighting/dmx";
-import { dmxToAim, turnOf } from "../../lib/lighting/aim";
+import { beamYaw, dmxToAim, turnOf } from "../../lib/lighting/aim";
 import { inBox, poolOf, snap, stageFront, type Pos } from "../../lib/lighting/plan";
 import { cellOffsets } from "../../lib/lighting/beams";
 import type { PersonKind, RoomThing } from "../../lib/lighting/show";
@@ -145,6 +145,14 @@ export function PlanView({
     setDrag({ kind: "turn", id: f.id, angle: turnOf(f.mount) });
   };
   const turnNow = (f: PatchedFixture) => (drag?.kind === "turn" && drag.id === f.id ? drag.angle : turnOf(f.mount));
+  // A mover's arrow points where its beam goes, so the two always agree.
+  // Setting how a light hangs (edit) shows the way its base faces instead,
+  // and so does a beam pointing nearly straight down.
+  const facing = (f: PatchedFixture, look: { pan?: number; tilt?: number }, mover: boolean) => {
+    if (!mover || edit) return turnNow(f);
+    const aim = dmxToAim(f.mount, { pan: look.pan ?? 0.5, tilt: look.tilt ?? 0.5 });
+    return Math.abs(aim.tilt) < 8 ? turnNow(f) : beamYaw(aim);
+  };
 
   const move = (e: RPE) => {
     if (!drag) return;
@@ -347,7 +355,7 @@ export function PlanView({
             <div key={f.id} className="lx-pfx-wrap" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>
               <button
                 className={`lx-pfx lx-pk-${k}${sel ? " sel" : ""}${mode !== "edit" && programmer[f.id] ? " inlook" : ""}`}
-                style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${-turnNow(f)}deg` }}
+                style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${-facing(f, look, mover)}deg` }}
                 aria-pressed={sel}
                 aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ""}`}
                 title={`${f.name} · ${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`}

@@ -9,7 +9,7 @@
 
 import type { FixtureValues } from "./dmx";
 import { EFFECTS, newEffect, type EffectKind, type LookEffect } from "./effects";
-import { aimToDmx } from "./aim";
+import { aimToDmx, wrapDeg } from "./aim";
 import { CATEGORIES, stageBounds, type LookCategory, type Show, type Trigger } from "./show";
 import type { FixtureKind, FixtureMode, PatchedFixture } from "./types";
 
@@ -50,6 +50,21 @@ export function songRule(sections: string[]): string {
     "Section looks set plays_on.slide_group to the section name as written here and plays_on.song to the song's exact title. Name them like 'Way Maker, Chorus'. " +
     "Same colour throughout: verses gentler, choruses fuller, the bridge the most movement. Front light on the people in every one."
   );
+}
+
+/** Whether a light hangs or stands out in the room, in front of the stage. */
+function outInRoom(f: PatchedFixture, show: Show): boolean {
+  return !!f.plan && f.plan.y > stageBounds(show.room).front + 0.03;
+}
+
+/** A drafted light's yaw. Across 0 means "where this light is for": into
+ *  the room for a light over the stage, back at the stage for one out in the
+ *  room. Taken as "into the room" for every light, the drafts pointed the
+ *  movers out front at the congregation (Cornerstone, 2026-12-03). Left and
+ *  right stay as the room sees them. */
+export function draftYaw(across: number, outFront: boolean): number {
+  const a = Math.max(-170, Math.min(170, across));
+  return outFront ? wrapDeg(180 - a) : a;
 }
 
 /** Where a light is, in words a designer uses. */
@@ -199,7 +214,7 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { 
           const aim = show.aims.find((a) => norm(a.name) === norm(l.point as string));
           if (aim?.positions[id]) v.aim = aim.id;
         } else {
-          Object.assign(v, aimToDmx(f.mount, { yaw: Math.max(-170, Math.min(170, l.point.across)), tilt: Math.max(0, Math.min(120, l.point.out)) }));
+          Object.assign(v, aimToDmx(f.mount, { yaw: draftYaw(l.point.across, outInRoom(f, show)), tilt: Math.max(0, Math.min(120, l.point.out)) }));
         }
       }
       values[id] = v;
@@ -275,7 +290,7 @@ const lookSchema = {
             description: "Moving lights only: an aim point name, or angles.",
             anyOf: [
               { type: "string" },
-              { type: "object", properties: { across: { type: "number", description: "-90 left to 90 right, as the room sees it; 180 is the back wall" }, out: { type: "number", description: "0 straight down to 110 well out into the room" } }, required: ["across", "out"] },
+              { type: "object", properties: { across: { type: "number", description: "-90 left to 90 right, as the room sees it. 0 is the way the light is for: into the room for a light over the stage, back at the stage for a light out in the room." }, out: { type: "number", description: "0 straight down to 110 well out" } }, required: ["across", "out"] },
             ],
           },
         },
@@ -321,7 +336,7 @@ export const DESIGNER_SYSTEM = `You light church services with the rig described
 - A song keeps one colour (or one colour with one accent) all the way through. Its parts change brightness, focus, movement and effects, not the colour.
 - Keep the house lights low during worship and up for walk in, announcements and dismissal.
 - Colour on the stage wash and the back lights; keep front light white or warm.
-- Moving lights: point them with across and out angles, or an aim point by name.
+- Moving lights: point them with across and out angles, or an aim point by name. Lights out in the room are there to light the stage: across 0 points them back at it.
 - Effects sparingly; slow ones (pulse, sweep, rainbow) for worship. Strobe and lightning only when asked.
 - Fades: 2 to 5 seconds, longer for quiet moments.`;
 

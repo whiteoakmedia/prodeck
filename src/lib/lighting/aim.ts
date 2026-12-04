@@ -65,6 +65,23 @@ export function dmxToAim(mount: Partial<Mount> | undefined, d: { pan: number; ti
   return { yaw, tilt: ((d.tilt - 0.5) * m.tiltRange) / tiltSign };
 }
 
+/** Which way a beam goes across the room, seen from above, in yaw degrees.
+ *  A negative tilt throws it the other way. */
+export function beamYaw(a: { yaw: number; tilt: number }): number {
+  return wrapDeg(a.tilt < 0 ? a.yaw + 180 : a.yaw);
+}
+
+/** The Stage view's CSS rotation for a beam, seen from the room. The beam is
+ *  drawn hanging from its light (standing up from it for a floor light) and
+ *  CSS turns clockwise, so a beam going to the room's right has to turn
+ *  anticlockwise when it hangs. Drawn the other way, every mover's beam in
+ *  the Stage view went the opposite way to the room plan and the real light
+ *  (2026-12-03). A beam aimed at the back wall shows straight. */
+export function stageBeamAngle(a: { yaw: number; tilt: number }, floor: boolean): number {
+  const lean = 65 * Math.sin((beamYaw(a) * Math.PI) / 180);
+  return floor ? 180 + lean : -lean;
+}
+
 /** The Move buttons, as angles for light `i` of `n`, left to right. */
 export const MOVE_PRESETS: { name: string; at: (i: number, n: number) => { yaw: number; tilt: number } }[] = [
   { name: "Straight down", at: () => ({ yaw: 0, tilt: 0 }) },

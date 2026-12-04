@@ -8,7 +8,7 @@ import { kindOf, modeOf, moves, useLighting } from "../../lightingStore";
 import { lookFromFrame } from "../../lib/lighting/dmx";
 import { ROW_Y, frontOf } from "../../lib/lighting/show";
 import { onFloor } from "./PlanView";
-import { dmxToAim, mountOf } from "../../lib/lighting/aim";
+import { dmxToAim, mountOf, stageBeamAngle } from "../../lib/lighting/aim";
 
 export function StageView({ mode, height = 500, children, frame: frameIn }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode; /** Draw this instead of what's going out (Build's Preview only). */ frame?: number[] | null }) {
   const { show, snapshot, selected, setSelected, watchOutput, programmer } = useLighting();
@@ -44,9 +44,8 @@ export function StageView({ mode, height = 500, children, frame: frameIn }: { mo
         // yaw, and shorter the further it points out into the room.
         const aim = mover ? dmxToAim(f.mount, { pan: look.pan ?? 0.5, tilt: look.tilt ?? 0.5 }) : null;
         const up = mover && mountOf(f.mount).hang === "floor";
-        const yaw = aim ? Math.max(-70, Math.min(70, aim.yaw * 0.75)) : 0;
         const tiltRad = aim ? (Math.min(Math.abs(aim.tilt), 120) * Math.PI) / 180 : 0;
-        const angle = mover ? (up ? 180 - yaw : yaw) : 0;
+        const angle = aim ? stageBeamAngle(aim, up) : 0;
         const len = mover ? Math.max(60, 140 + 260 * Math.max(0, Math.cos(tiltRad))) : kind === "spot" ? 90 : 200;
         return (
           <span

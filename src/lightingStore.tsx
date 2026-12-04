@@ -1033,17 +1033,42 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     let busy = false;
     let pending: { cols: RGB[]; n: number } | null = null;
     let current: RGB[] = [];
+    // When a picture last came, and when we last asked NDI for the source.
+    // The receiver gives up if the source isn't on the network when it
+    // starts (a renamed NDI output, or ProPresenter restarting), and this
+    // used to sit on "Looking for the screens" for good.
+    let lastFrame = Date.now();
+    let asked = 0;
+    // Asked again only once the receiver itself has gone (its port stops
+    // answering): asking a live one adds a viewer that's never stopped.
+    let gone = false;
     setScreenStatus({ status: "waiting", error: "" });
-    ndiStart(source)
-      .then((p) => {
-        port = p;
-      })
-      .catch((e) => alive && setScreenStatus({ status: "error", error: String(e) }));
+    const ask = () => {
+      asked = Date.now();
+      ndiStart(source)
+        .then((p) => {
+          port = p;
+          gone = false;
+        })
+        .catch((e) => alive && setScreenStatus({ status: "error", error: String(e) }));
+    };
+    ask();
     const iv = setInterval(async () => {
-      if (!port || busy) return;
+      if (busy) return;
+      const quiet = Date.now() - lastFrame;
+      if (quiet > 8000) {
+        setScreenStatus((st) =>
+          st.status === "error" && st.error.startsWith("Can't find") ? st : { status: "error", error: `Can't find the screen "${source}" on the network. Check ProPresenter's NDI output is on, or pick the screen again in Setup, Connections.` },
+        );
+        if ((gone || !port) && Date.now() - asked > 10_000) ask();
+      }
+      if (!port) return;
       busy = true;
       try {
-        const r = await fetch(`http://127.0.0.1:${port}/frame.jpg`, { cache: "no-store" });
+        const r = await fetch(`http://127.0.0.1:${port}/frame.jpg`, { cache: "no-store" }).catch((e) => {
+          gone = true;
+          throw e;
+        });
         if (!r.ok) throw new Error("no picture yet");
         const bmp = await createImageBitmap(await r.blob(), { resizeWidth: 48, resizeHeight: 27 });
         const c = new OffscreenCanvas(48, 27);
@@ -1052,6 +1077,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         ctx.drawImage(bmp, 0, 0);
         const cols = screenColours(ctx.getImageData(0, 0, 48, 27).data, 48, 27);
         if (!alive) return;
+        lastFrame = Date.now();
         setScreenStatus((st) => (st.status === "ok" ? st : { status: "ok", error: "" }));
         // A new colour has to hold for two looks in a row: slide
         // transitions and flashes don't move the stage. Going back to the

@@ -98,3 +98,33 @@ describe("the round Point pad", () => {
     near(back.y, -0.5);
   });
 });
+
+import { beamYaw, stageBeamAngle } from "../lib/lighting/aim";
+import { draftYaw } from "../lib/lighting/designer";
+
+describe("beams drawn the way they go", () => {
+  it("leans a beam toward the side of the room it points at, in the Stage view", () => {
+    // Hanging: CSS turns clockwise, so a beam to the room's right turns anticlockwise.
+    expect(stageBeamAngle({ yaw: 55, tilt: 54 }, false)).toBeLessThan(0);
+    expect(stageBeamAngle({ yaw: -55, tilt: 54 }, false)).toBeGreaterThan(0);
+    // Standing on the floor the beam starts pointing up (180), and leans the same way.
+    expect(stageBeamAngle({ yaw: 55, tilt: 30 }, true)).toBeGreaterThan(180);
+    // A negative tilt throws the beam the other way.
+    expect(stageBeamAngle({ yaw: 55, tilt: -30 }, false)).toBeGreaterThan(0);
+    // Straight at the back wall shows straight.
+    expect(Math.abs(stageBeamAngle({ yaw: 180, tilt: 40 }, false))).toBeLessThan(1e-9);
+  });
+
+  it("knows which way a beam goes across the room", () => {
+    expect(beamYaw({ yaw: 30, tilt: 20 })).toBe(30);
+    expect(beamYaw({ yaw: 30, tilt: -20 })).toBe(-150);
+  });
+
+  it("points drafted lights out in the room back at the stage", () => {
+    expect(draftYaw(0, false)).toBe(0);
+    expect(draftYaw(0, true)).toBe(180);
+    // Right stays right as the room sees it: back toward the stage, leaning right.
+    expect(draftYaw(30, true)).toBe(150);
+    expect(draftYaw(-30, true)).toBe(-150);
+  });
+});
