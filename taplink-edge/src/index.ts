@@ -10,9 +10,16 @@ export interface Env {
   TAP_STATE: DurableObjectNamespace;
   TAPLINK_TOKEN: string; // bearer token for /api/* writes and reads
   ADMIN_KEY: string; // long random path segment for the phone admin page
+  // Where a tap goes when the state object can't answer at all (a Worker
+  // secret, so no church's link lives in the repo). Optional.
+  FALLBACK_URL?: string;
 }
 
-const VERSION = "0.3.0";
+// The last place a tap was sent, kept by this Worker instance so a tap still
+// lands somewhere sensible if the state object can't answer.
+let lastDest: string | null = null;
+
+const VERSION = "0.3.1";
 const TAP_RETENTION_DAYS = 90;
 
 // A keyword maps to either a bare URL (uses the global ttl_minutes) or
@@ -68,7 +75,24 @@ export default {
       return json({ ok: true, version: VERSION });
     }
     const id = env.TAP_STATE.idFromName("singleton");
-    return env.TAP_STATE.get(id).fetch(req);
+    const isTap = (url.pathname === "/" || url.pathname === "/now") && (req.method === "GET" || req.method === "HEAD");
+    try {
+      const res = await env.TAP_STATE.get(id).fetch(req);
+      if (isTap && res.status === 302) lastDest = res.headers.get("Location");
+      return res;
+    } catch (e) {
+      // Cloudflare refuses the state object when the account's daily allowance
+      // runs out (Dec 2026). A phone at a disc still has to land somewhere.
+      console.warn("state object unavailable:", String(e));
+      const to = lastDest ?? (isHttpUrl(env.FALLBACK_URL) ? env.FALLBACK_URL! : null);
+      if (isTap && to) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: to, "Cache-Control": "no-store, no-cache, must-revalidate" },
+        });
+      }
+      return json({ error: "TapLink is unavailable right now. Try again in a minute." }, 503);
+    }
   },
 };
 
@@ -81,12 +105,18 @@ export class TapState {
     this.storage = ctx.storage;
     this.sql = ctx.storage.sql;
     this.env = env;
-    this.sql.exec(
-      "CREATE TABLE IF NOT EXISTS taps (ts INTEGER NOT NULL, state TEXT NOT NULL)",
-    );
-    // Who tapped in the last minute (salted hashes, see count.ts), so one
-    // phone's double hit counts once.
-    this.sql.exec("CREATE TABLE IF NOT EXISTS recent (k TEXT PRIMARY KEY, ts INTEGER NOT NULL)");
+    // Even "IF NOT EXISTS" counts as a write, and a constructor that throws
+    // takes every tap down with it; the tables exist after the first run.
+    try {
+      this.sql.exec(
+        "CREATE TABLE IF NOT EXISTS taps (ts INTEGER NOT NULL, state TEXT NOT NULL)",
+      );
+      // Who tapped in the last minute (salted hashes, see count.ts), so one
+      // phone's double hit counts once.
+      this.sql.exec("CREATE TABLE IF NOT EXISTS recent (k TEXT PRIMARY KEY, ts INTEGER NOT NULL)");
+    } catch (e) {
+      console.warn("tables not checked:", String(e));
+    }
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -129,18 +159,25 @@ export class TapState {
     const st = await this.liveState(cfg);
     const dest = (st && kwUrl(cfg, st.state)) || cfg.default;
     const now = Date.now();
-    // Everyone is sent on; only real, first taps are counted.
-    if (isRealTap(req.method, req.headers)) {
-      const k = await tapperKey(req.headers.get("cf-connecting-ip") ?? "", req.headers.get("user-agent") ?? "", now);
-      const seen = this.sql.exec("SELECT ts FROM recent WHERE k = ?", k).toArray()[0] as { ts: number } | undefined;
-      if (!seen || now - Number(seen.ts) >= SAME_TAP_MS) {
-        this.sql.exec("INSERT INTO taps (ts, state) VALUES (?, ?)", now, st?.state ?? "default");
+    // Counting never stands between a phone and its link: when Cloudflare
+    // refuses writes (the account's daily allowance ran out, Dec 2026) the
+    // tap still goes through, just uncounted.
+    try {
+      // Everyone is sent on; only real, first taps are counted.
+      if (isRealTap(req.method, req.headers)) {
+        const k = await tapperKey(req.headers.get("cf-connecting-ip") ?? "", req.headers.get("user-agent") ?? "", now);
+        const seen = this.sql.exec("SELECT ts FROM recent WHERE k = ?", k).toArray()[0] as { ts: number } | undefined;
+        if (!seen || now - Number(seen.ts) >= SAME_TAP_MS) {
+          this.sql.exec("INSERT INTO taps (ts, state) VALUES (?, ?)", now, st?.state ?? "default");
+        }
+        this.sql.exec("INSERT OR REPLACE INTO recent (k, ts) VALUES (?, ?)", k, now);
+        this.sql.exec("DELETE FROM recent WHERE ts < ?", now - SAME_TAP_MS);
       }
-      this.sql.exec("INSERT OR REPLACE INTO recent (k, ts) VALUES (?, ?)", k, now);
-      this.sql.exec("DELETE FROM recent WHERE ts < ?", now - SAME_TAP_MS);
+      // Cheap opportunistic pruning; table stays tiny at church-tap volumes.
+      this.sql.exec("DELETE FROM taps WHERE ts < ?", now - TAP_RETENTION_DAYS * 86400_000);
+    } catch (e) {
+      console.warn("tap not counted:", String(e));
     }
-    // Cheap opportunistic pruning; table stays tiny at church-tap volumes.
-    this.sql.exec("DELETE FROM taps WHERE ts < ?", now - TAP_RETENTION_DAYS * 86400_000);
     return new Response(null, {
       status: 302,
       headers: {
@@ -160,7 +197,13 @@ export class TapState {
     const unknown = kwUrl(cfg, st.state) === null;
     const expired = Date.now() - st.setAt > kwTtl(cfg, st.state) * 60_000;
     if (expired || unknown) {
-      await this.storage.delete("state");
+      // Reads still work when writes are refused; the lapsed state just
+      // stays stored until a later read can clear it.
+      try {
+        await this.storage.delete("state");
+      } catch {
+        /* writes refused for now */
+      }
       return null;
     }
     return st;

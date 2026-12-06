@@ -48,6 +48,9 @@ export interface Env {
 
 // ------------------------------------------------------------------ shapes
 
+/** When the booth last sent its copy, and the church's name. */
+type Meta = { sentMs: number; church: { name: string } };
+
 /** What the booth pushes (src-tauri/src/crewcloud.rs `snapshot`). */
 export interface Copy {
   sentMs: number;
@@ -126,6 +129,13 @@ const JOIN_TTL_MS = 7 * 24 * 3600 * 1000;
 const TICK_CAP = 500;
 const TICK_TTL_MS = 24 * 3600 * 1000;
 const MAX_SYNC_BYTES = 2 * 1024 * 1024;
+/**
+ * The booth's copy time is saved at most this often when nothing else in its
+ * copy changed. Every row written counts against the Cloudflare account's
+ * daily allowance, which every Worker on it shares: when the booth's syncs
+ * used it up, TapLink's discs stopped working too.
+ */
+const META_SAVE_MS = 5 * 60 * 1000;
 const MAX_RELAY_BODY = 1024 * 1024;
 /** Re-check the booth's secret with the name service this often. */
 const OWNER_RECHECK_MS = 3600 * 1000;
@@ -176,6 +186,8 @@ export class Church extends DurableObject<Env> {
   /** ip → wrong token hashes with when each was first tried. */
   private wrong = new Map<string, Map<string, number>>();
   private lastPushMs = 0;
+  /** The booth's latest copy time; saved to storage only now and then (META_SAVE_MS). */
+  private metaNow: Meta | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -198,8 +210,16 @@ export class Church extends DurableObject<Env> {
     const r = this.sql.exec("SELECT v FROM kv WHERE k = ?", k).toArray()[0];
     return r ? (JSON.parse(String(r.v)) as T) : null;
   }
+  /** Writes only when the value changed (see META_SAVE_MS for why that matters). */
   private put(k: string, v: unknown) {
-    this.sql.exec("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", k, JSON.stringify(v));
+    const s = JSON.stringify(v);
+    const cur = this.sql.exec("SELECT v FROM kv WHERE k = ?", k).toArray()[0];
+    if (cur && String(cur.v) === s) return;
+    this.sql.exec("INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)", k, s);
+  }
+
+  private meta(): Meta | null {
+    return this.metaNow ?? this.get<Meta>("meta");
   }
 
   /** Everything a church left here: used when the name changes hands. */
@@ -208,6 +228,7 @@ export class Church extends DurableObject<Env> {
     this.sql.exec("DELETE FROM messages");
     this.sql.exec("DELETE FROM ticks");
     this.tierCache.clear();
+    this.metaNow = null;
   }
 
   // ---------------------------------------------------------------- the booth
@@ -511,7 +532,7 @@ export class Church extends DurableObject<Env> {
 
   /** The week as the booth last sent it: crew-edge's /edge/plan shape plus the copy's extras. */
   private planView(tier: Tier) {
-    const meta = this.get<{ sentMs: number; church: { name: string } }>("meta");
+    const meta = this.meta();
     const plan = this.get<Record<string, unknown>>("plan");
     const lists = this.overlayTicks(this.get<Checklist[]>("checklists") ?? []).filter(
       // Admin lists are for whoever has the admin password, same as on the booth.
@@ -602,13 +623,13 @@ export class Church extends DurableObject<Env> {
 
     if (path === "/status" && req.method === "GET") {
       // Nothing secret: whether the booth is linked and when it last sent a copy.
-      const meta = this.get<{ sentMs: number }>("meta");
+      const meta = this.meta();
       return json({ ok: true, boothOnline: !!this.link(), sentMs: meta?.sentMs ?? 0 });
     }
     if (!tier) return json({ error: "sign in to ProDeck first" }, 401);
 
     if (path === "/plan" && req.method === "GET") {
-      if (!this.get("meta")) return json({ error: "The booth hasn't sent anything yet." }, 404);
+      if (!this.meta()) return json({ error: "The booth hasn't sent anything yet." }, 404);
       return json(this.planView(tier), 200, { "cache-control": "no-store" });
     }
 
@@ -731,10 +752,15 @@ export class Church extends DurableObject<Env> {
     } catch {
       return json({ ok: false, error: "That copy wasn't readable." }, 400);
     }
-    this.put("meta", {
+    const meta: Meta = {
       sentMs: Number(b.sentMs) || Date.now(),
       church: { name: String(b.church?.name ?? "").slice(0, 80) },
-    });
+    };
+    const saved = this.get<Meta>("meta");
+    this.metaNow = meta;
+    if (!saved || saved.church?.name !== meta.church.name || Math.abs(meta.sentMs - saved.sentMs) >= META_SAVE_MS) {
+      this.put("meta", meta);
+    }
     if (b.plan !== undefined) this.put("plan", b.plan && typeof b.plan === "object" ? b.plan : null);
     if (Array.isArray(b.checklists)) this.put("checklists", b.checklists.filter((l) => l && Array.isArray(l.items)));
     if (Array.isArray(b.crew)) {
@@ -756,8 +782,25 @@ export class Church extends DurableObject<Env> {
       this.tierCache.clear();
     }
 
-    // Chat: mirror the booth's ring up (deduped on booth id + time).
-    for (const m of Array.isArray(b.msgs) ? b.msgs.slice(0, 200) : []) {
+    // Chat: mirror the booth's ring up (deduped on booth id + time). The booth
+    // resends its last messages every time, and even an insert that's ignored
+    // counts as a row written, so the ones already here are skipped first.
+    const incoming = Array.isArray(b.msgs) ? b.msgs.slice(0, 200) : [];
+    const ids = incoming.map((m) => Number(m.id) || 0);
+    const have = new Set(
+      ids.length
+        ? this.sql
+            .exec(
+              "SELECT bid, bts FROM messages WHERE origin = 'booth' AND bid BETWEEN ? AND ?",
+              Math.min(...ids),
+              Math.max(...ids),
+            )
+            .toArray()
+            .map((r) => `${r.bid}:${r.bts}`)
+        : [],
+    );
+    for (const m of incoming) {
+      if (have.has(`${Number(m.id) || 0}:${Number(m.ts) || 0}`)) continue;
       const from = String(m.from ?? "").slice(0, MAX_FROM);
       const t = String(m.text ?? "").slice(0, MAX_TEXT);
       if (!from || !t) continue;

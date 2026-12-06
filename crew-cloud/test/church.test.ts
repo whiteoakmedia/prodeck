@@ -1,4 +1,4 @@
-import { SELF } from "cloudflare:test";
+import { env, runInDurableObject, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { verifier } from "../src/util";
 import { LINK_STALE_MS, SEEN_SAVE_MS, shouldSaveSeen } from "../src/church";
@@ -112,6 +112,49 @@ describe("the booth", () => {
     // The old church's password and copy are gone.
     expect((await plan("grace", "crew-pw")).status).toBe(401);
     expect(((await r.json()) as any).edgeMsgs).toEqual([]);
+  });
+});
+describe("the booth's syncs stay cheap", () => {
+  // Every row written counts against the Cloudflare account's daily
+  // allowance, shared with TapLink: a sync that changes nothing writes nothing.
+  async function rowsWritten(name: string, body: unknown) {
+    const stub = (env as any).CHURCH.get((env as any).CHURCH.idFromName(name));
+    await runInDurableObject(stub, (inst: any) => {
+      if (!inst.__orig) inst.__orig = inst.sql.exec.bind(inst.sql);
+      inst.__cursors = [];
+      inst.sql.exec = (q: string, ...a: unknown[]) => {
+        const c = inst.__orig(q, ...a);
+        inst.__cursors.push(c);
+        return c;
+      };
+    });
+    expect((await sync(name, body)).status).toBe(200);
+    return runInDurableObject(stub, (inst: any) => inst.__cursors.reduce((n: number, c: any) => n + c.rowsWritten, 0) as number);
+  }
+  const msgs = Array.from({ length: 50 }, (_, i) => ({ id: i + 1, from: "Booth", text: `note ${i}`, channel: "team", ts: 1000 + i }));
+
+  it("writes nothing when the copy is the same apart from its time", async () => {
+    const first = await copy({ msgs });
+    expect(await rowsWritten("cheap", first)).toBeGreaterThan(50);
+    expect(await rowsWritten("cheap", { ...first, sentMs: first.sentMs + 60_000 })).toBe(0);
+    // Phones still see the latest copy time.
+    const j = (await (await plan("cheap", "crew-pw")).json()) as any;
+    expect(j.sentMs).toBe(first.sentMs + 60_000);
+  });
+
+  it("writes only what's new", async () => {
+    const first = await copy({ msgs });
+    await rowsWritten("cheap2", first);
+    const next = [...msgs.slice(1), { id: 51, from: "Booth", text: "new", channel: "team", ts: 2000 }];
+    const n = await rowsWritten("cheap2", { ...first, msgs: next });
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(5);
+  });
+
+  it("still saves the copy time now and then", async () => {
+    const first = await copy();
+    await rowsWritten("cheap3", first);
+    expect(await rowsWritten("cheap3", { ...first, sentMs: first.sentMs + 6 * 60_000 })).toBeGreaterThan(0);
   });
 });
 
