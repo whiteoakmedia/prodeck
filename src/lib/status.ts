@@ -16,6 +16,18 @@ export function activePresentation(status: PpStatus): SlideRef {
   };
 }
 
+/** The deck on the announcements layer (where pre-service loops run). */
+export function activeAnnouncementDeck(status: PpStatus): SlideRef {
+  const p = (status.activeAnnouncement as Json | null)?.announcement;
+  return { uuid: p?.id?.uuid ?? null, name: p?.id?.name ?? null, index: null };
+}
+
+/** The announcements layer's slide, or null when nothing is up there. */
+export function announcementSlideIndex(status: PpStatus): number | null {
+  const ai = (status.announcementIndex as Json | null)?.announcement_index;
+  return typeof ai?.index === "number" ? ai.index : null;
+}
+
 export function currentSlideIndex(status: PpStatus): number | null {
   const idx = (status.slideIndex as Json | null)?.presentation_index?.index;
   return typeof idx === "number" ? idx : null;

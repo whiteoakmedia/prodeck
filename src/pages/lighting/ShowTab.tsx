@@ -113,10 +113,19 @@ export function ShowTab() {
   const place = (slide: number, lookId: string) => {
     if (!item || !slides || !canEdit) return;
     const text = slides[slide]?.text;
+    const { groupId, inGroup } = slides[slide] ?? {};
     L.updateShow(
       (s) => {
         const old = cueOnSlide(s.slideCues, item.name, item.presUuid, slide, slides);
-        const cue: SlideCue = { id: `cue${Date.now()}${slide}`, presentation: item.name, ...(item.presUuid ? { presUuid: item.presUuid } : {}), slide, ...(text ? { text } : {}), lookId };
+        const cue: SlideCue = {
+          id: `cue${Date.now()}${slide}`,
+          presentation: item.name,
+          ...(item.presUuid ? { presUuid: item.presUuid } : {}),
+          slide,
+          ...(text ? { text } : {}),
+          ...(groupId ? { groupId, inGroup } : {}),
+          lookId,
+        };
         return { ...s, slideCues: [...s.slideCues.filter((c) => c.id !== old?.id), cue] };
       },
       "placing a look on a slide",

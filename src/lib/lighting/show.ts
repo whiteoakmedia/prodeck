@@ -112,14 +112,30 @@ export interface SlideCue {
   presUuid?: string;
   slide: number;
   text?: string;
+  /** The slide's group in ProPresenter and its place in that group. A file
+   *  can be in the playlist twice in different arrangements (a sermon's
+   *  Beginning and Ending): slide 2 of each is a different slide, but the
+   *  group says which one this is. Cues from before this have none. */
+  groupId?: string;
+  inGroup?: number;
   lookId: string;
 }
+type CueSlide = { text: string; groupId?: string; inGroup?: number };
+/** Whether a cue is on this slide: by its group when both sides know it,
+ *  otherwise by number (and words). */
+export function cueIsOn(c: SlideCue, slide: number, slides: CueSlide[]): boolean {
+  const here = slides[slide];
+  if (c.groupId && here?.groupId) return here.groupId === c.groupId && here.inGroup === c.inGroup;
+  return sameSlide(c.slide, c.text, slide, slides);
+}
 const sameFile = (c: SlideCue, name: string, uuid: string | null | undefined) => (!!uuid && c.presUuid === uuid) || c.presentation.trim() === name.trim();
-export function cueOnSlide(cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { text: string }[]): SlideCue | null {
-  return cues.find((c) => sameFile(c, name, uuid) && sameSlide(c.slide, c.text, slide, slides)) ?? null;
+export function cueOnSlide(cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: CueSlide[]): SlideCue | null {
+  const mine = cues.filter((c) => sameFile(c, name, uuid) && cueIsOn(c, slide, slides));
+  // A cue made for this exact slide beats an older one that only knows its number.
+  return mine.find((c) => c.groupId) ?? mine[0] ?? null;
 }
 /** Where each cue in a file sits now, by slide number. */
-export function cuesInFile(cues: SlideCue[], name: string, uuid: string | null | undefined, slides: { text: string }[]): Map<number, SlideCue> {
+export function cuesInFile(cues: SlideCue[], name: string, uuid: string | null | undefined, slides: CueSlide[]): Map<number, SlideCue> {
   const out = new Map<number, SlideCue>();
   slides.forEach((_, i) => {
     const c = cueOnSlide(cues, name, uuid, i, slides);
@@ -137,21 +153,55 @@ export function itemLook(looks: Look[], name: string): Look | null {
   return pco.find((l) => title(l).trim().toLowerCase() === name.trim().toLowerCase()) ?? pco.find((l) => sameSong(name, title(l))) ?? null;
 }
 
-/** A look that belongs to this exact slide: its notes, a look dropped on it,
- *  a slide link, or a look made for its section. Not the song's own look,
- *  which is a fallback. When Planning Center moves on to an item that
- *  ProPresenter is already showing, a slide with one of these keeps it. */
-export function slideOwnLook(looks: Look[], cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { group: string; text: string; notes?: string }[]): Look | null {
-  const sl = slides[slide];
-  if (!sl) return null;
-  const asked = lightsCue(sl.notes);
+/** A look someone put on this exact slide: its notes ("lights: Sermon"), a
+ *  look dropped on it in the Show tab, or a slide link. Not a section's. */
+export function slideCueLook(looks: Look[], cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { text: string; notes?: string; groupId?: string; inGroup?: number }[]): Look | null {
+  const asked = lightsCue(slides[slide]?.notes);
   const byNotes = asked ? lookNamed(looks, asked) : null;
   if (byNotes) return byNotes;
   const cue = cueOnSlide(cues, name, uuid, slide, slides);
   const byCue = cue ? looks.find((l) => l.id === cue.lookId) ?? null : null;
   if (byCue) return byCue;
-  const byLink = looks.find((l) => l.trigger.kind === "pro" && onLinkedSlide(l.trigger, name, slide, slides));
-  if (byLink) return byLink;
+  return looks.find((l) => l.trigger.kind === "pro" && onLinkedSlide(l.trigger, name, slide, slides)) ?? null;
+}
+
+/** The look to play when Planning Center's live item becomes `title`, or
+ *  null to leave the stage as it is. Its linked look plays, unless the look
+ *  on stage came from a slide in a file of this same item (`hold`: Sermon
+ *  Lights put on the sermon's title slide keeps going when the Sermon item
+ *  comes live), or ProPresenter is on this item already, on a slide with a
+ *  look of its own. */
+export function itemLookToPlay(
+  looks: Look[],
+  cues: SlideCue[],
+  title: string | null,
+  currentId: string | null,
+  hold: { file: string; lookId: string } | null,
+  pro: { proName: string | null; proUuid: string | null; proSlide: number | null; slides: { group: string; text: string; notes?: string; groupId?: string; inGroup?: number }[] },
+): Look | null {
+  if (!title) return null;
+  const l = looks.find((x) => x.trigger.kind === "pco" && x.trigger.title.toLowerCase() === title.toLowerCase());
+  if (!l) return null;
+  if (hold && hold.lookId === currentId && sameSong(hold.file, title)) return null;
+  if (pro.proName && pro.proSlide !== null && sameSong(pro.proName, title) && slideOwnLook(looks, cues, pro.proName, pro.proUuid, pro.proSlide, pro.slides)) return null;
+  return l;
+}
+
+/** Whether a look put on a slide of the announcements layer may play: when
+ *  the slides layer is empty, or the announcements deck went up after the
+ *  slides layer last moved. A loop left running under the service never
+ *  pulls the lights away from it. */
+export const announcementLeads = (proSlide: number | null, deckUpAt: number, slidesMovedAt: number) => proSlide === null || deckUpAt >= slidesMovedAt;
+
+/** A look that belongs to this exact slide: its notes, a look dropped on it,
+ *  a slide link, or a look made for its section. Not the song's own look,
+ *  which is a fallback. When Planning Center moves on to an item that
+ *  ProPresenter is already showing, a slide with one of these keeps it. */
+export function slideOwnLook(looks: Look[], cues: SlideCue[], name: string, uuid: string | null | undefined, slide: number, slides: { group: string; text: string; notes?: string; groupId?: string; inGroup?: number }[]): Look | null {
+  const sl = slides[slide];
+  if (!sl) return null;
+  const put = slideCueLook(looks, cues, name, uuid, slide, slides);
+  if (put) return put;
   const g = lookForGroup(looks, name, sl.group);
   return g && g.trigger.kind === "group" ? g : null;
 }

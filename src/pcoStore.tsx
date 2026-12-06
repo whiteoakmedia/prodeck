@@ -689,6 +689,10 @@ interface PcoStore {
   setAutoAdvance: (on: boolean) => void;
   setFollowPro: (on: boolean) => void;
   goToItem: (itemId: string) => Promise<void>;
+  /** "Follow ProPresenter" is stepping Planning Center Live toward an item
+   *  right now. The live item passes through everything in between, so
+   *  anything that acts on the live item (lighting) waits for where it lands. */
+  catchingUp: boolean;
   loadLibrary: () => Promise<void>;
   triggerPresentation: (uuid: string, force?: boolean) => void;
   saveCredentials: (appId: string, secret: string) => Promise<void>;
@@ -789,6 +793,8 @@ export function PcoProvider({ children }: { children: ReactNode }) {
   const [library, setLibrary] = useState<{ uuid: string; name: string }[]>([]);
   const lastAdvanced = useRef<string | null>(null);
   const advancing = useRef(false);
+  const [catchingUp, setCatchingUp] = useState(false);
+  const catchUpEnd = useRef<ReturnType<typeof setTimeout> | null>(null);
   const libLoading = useRef(false);
   // UUID of the presentation ProPresenter currently has live (tracked off the
   // pp:status stream via a ref so it never forces a re-render of this provider).
@@ -1552,6 +1558,8 @@ export function PcoProvider({ children }: { children: ReactNode }) {
     const targetSeq = seqOf(itemId);
     if (targetSeq == null) return;
     advancing.current = true;
+    if (catchUpEnd.current) clearTimeout(catchUpEnd.current);
+    setCatchingUp(true);
     suppressItem.current = itemId; // mark this as a Follow-driven change
     let prevCur: string | null | undefined = undefined;
     let stuck = 0;
@@ -1632,6 +1640,9 @@ export function PcoProvider({ children }: { children: ReactNode }) {
         suppressItem.current = null;
       }
       advancing.current = false;
+      // A poll that left during the walk can still bring an item it passed:
+      // stay "catching up" until the next poll has had time to land.
+      catchUpEnd.current = setTimeout(() => setCatchingUp(false), 2000);
     }
   }
 
@@ -2069,6 +2080,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
     setAutoAdvance,
     setFollowPro,
     goToItem,
+    catchingUp,
     loadLibrary,
     triggerPresentation,
     saveCredentials,

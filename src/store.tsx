@@ -34,6 +34,8 @@ export interface PpStatus {
   /** Announcements layer's active deck — a separate slide state in PP
    *  (pre-service loops live there). Streamed since 0.1.76. */
   activeAnnouncement: Json | null;
+  /** Where the announcements layer is in that deck (its own slide index). */
+  announcementIndex: Json | null;
   currentTimers: Json | null;
   currentLook: Json | null;
   stageMessage: Json | null;
@@ -54,6 +56,7 @@ const emptyStatus: PpStatus = {
   slideIndex: null,
   activePresentation: null,
   activeAnnouncement: null,
+  announcementIndex: null,
   currentTimers: null,
   currentLook: null,
   stageMessage: null,
@@ -269,6 +272,8 @@ export function ProDeckProvider({ children }: { children: ReactNode }) {
             return { ...prev, activePresentation: data };
           case "active_announcement":
             return { ...prev, activeAnnouncement: data };
+          case "announcement_slide_index":
+            return { ...prev, announcementIndex: data };
           case "current_timers":
             return { ...prev, currentTimers: data };
           case "current_look":

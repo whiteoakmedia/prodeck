@@ -1248,6 +1248,9 @@ If ProDeck restarts, it comes back on the look that was on.
 - Looks drafted for a song already play on its sections (Verse, Chorus and so on); they show in grey where they start. A look you drop on a slide wins over them, and the next section's look takes over when that section starts.
 - A slide whose notes say **lights:** with a look's name shows that look and **notes**; it wins over a dropped look. A look linked to a slide in Build shows **linked**.
 - Dropped looks follow the slide's words, so adding slides before it is fine, and they still work if the file is renamed. Deleting a look takes it off its slides.
+- A file that's in the playlist twice, like a sermon's Beginning and its Ending, keeps each one's looks apart. A look dropped on the Beginning doesn't play on the Ending. Looks dropped before December 2026 don't know which one they're on: drop them again to fix that.
+- A look dropped on a slide stays on when Planning Center moves to that file's item. Sermon Lights on the sermon's first slide isn't replaced by the Sermon item's own look.
+- Decks on ProPresenter's announcements layer, like a pre-service or walk-out loop, play their dropped looks too. They do while nothing is on the slides layer, or when the loop went up after the slides last moved.
 - The slide on screen now has a yellow outline.`,
     related: ["lighting-build", "lighting-run"],
   },

@@ -20,6 +20,11 @@ export interface Slide {
   /** Position in the ordering below — the cue index ProPresenter speaks. */
   index: number;
   group: string;
+  /** ProPresenter's id for the group, and where the slide sits inside it.
+   *  The same group can sit in several arrangements of one file, so these
+   *  tell a slide apart whichever arrangement is playing. */
+  groupId?: string;
+  inGroup?: number;
   color?: string;
   text: string;
   /** The slide's notes in ProPresenter ("lights: Sermon" plays a look). */
@@ -42,10 +47,11 @@ function flatten(sequence: any[]): Slide[] {
     const group = (g?.name ?? "").toString();
     const color = groupColor(g?.color);
     const slides = Array.isArray(g?.slides) ? g.slides : [];
-    for (const s of slides) {
+    const groupId = typeof g?.uuid === "string" && g.uuid ? g.uuid : undefined;
+    for (const [inGroup, s] of slides.entries()) {
       const text = (s?.text ?? "").toString().replace(/\s+/g, " ").trim();
       const notes = typeof s?.notes === "string" && s.notes.trim() ? s.notes : undefined;
-      out.push({ index: idx, group, color, text, ...(notes ? { notes } : {}) });
+      out.push({ index: idx, group, ...(groupId ? { groupId, inGroup } : {}), color, text, ...(notes ? { notes } : {}) });
       idx += 1;
     }
   }

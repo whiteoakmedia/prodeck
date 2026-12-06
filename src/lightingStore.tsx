@@ -42,7 +42,7 @@ import { lookWarnings } from "./lib/lighting/rehearse";
 import type { RGB } from "./lib/lighting/themes";
 import { findProfile, modeOf as modeOfProfile, profileById, setShowProfiles } from "./lib/lighting/library";
 import { channelsFor, firstChannel, patchInfo, type FixtureValues } from "./lib/lighting/dmx";
-import { slideOwnLook, sameSong, autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
+import { announcementLeads, itemLookToPlay, slideCueLook, autoAreas, autoGroups, autoLayout, bakeAim, cueAt, emptyShow, followMedia, frontLights, cueOnSlide, groupKey, lightsCue, lookForGroup, lookNamed, lookOutline, onLinkedSlide, moveInOutline, nextLook, prevLook, removeLooks, readShow, resolveAim, sameMidi, timecodeLook, type Aim, type CueClock, type Look, type MidiKey, type Room, type Show } from "./lib/lighting/show";
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
@@ -51,6 +51,11 @@ import { hazeNow, hazeValue } from "./lib/lighting/haze";
 import { allServices, firedBetween, nextStart, runningNow, type ScheduleItem, type Service } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, withoutLights, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
+
+/** How long Planning Center's live item has to sit still before its look
+ *  plays. Long enough to skip a stray item from a poll that was already on
+ *  its way, short enough to go unnoticed. */
+const ITEM_SETTLE_MS = 800;
 
 /** The lights a schedule level aims at: "area:<id>" or "group:<id>". */
 export function targetFixtures(show: Show, target: string): string[] {
@@ -70,7 +75,7 @@ export interface UnknownType {
 }
 import { usePco } from "./pcoStore";
 import { useProDeck } from "./store";
-import { activePresentation, currentSlideIndex, currentTotalCues } from "./lib/status";
+import { activeAnnouncementDeck, activePresentation, announcementSlideIndex, currentSlideIndex, currentTotalCues } from "./lib/status";
 import { slidesForActivePresentation } from "./lib/slideOrder";
 import { IS_DEMO } from "./lib/demo";
 
@@ -776,17 +781,33 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   currentRef.current = currentId;
   const followRef = useRef(follow);
   followRef.current = follow;
+  // What ProPresenter is on, for code that runs a moment after a render.
+  const proRef = useRef({ proName, proUuid, proSlide, slides });
+  proRef.current = { proName, proUuid, proSlide, slides };
+  // The look on stage came from a slide in this file (its notes, a look
+  // dropped on it, a slide link). It holds when that file's Planning Center
+  // item comes live, even after ProPresenter has moved on to the next file
+  // of the same item (a sermon's title file, then its notes). Without this
+  // the Sermon item's look replaced Sermon Lights minutes into the sermon.
+  const slideHold = useRef<{ file: string; lookId: string } | null>(null);
+  const lastItemTitle = useRef<string | null | undefined>(undefined);
+  const catchingUp = pco.catchingUp;
   useEffect(() => {
-    if (!followRef.current || !liveTitle) return;
-    const l = showRef.current.looks.find((x) => x.trigger.kind === "pco" && x.trigger.title.toLowerCase() === liveTitle.toLowerCase());
-    if (!l) return;
-    // ProPresenter is already on this item, on a slide with a look of its own
-    // (one dropped on it, its notes, a link, its section's): that's the more
-    // exact choice, so the item's look doesn't cover it.
-    if (proName && proSlide !== null && sameSong(proName, liveTitle) && slideOwnLook(showRef.current.looks, showRef.current.slideCues, proName, proUuid, proSlide, slides)) return;
-    go(l.id, "auto");
+    // "Follow ProPresenter" walks Planning Center Live one item at a time to
+    // catch up, and every item it passes shows up as live for a moment. Only
+    // where it lands counts: wait while it walks, then for the live item to
+    // sit still.
+    if (catchingUp) return;
+    const t = setTimeout(() => {
+      if (liveTitle === lastItemTitle.current) return;
+      lastItemTitle.current = liveTitle;
+      if (!followRef.current) return;
+      const l = itemLookToPlay(showRef.current.looks, showRef.current.slideCues, liveTitle, currentRef.current, slideHold.current, proRef.current);
+      if (l) goRef.current(l.id, "auto");
+    }, ITEM_SETTLE_MS);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveTitle]);
+  }, [liveTitle, catchingUp]);
   // A slide linked to a look plays it; otherwise entering a new slide group
   // (Verse, Chorus, Bridge) plays the look linked to that group, once.
   const liveGroup = proSlide !== null ? slides[proSlide]?.group ?? null : null;
@@ -800,6 +821,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const l = lookNamed(showRef.current.looks, asked);
       if (l) {
         lastGroup.current = key;
+        slideHold.current = { file: proName, lookId: l.id };
         go(l.id, "auto");
         return;
       }
@@ -810,12 +832,14 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const dropped = cue ? showRef.current.looks.find((l) => l.id === cue.lookId) : undefined;
     if (dropped) {
       lastGroup.current = key;
+      slideHold.current = { file: proName, lookId: dropped.id };
       go(dropped.id, "auto");
       return;
     }
     const exact = showRef.current.looks.find((x) => x.trigger.kind === "pro" && onLinkedSlide(x.trigger, proName, proSlide, slides));
     if (exact) {
       lastGroup.current = key;
+      slideHold.current = { file: proName, lookId: exact.id };
       go(exact.id, "auto");
       return;
     }
@@ -828,6 +852,33 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     if (byGroup && byGroup.id !== currentRef.current) go(byGroup.id, "auto");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proName, proSlide, liveGroup]);
+
+  // The announcements layer: pre-service and walk-out loops often run there,
+  // and moving through them never touches the slides layer above. A look put
+  // on one of their slides plays too, but only while the slides layer is
+  // empty or the loop went up after the slides layer last moved, so a loop
+  // left running under the service can't pull the lights away from it.
+  const annDeck = activeAnnouncementDeck(status);
+  const annSlide = announcementSlideIndex(status);
+  const annSlides = useMemo(() => slidesForActivePresentation((status.activeAnnouncement as { announcement?: unknown } | null)?.announcement ?? null), [status.activeAnnouncement]);
+  const proMovedAt = useRef(0);
+  const annUpAt = useRef(0);
+  useEffect(() => {
+    proMovedAt.current = Date.now();
+  }, [proName, proSlide]);
+  useEffect(() => {
+    annUpAt.current = annDeck.uuid || annDeck.name ? Date.now() : 0;
+  }, [annDeck.uuid, annDeck.name]);
+  useEffect(() => {
+    if (!followRef.current || !annDeck.name || annSlide === null) return;
+    if (!announcementLeads(proRef.current.proSlide, annUpAt.current, proMovedAt.current)) return;
+    const l = slideCueLook(showRef.current.looks, showRef.current.slideCues, annDeck.name, annDeck.uuid, annSlide, annSlides);
+    // A loop comes round to the same slide again and again: once is enough.
+    if (!l || l.id === currentRef.current) return;
+    slideHold.current = { file: annDeck.name, lookId: l.id };
+    go(l.id, "auto");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [annDeck.name, annDeck.uuid, annSlide]);
 
   // Stream Deck (through Companion's /api/deck/lighting-* URLs) and MIDI
   // notes. Both act like a volunteer pressing the same button on Run.
