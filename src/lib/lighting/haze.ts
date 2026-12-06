@@ -72,12 +72,15 @@ export function describeHaze(h: HazeTime): string {
 }
 
 /** On or off right now from the schedule (worked out by schedule.ts) and
- *  the switch, for the hazer channel and the switch's caption. */
-export function hazeNow(now: number, scheduled: { end: number } | null, manual: { on: boolean; since: number } | null): { on: boolean; why: "manual" | "schedule" | "off"; until: number | null } {
+ *  the switch, for the hazer channel and the switch's caption. Switched off
+ *  by hand (or by Service over), it stays off until the next scheduled time
+ *  starts: off during the 8:00 service never cancels the 9:30's haze. */
+export function hazeNow(now: number, scheduled: { start?: number; end: number } | null, manual: { on: boolean; since: number } | null): { on: boolean; why: "manual" | "schedule" | "off"; until: number | null } {
   if (manual) {
-    if (!manual.on) return { on: false, why: "off", until: null };
+    const scheduleStartedSince = !!scheduled && scheduled.start !== undefined && scheduled.start > manual.since;
+    if (!manual.on && !scheduleStartedSince) return { on: false, why: "off", until: null };
     const until = manual.since + HAZE_MANUAL_MS;
-    if (now < until) return { on: true, why: "manual", until };
+    if (manual.on && now < until) return { on: true, why: "manual", until };
   }
   return scheduled ? { on: true, why: "schedule", until: scheduled.end } : { on: false, why: "off", until: null };
 }

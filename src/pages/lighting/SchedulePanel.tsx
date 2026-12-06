@@ -125,7 +125,7 @@ export function SchedulePanel() {
           .flatMap((f) => modeOf(f)?.channels.filter((c) => c.attr === "haze") ?? []);
         return chans.length > 0 && chans.every(switchesOnly) ? <span className="lx-muted">Your hazer only switches fully on or off, so it always runs at full when it's on.</span> : null;
       })()}
-      <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes.</span>
+      <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes. Turned off by hand, it stays off until its next scheduled time.</span>
     </section>
     </>
   );

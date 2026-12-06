@@ -54,3 +54,32 @@ describe("hazers that only switch", () => {
     expect(hazeValue(jem, true, 0.25)).toBe(64);
   });
 });
+
+import { hazeNow } from "../lib/lighting/haze";
+
+describe("the hazer switch against the schedule", () => {
+  // Sunday Dec 6 2026: scheduled 7:50 to 7:53 and 9:20 to 9:23.
+  const t = (h: number, m: number) => new Date(2026, 11, 6, h, m).getTime();
+  const run750 = { start: t(7, 50), end: t(7, 53) };
+  const run920 = { start: t(9, 20), end: t(9, 23) };
+
+  it("an off by hand doesn't cancel a later scheduled time", () => {
+    // Switched off at 7:25 after the rehearsal; the 7:50 haze still runs.
+    const off = { on: false, since: t(7, 25) };
+    expect(hazeNow(t(7, 40), null, off)).toEqual({ on: false, why: "off", until: null });
+    expect(hazeNow(t(7, 51), run750, off)).toEqual({ on: true, why: "schedule", until: run750.end });
+    // Service over at 9:05 never cancels the 9:30's haze.
+    expect(hazeNow(t(9, 21), run920, { on: false, since: t(9, 5) }).on).toBe(true);
+  });
+
+  it("an off by hand during a scheduled time keeps it off for the rest of that time", () => {
+    expect(hazeNow(t(9, 22), run920, { on: false, since: t(9, 21) })).toEqual({ on: false, why: "off", until: null });
+  });
+
+  it("on by hand runs 45 minutes, then the schedule decides again", () => {
+    const on = { on: true, since: t(9, 0) };
+    expect(hazeNow(t(9, 30), null, on)).toEqual({ on: true, why: "manual", until: t(9, 0) + HAZE_MANUAL_MS });
+    expect(hazeNow(t(9, 46), null, on).on).toBe(false);
+    expect(hazeNow(t(9, 21), run920, on).why).toBe("manual");
+  });
+});

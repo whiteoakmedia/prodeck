@@ -1301,7 +1301,7 @@ Run shows what's on now and what's next.`,
     group: "Lighting",
     title: "The hazer",
     aliases: ["haze not working", "hazer won't turn on", "pea soup", "fog machine", "haze level", "hazer warm up"],
-    body: `**Haze** on Run turns the hazer on; by hand it goes off by itself after 45 minutes. **Setup, Schedule** runs it around services.
+    body: `**Haze** on Run turns the hazer on; by hand it goes off by itself after 45 minutes. **Setup, Schedule** runs it around services. Turned off by hand, or by **Service over**, it stays off until its next scheduled time starts.
 
 If nothing comes out:
 1. **Warm up:** most hazers need several minutes after power on before they make haze. Look for the hazer's ready light.
