@@ -122,6 +122,21 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
       mk("clock", 8, 10, 4, 2),
     ],
   },
+  {
+    key: "lighting",
+    name: "Lighting",
+    blurb: "The stage lit live, GO, every look, the faders, haze and tempo, and the hold buttons.",
+    build: () => [
+      mk("lx_stage", 0, 0, 8, 6),
+      mk("lx_go", 8, 0, 4, 3),
+      mk("lx_room", 8, 3, 4, 3),
+      mk("lx_service", 0, 6, 8, 2),
+      mk("lx_status", 8, 6, 4, 3),
+      mk("lx_looks", 0, 8, 5, 6),
+      mk("lx_levels", 5, 8, 3, 6),
+      mk("lx_atmos", 8, 9, 4, 5),
+    ],
+  },
 ];
 
 export function defaultDashboards(): Dashboard[] {

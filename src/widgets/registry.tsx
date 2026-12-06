@@ -125,6 +125,7 @@ import { useChop } from "../chopStore";
 import { useMusic } from "../musicStore";
 import { isBoothScreen, isResiMedia, liveSeekTarget, pickVariant, playlistEnded, resiEmbedId, resiLatestEvent, resiPlayerUrl, videoVariants } from "../lib/resi";
 import { phaseOf } from "../lib/chop";
+import { LightingAtmosWidget, LightingGoWidget, LightingLevelsWidget, LightingLooksWidget, LightingRoomWidget, LightingServiceWidget, LightingStageWidget, LightingStatusWidget } from "./lighting";
 
 export interface WidgetProps {
   widget: Widget;
@@ -139,6 +140,7 @@ export type WidgetGroup =
   | "Planning Center"
   | "Audio"
   | "Video"
+  | "Lighting"
   | "General";
 
 export const WIDGET_GROUP_ORDER: WidgetGroup[] = [
@@ -147,6 +149,7 @@ export const WIDGET_GROUP_ORDER: WidgetGroup[] = [
   "Planning Center",
   "Audio",
   "Video",
+  "Lighting",
   "General",
 ];
 
@@ -4480,6 +4483,15 @@ export const WIDGETS: WidgetDef[] = [
   { type: "live_viewers", label: "Live Viewers (Online)", group: "ProPresenter", w: 3, h: 4, component: LiveViewersWidget },
   { type: "switcher_cues", label: "Switcher Cues (What's Next)", group: "Video", w: 5, h: 5, component: SwitcherCuesWidget },
   { type: "crew_qr", label: "Join QR (Crew Signup)", group: "General", w: 3, h: 3, component: CrewQrWidget },
+  // Lighting
+  { type: "lx_go", label: "Lighting GO", group: "Lighting", w: 4, h: 3, component: LightingGoWidget },
+  { type: "lx_looks", label: "Lighting Looks", group: "Lighting", w: 4, h: 6, component: LightingLooksWidget },
+  { type: "lx_stage", label: "Stage Lights (Live)", group: "Lighting", w: 6, h: 5, component: LightingStageWidget },
+  { type: "lx_levels", label: "Lighting Levels", group: "Lighting", w: 4, h: 4, component: LightingLevelsWidget },
+  { type: "lx_room", label: "Blackout and House Lights", group: "Lighting", w: 3, h: 3, component: LightingRoomWidget },
+  { type: "lx_atmos", label: "Haze, Tempo and Effects", group: "Lighting", w: 3, h: 4, component: LightingAtmosWidget },
+  { type: "lx_service", label: "Lighting Through the Service", group: "Lighting", w: 8, h: 2, component: LightingServiceWidget },
+  { type: "lx_status", label: "Lighting Status", group: "Lighting", w: 3, h: 3, component: LightingStatusWidget },
   // General
   { type: "clock", label: "Clock", group: "General", w: 4, h: 2, component: ClockWidget },
   { type: "checklist", label: "Checklist", group: "General", w: 4, h: 5, component: ChecklistWidget },

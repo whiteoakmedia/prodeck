@@ -32,7 +32,8 @@ interface Lit {
   spread: number;
 }
 
-export function RunPlan() {
+/** `watch`: look only, no picking (the Dashboard). `pad`: room round the plan. */
+export function RunPlan({ watch = false, pad = PAD }: { watch?: boolean; pad?: { x: number; top: number; bottom: number } }) {
   const L = useLighting();
   const { show, snapshot, selected, setSelected, watchOutput, programmer } = L;
   const room = show.room;
@@ -54,7 +55,7 @@ export function RunPlan() {
 
   const placed = useMemo(() => show.fixtures.filter((f) => f.plan), [show.fixtures]);
   const span = useMemo(() => planSpan(room, placed.map((f) => f.plan!)), [room, placed]);
-  const box: PlanBox = useMemo(() => fitPlan(size.w, size.h, room.aspect, span, PAD), [size, room.aspect, span]);
+  const box: PlanBox = useMemo(() => fitPlan(size.w, size.h, room.aspect, span, pad), [size, room.aspect, span, pad]);
   const lit: Lit[] = useMemo(
     () =>
       placed.map((f) => {
@@ -75,8 +76,8 @@ export function RunPlan() {
     const ctx = c.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, { box, room, lit, selected, programmer, hover, size });
-  }, [box, room, lit, selected, programmer, hover, size]);
+    draw(ctx, { box, room, lit, selected: watch ? [] : selected, programmer: watch ? {} : programmer, hover, size });
+  }, [box, room, lit, selected, programmer, hover, size, watch]);
 
   const at = (e: { clientX: number; clientY: number }) => {
     const r = wrap.current!.getBoundingClientRect();
@@ -85,7 +86,7 @@ export function RunPlan() {
   const pts = lit.map((l) => ({ id: l.f.id, ...toPx(box, l.f.plan!) }));
 
   const down = (e: RPE<HTMLDivElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || watch) return;
     wrap.current?.focus();
     const p = at(e);
     const add = e.shiftKey || e.metaKey;
@@ -122,9 +123,9 @@ export function RunPlan() {
     <div
       ref={wrap}
       className="lx-rplan"
-      tabIndex={0}
+      tabIndex={watch ? -1 : 0}
       role="group"
-      aria-label="The room, live. Tap lights to pick them; drag a box round several."
+      aria-label={watch ? "The room, live" : "The room, live. Tap lights to pick them; drag a box round several."}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}

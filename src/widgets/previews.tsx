@@ -281,6 +281,83 @@ const ART: Record<string, () => ReactNode> = {
       {rows(24, (i) => B(8 + i * 4.4, 60 - [20, 14, 24, 18, 10, 22, 16, 26, 12, 20, 8, 18, 24, 14, 22, 10, 16, 26, 12, 18, 20, 9, 15, 22][i], 3, [20, 14, 24, 18, 10, 22, 16, 26, 12, 20, 8, 18, 24, 14, 22, 10, 16, 26, 12, 18, 20, 9, 15, 22][i], "g", 1))}
     </>
   ),
+  lx_go: () => (
+    <>
+      {T(8, 14, "NOW", 5, "f")}
+      {L(8, 19, 54, "t", 5)}
+      {B(8, 28, 70, 1.5, "a", 1)}
+      {L(8, 36, 40, "m")}
+      {O(8, 48, 14, 13, "b", 3)}
+      {B(25, 48, 87, 13, "t", 3)}
+      {T(68, 57, "GO", 7, "s", "middle")}
+    </>
+  ),
+  lx_looks: () =>
+    rows(6, (i) => (
+      <>
+        {B(8, 7 + i * 9.5, 8, 5, (["a", "l", "g", "w", "as", "t"] as const)[i], 1)}
+        {L(20, 8 + i * 9.5, [34, 26, 40, 22, 30, 28][i], i === 1 ? "t" : "m")}
+        {B(64, 7 + i * 9.5, 8, 5, (["g", "a", "t", "l", "w", "as"] as const)[i], 1)}
+        {L(76, 8 + i * 9.5, [24, 32, 20, 30, 26, 18][i], "m")}
+      </>
+    )),
+  lx_stage: () => (
+    <>
+      {B(0, 0, 120, 68, "s", 3)}
+      {O(26, 8, 68, 16, "b", 2)}
+      {O(14, 25, 92, 15, "b", 2)}
+      {rows(6, (i) => D(36 + i * 10, 16, 1.6, "a"))}
+      {rows(6, (i) => <circle cx={36 + i * 10} cy={16} r={6} style={{ fill: "var(--accent)", opacity: 0.18 }} />)}
+      {rows(9, (i) => B(22 + i * 9.5, 52, 2.6, 3.2, "t", 0.6))}
+      {D(20, 32, 1.8, "w")}
+      {D(100, 32, 1.8, "w")}
+    </>
+  ),
+  lx_levels: () =>
+    rows(5, (i) => (
+      <>
+        {B(16 + i * 22, 10, 1, 48, "b", 0)}
+        {B(16 + i * 22, 10 + [0, 14, 4, 22, 34][i], 1, 48 - [0, 14, 4, 22, 34][i], i ? "a" : "t", 0)}
+        {B(11 + i * 22, 8 + [0, 14, 4, 22, 34][i], 11, 4, "t", 1)}
+      </>
+    )),
+  lx_room: () => (
+    <>
+      {O(8, 12, 104, 16, "l", 4)}
+      {T(60, 23, "HOLD FOR BLACKOUT", 5.5, "l", "middle")}
+      {B(8, 36, 104, 16, "s", 4)}
+      {T(60, 47, "HOUSE LIGHTS UP", 5.5, "t", "middle")}
+    </>
+  ),
+  lx_atmos: () =>
+    rows(4, (i) => (
+      <>
+        {L(8, 9 + i * 14, [26, 20, 36, 24][i], "t")}
+        {L(8, 15 + i * 14, [40, 30, 50, 34][i], "f", 2)}
+        {i === 0 || i === 3 ? O(90, 7 + i * 14, 22, 8, "b", 2) : B(96, 8 + i * 14, 16, 7, i === 1 ? "g" : "b", 3.5)}
+      </>
+    )),
+  lx_service: () => (
+    <>
+      {L(8, 12, 40, "t")}
+      {rows(5, (i) => L(8 + i * 22.5, 30, [16, 14, 18, 12, 15][i], i === 1 ? "t" : "m"))}
+      {rows(5, (i) => B(8 + i * 22.5, 40, 20.5, 3, (["as", "a", "l", "g", "w"] as const)[i], 1.5))}
+      {B(38, 34, 1, 12, "t", 0)}
+    </>
+  ),
+  lx_status: () => (
+    <>
+      {D(12, 13, 3, "g")}
+      {L(20, 11.5, 50, "t")}
+      {rows(4, (i) => (
+        <>
+          {B(8, 22 + i * 11, 104, 0.6, "b", 0)}
+          {L(8, 26 + i * 11, [22, 26, 18, 40][i], "m")}
+          {L(112 - [12, 10, 10, 30][i], 26 + i * 11, [12, 10, 10, 30][i], "t")}
+        </>
+      ))}
+    </>
+  ),
   readiness: () =>
     rows(5, (i) => (
       <>
@@ -452,6 +529,14 @@ export const WIDGET_BLURBS: Record<string, string> = {
   live_viewers: "How many are watching online.",
   switcher_cues: "Which camera is next for each moment.",
   crew_qr: "A code volunteers scan to join the crew.",
+  lx_go: "What the lights are doing now, what's next, and GO.",
+  lx_looks: "Every look in a list. Tap one to fade to it.",
+  lx_stage: "The stage from above, lit the way it really is right now.",
+  lx_levels: "Faders for all the lights and each area.",
+  lx_room: "Press and hold for blackout or house lights up.",
+  lx_atmos: "Haze on or off, tap the tempo, stop effects, screen colours.",
+  lx_service: "The service as a strip, coloured by the looks each song plays.",
+  lx_status: "Whether the lights are connected, and the hazer and schedule.",
   clock: "The time, big.",
   checklist: "One of your checklists, to tick off.",
 };
