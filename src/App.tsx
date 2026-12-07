@@ -163,6 +163,16 @@ function Shell() {
       return true;
     }
   });
+  // However the Website page was reached (sidebar, What's new), its New tag goes.
+  useEffect(() => {
+    if (page !== "website" || websiteSeen) return;
+    setWebsiteSeen(true);
+    try {
+      localStorage.setItem(WEBSITE_SEEN_KEY, "1");
+    } catch {
+      /* private window */
+    }
+  }, [page, websiteSeen]);
   useEffect(() => {
     const editable = (t: EventTarget | null) =>
       t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -366,12 +376,6 @@ function Shell() {
               onClick={async () => {
                 if (page === "settings" && isSettingsDirty() &&
                   !(await askConfirm("Leave Settings without saving your changes?", "Leave without saving"))) return;
-                try {
-                  localStorage.setItem(WEBSITE_SEEN_KEY, "1");
-                } catch {
-                  /* private window */
-                }
-                setWebsiteSeen(true);
                 setPage("website");
               }}
             >

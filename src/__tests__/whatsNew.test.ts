@@ -9,7 +9,7 @@ import {
   decide,
   markSeen,
   readSeen,
-  settingsTarget,
+  TOUR_PAGES,
   type ShowContext,
 } from "../lib/whatsNew";
 import { HELP_BY_ID } from "../help/topics";
@@ -111,11 +111,13 @@ describe("what's new: content", () => {
     expect(SUPPORT.url).toBe("https://www.whiteoakmedia.io/tools/support");
   });
 
-  it("sends tally setup to the ATEM card until a switcher is connected", () => {
-    const tally = HEADLINERS.find((f) => f.id === "tally")!;
-    expect(settingsTarget(tally, false)).toBe("set-atem");
-    expect(settingsTarget(tally, true)).toBe("set-tally");
-    const tv = HEADLINERS.find((f) => f.id === "tv")!;
-    expect(settingsTarget(tv, false)).toBe("set-tv");
+  it("leads with Lighting and Church Studio, and every page button opens a real page", () => {
+    expect(HEADLINERS[0].id).toBe("lighting");
+    expect(HEADLINERS.some((f) => f.page === "website")).toBe(true);
+    for (const f of all) {
+      if (f.page) expect(TOUR_PAGES as readonly string[], f.id).toContain(f.page);
+      if (f.lightingPart) expect(f.page, f.id).toBe("lighting");
+      expect(f.settings || f.page || f.help || f.steps[0] === "Nothing to do.", f.id).toBeTruthy();
+    }
   });
 });

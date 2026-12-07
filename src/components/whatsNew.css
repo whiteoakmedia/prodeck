@@ -540,3 +540,71 @@
   .tally-face .tl-next, .tv-code, .art-app .ring { display: none; }
   .tally-face, .tab-tally { background: var(--live); }
 }
+
+/* ---------- 2026-12 edition: Lighting and Church Studio ---------- */
+
+/* Lighting: five lights on a truss, beams sweeping colour, GO pressed */
+.art-lighting { width: 100%; height: 100%; position: relative; }
+.art-lighting .truss { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); width: 220px; height: 6px; border-radius: 3px; background: var(--border-hi); display: flex; justify-content: space-between; padding: 0 12px; }
+.art-lighting .fixture { position: relative; top: 4px; width: 14px; height: 12px; border-radius: 3px; background: #2a3646; }
+.art-lighting .beam { position: absolute; top: 10px; left: 50%; width: 46px; height: 120px; transform-origin: 50% 0; translate: -50% 0; clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%); background: linear-gradient(to bottom, var(--c, #5b8def), transparent 92%); opacity: 0.55; animation: art-sweep 4.8s ease-in-out infinite, art-hue 9.6s linear infinite; animation-delay: calc(var(--i) * -0.6s), calc(var(--i) * -1.2s); }
+.art-lighting .fixture:nth-child(odd) .beam { animation-direction: alternate-reverse, normal; }
+@keyframes art-sweep { 0%, 100% { rotate: -14deg; } 50% { rotate: 14deg; } }
+@keyframes art-hue { 0% { background: linear-gradient(to bottom, #5b8def, transparent 92%); } 33% { background: linear-gradient(to bottom, #ff5fb2, transparent 92%); } 66% { background: linear-gradient(to bottom, #ffd28a, transparent 92%); } 100% { background: linear-gradient(to bottom, #5b8def, transparent 92%); } }
+.art-lighting .stage { position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%); width: 240px; height: 10px; border-radius: 5px; background: var(--border); }
+.art-lighting .go { position: absolute; right: 18px; bottom: 14px; padding: 6px 14px; border-radius: 9px; background: var(--good, #3ccf7a); color: #06140c; font: 800 14px/1 var(--mono); animation: art-go 2.4s ease-in-out infinite; }
+@keyframes art-go { 0%, 70%, 100% { transform: none; box-shadow: 0 0 0 0 rgba(60, 207, 122, 0.5); } 78% { transform: scale(0.92); } 90% { box-shadow: 0 0 0 12px transparent; } }
+
+/* Vista: a show file turns into a list of lights */
+.art-vista { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.art-vista .file { width: 74px; height: 94px; border-radius: 8px; padding: 10px 8px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; background: var(--bg); border: 1px solid var(--border-hi); box-shadow: var(--shadow-2); animation: art-file 4.5s ease-in-out infinite; }
+.art-vista .file b { font: 800 15px/1 var(--mono); color: var(--accent); }
+.art-vista .file span { font-size: 10px; color: var(--muted); }
+@keyframes art-file { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.art-vista .arrow { width: 26px; height: 2px; background: var(--accent); position: relative; }
+.art-vista .arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent; border-left-color: var(--accent); border-right: 0; }
+.art-vista .rows { display: flex; flex-direction: column; gap: 5px; }
+.art-vista .rows span { display: flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 7px; background: var(--bg); border: 1px solid var(--border); font-size: 11px; color: var(--text); opacity: 0; animation: art-row 4.5s ease-out infinite; animation-delay: calc(var(--i) * 0.22s); }
+.art-vista .rows i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.art-vista .rows span:nth-child(2) i, .art-vista .rows span:nth-child(3) i { background: #ffe2bf; }
+.art-vista .rows span:nth-child(4) i { background: #ff5fb2; }
+.art-vista .rows span:nth-child(5) i { background: #ffd28a; }
+@keyframes art-row { 0%, 18% { opacity: 0; transform: translateX(-8px); } 30%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/* Patch: a channel grid, one light dragged to a free spot */
+.art-patch .grid { position: relative; display: grid; grid-template-columns: repeat(12, 15px); grid-auto-rows: 15px; gap: 3px; padding: 6px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.art-patch .grid span { border-radius: 3px; background: var(--surface); }
+.art-patch .blk { position: absolute; height: 15px; border-radius: 4px; }
+.art-patch .b1 { top: 6px; left: 6px; width: 51px; background: rgba(77, 141, 255, 0.7); }
+.art-patch .b2 { top: 6px; left: 60px; width: 51px; background: rgba(77, 141, 255, 0.7); }
+.art-patch .b3 { top: 24px; left: 6px; width: 105px; background: rgba(255, 95, 178, 0.7); }
+.art-patch .mover { top: 24px; left: 96px; width: 69px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4); animation: art-drag 4.4s ease-in-out infinite; }
+@keyframes art-drag { 0%, 15% { transform: none; background: rgba(255, 69, 58, 0.8); } 45%, 85% { transform: translate(36px, 36px); background: rgba(255, 255, 255, 0.85); } 100% { transform: none; background: rgba(255, 69, 58, 0.8); } }
+
+/* Follow: slides step on, the wash changes colour with them */
+.art-follow { width: 100%; height: 100%; position: relative; display: grid; place-items: center; }
+.art-follow .wash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 110%, #5b8def, transparent 65%); opacity: 0.45; animation: art-wash 6s steps(1) infinite; }
+@keyframes art-wash { 0% { background: radial-gradient(circle at 50% 110%, #5b8def, transparent 65%); } 33% { background: radial-gradient(circle at 50% 110%, #ff5fb2, transparent 65%); } 66% { background: radial-gradient(circle at 50% 110%, #ffd28a, transparent 65%); } }
+.art-follow .slides { position: relative; z-index: 1; display: flex; gap: 8px; }
+.art-follow .slides span { width: 74px; height: 44px; border-radius: 6px; display: grid; place-items: center; background: #0b1018; border: 2px solid var(--border-hi); color: var(--muted); font-size: 11px; font-weight: 600; animation: art-live 6s steps(1) infinite; animation-delay: calc(var(--i) * 2s - 6s); }
+@keyframes art-live { 0% { border-color: var(--live); color: #fff; } 33.33%, 100% { border-color: var(--border-hi); color: var(--muted); } }
+
+/* Website: a church home page in a browser, Plan a visit pulses */
+.art-website { width: 100%; height: 100%; position: relative; display: grid; place-items: center; }
+.art-website .browser { width: 250px; border-radius: 8px; overflow: hidden; background: #f4f4f2; box-shadow: var(--shadow-2); animation: art-file 5s ease-in-out infinite; }
+.art-website .bar { display: flex; align-items: center; gap: 4px; height: 18px; padding: 0 7px; background: #e6e6e2; }
+.art-website .bar i { width: 6px; height: 6px; border-radius: 50%; background: #c4c4be; }
+.art-website .bar span { margin: 0 auto; padding: 1px 10px; border-radius: 4px; background: #fff; color: #666; font-size: 8px; }
+.art-website img { display: block; width: 100%; height: 122px; object-fit: cover; object-position: top; }
+.art-website .visit { position: absolute; right: 22px; bottom: 16px; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; animation: art-click 2.6s ease-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .art-vista .rows span { opacity: 1; }
+  .art-lighting .beam { rotate: 0deg; }
+}
+@media (min-width: 1000px) {
+  .wn-card.wn-wide { grid-column: span 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wn-card.wn-wide .wn-art { height: auto; min-height: 100%; border-bottom: none; border-right: 1px solid var(--border); }
+  .wn-card.wn-wide .art-website .browser { width: 330px; }
+  .wn-card.wn-wide .art-website img { height: 190px; }
+}

@@ -45,6 +45,7 @@ import { activePresentation, currentSlideIndex, currentTotalCues } from "../lib/
 import { slidesForActivePresentation } from "../lib/slideOrder";
 import { askConfirm } from "../lib/dialogs";
 import { openHelp } from "../help/nav";
+import { LIGHTING_OPEN_KEY } from "../lib/whatsNew";
 import "./lighting/lighting.css";
 
 type Mode = "run" | "show" | "build" | "setup";
@@ -55,6 +56,17 @@ export function LightingPage() {
   const [asking, setAsking] = useState<Mode | null>(null);
   const st = snapshot?.status;
   const pick = (m: Mode) => (m !== "run" && !unlocked ? setAsking(m) : setMode(m));
+  // What's new can ask for Setup on a given part (lib/whatsNew LIGHTING_OPEN_KEY).
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(LIGHTING_OPEN_KEY)) return;
+      localStorage.removeItem(LIGHTING_OPEN_KEY);
+    } catch {
+      return;
+    }
+    pick("setup");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div className={`page lx${mode === "run" ? " lx-on-run" : ""}`}>
       <header className="lx-head">

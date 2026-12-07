@@ -9,7 +9,7 @@
 
 import { TIP_URL } from "./tip";
 
-export const WHATS_NEW_EDITION = "2026-11-crew";
+export const WHATS_NEW_EDITION = "2026-12-lighting";
 export const SEEN_KEY = "prodeck.whatsNewSeen";
 /** Window event that reopens the showcase from anywhere (Help, Settings). */
 export const WHATS_NEW_EVENT = "prodeck:whats-new";
@@ -86,7 +86,12 @@ export type Art =
   | "tv"
   | "poster"
   | "ipad"
-  | "screens";
+  | "screens"
+  | "lighting"
+  | "vista"
+  | "patch"
+  | "follow"
+  | "website";
 
 export interface Feature {
   id: string;
@@ -102,224 +107,166 @@ export interface Feature {
   settingsWithoutAtem?: string;
   /** Label for the Settings button. */
   settingsLabel?: string;
+  /** A page to open instead of Settings (App.tsx page ids). */
+  page?: "lighting" | "website" | "dashboard";
+  /** Label for the page button. */
+  pageLabel?: string;
+  /** For Lighting: open Setup on this part (the setup walk or the patch map). */
+  lightingPart?: "walk" | "patch";
   /** Help topic id for "Read more". */
   help?: string;
   /** Big headline cards get an animated picture. */
   art?: Art;
+  /** Takes two columns on a wide screen, picture beside the words. */
+  wide?: boolean;
   /** Small cards get an icon (components/Icon names). */
   icon?: string;
   /** The app's own colours (App.css tokens): accent, live, good, warn. */
   tone: "accent" | "live" | "good" | "warn";
 }
 
+/** Pages a card can open; the test holds `page` to these. */
+export const TOUR_PAGES = ["lighting", "website", "dashboard"] as const;
+
 export const HERO = {
-  kicker: "Big update for your crew",
+  kicker: "Big update: Lighting",
   title: "What's new in ProDeck",
-  sub: "Phones, comms, tally lights and TVs, all set up from the booth. Here's everything that's new, and where to turn each one on.",
+  sub: "A lighting console your volunteers can run, a setup walk that brings your rig in from Vista 3, and a new website for your church from the team behind ProDeck. Here's everything that's new, and where to find it.",
   footer: "You can open this again any time from Help.",
 };
 
 export const HEADLINERS: Feature[] = [
   {
-    id: "crew-app",
-    art: "app",
-    tone: "accent",
-    title: "ProDeck Crew, an app for your volunteers",
-    tagline: "On the App Store for iPhone and iPad, and on Google Play for Android.",
-    what:
-      "Your crew has ProDeck as a real app. It finds your booth on the church wifi, even on networks that hide it, remembers the church, and rings for pages with the phone locked, with a Got it button right on the notification. Someone who serves at two churches can switch between them.",
-    steps: [
-      "Volunteers find ProDeck Crew on the App Store or Google Play and install it, or scan the crew code to be sent to the right one.",
-      "In the app they tap Scan crew code and scan the crew poster.",
-      "Phones without the app still join from the poster in their browser, and everything here works there.",
-    ],
-    settings: "set-crew",
-    settingsLabel: "Show the crew code",
-    help: "crew-joining",
-  },
-  {
-    id: "pages",
-    art: "page",
+    id: "lighting",
+    art: "lighting",
     tone: "live",
-    title: "Pages that get through",
-    tagline: "On the lock screen, until they tap Got it.",
+    title: "Lighting, a console made for volunteers",
+    tagline: "Tap a look, press GO, done.",
     what:
-      "A page to everyone now reaches the whole team on this week's plan, even people who haven't opened ProDeck today, and the composer shows who has notifications off before you send. It keeps buzzing until they tap Got it.",
+      "The new Lighting page runs your stage and house lights from the booth computer. Volunteers tap a look and press GO for the next one, ride the area sliders and hold for blackout, with the whole service laid out underneath. It works with a USB DMX box like an Enttec DMX USB Pro, or with lights on your network over sACN or ArtNet, up to eight universes.",
     steps: [
-      "Nothing to set up at the booth.",
-      "On each phone, turn on More, Page notifications.",
-      "Send one from Messages with Page.",
+      "Plug in your USB DMX box, or have your lights on the network.",
+      "Open Lighting in the sidebar and press Start setup.",
+      "Set a lighting PIN so volunteers only get Run.",
     ],
-    help: "pages",
+    page: "lighting",
+    pageLabel: "Open Lighting",
+    help: "lighting-start",
   },
   {
-    id: "comms",
-    art: "comms",
+    id: "vista",
+    art: "vista",
+    tone: "accent",
+    title: "Bring your rig in from Vista 3",
+    tagline: "Or a patch list, Lightkey, or 2,400 lights to pick from.",
+    what:
+      "The setup walk takes a new rig from nothing to looks, one step at a time. Pick your Vista 3 show file and every light comes across with its type, mode and address. A patch list from another lighting app works too, and lights ProDeck doesn't know are looked up in the free fixture libraries.",
+    steps: [
+      "Lighting, Setup, Setup walk.",
+      "Bring in your lights: a .v3s show, a patch list, or search the library.",
+      "Then check addresses, connect, test each light, lay out the room and add starter looks.",
+    ],
+    page: "lighting",
+    lightingPart: "walk",
+    pageLabel: "Start the setup walk",
+    help: "lighting-setup",
+  },
+  {
+    id: "patch",
+    art: "patch",
     tone: "good",
-    title: "Comms on every phone",
-    tagline: "Hold to talk, or open mic with Mute.",
+    title: "A patch map you can drag",
+    tagline: "Every address, every universe, at a glance.",
     what:
-      "Crew phones and iPads become an intercom with four lines: All, Cameras, Stage and Booth. Hold the big button to talk, or turn on Open mic and use Mute. An iPad on a camera joins under the camera's name. The booth computer never plays comms, so nothing reaches the house.",
+      "See every light's channels on one grid. Drag a light to move it, overlaps show red, and Tidy addresses spaces them all out in one go. Save an address sheet for whoever climbs the ladder, and open any light type to match its channels to the manual. The change stays with your church.",
     steps: [
-      "Settings, Crew & screens, Comms: turn it on.",
-      "Give the booth a secure address so phones allow the microphone.",
-      "On a phone: More, Comms, Join comms. Earbuds stop feedback.",
+      "Lighting, Setup, Patch.",
+      "Drag a light, or tap an empty channel to add one there.",
+      "Save address sheet, then set each light to match.",
     ],
-    settings: "set-comms",
-    settingsLabel: "Turn on comms",
-    help: "comms",
+    page: "lighting",
+    lightingPart: "patch",
+    pageLabel: "Open the patch map",
+    help: "lighting-patch",
   },
   {
-    id: "tally",
-    art: "tally",
-    tone: "live",
-    title: "Any phone is a tally light",
-    tagline: "Red for live, green for next.",
-    what:
-      "A crew phone becomes its camera's tally light, straight from the switcher. While it's a tally it makes no sound and never vibrates, so nothing shakes the shot, and a page shows as a quiet strip across the top. An iPad can show every camera at once.",
-    steps: [
-      "Connect your ATEM in Settings, Connections.",
-      "On a crew phone: More, Tally light, then pick the camera.",
-      "For a camera with nobody signed in, make a code in Settings, Camera tally and scan it.",
-    ],
-    settings: "set-tally",
-    settingsWithoutAtem: "set-atem",
-    settingsLabel: "Camera tally settings",
-    help: "atem-tally",
-  },
-  {
-    id: "secure",
-    art: "lock",
-    tone: "accent",
-    title: "A secure address in one click",
-    tagline: "yourchurch.local.prodeck.live",
-    what:
-      "Phones only allow comms, a camera's microphone and notifications on a secure address. Claim a name and the booth gets one in about a minute. It stays inside your building, follows the computer if its address changes, and renews itself.",
-    steps: [
-      "Settings, Crew & screens, Secure local address.",
-      "Type a name, check it's free, and press Claim this address.",
-      "Every crew link, poster and tally code switches to it by itself.",
-    ],
-    settings: "set-local",
-    settingsLabel: "Claim an address",
-    help: "secure-local",
-  },
-  {
-    id: "tv",
-    art: "tv",
-    tone: "accent",
-    title: "Dashboards on any TV",
-    tagline: "Fire TV Stick or Android TV box.",
-    what:
-      "Put the free ProDeck Display app on a green room TV, pair it with a code and pick a dashboard. It opens by itself every time, even after a power cut. From the booth you can change what each TV shows, send a message across the screens, and update the TV app.",
-    steps: [
-      "Settings, Crew & screens, TV screens has the install steps.",
-      "The TV shows a code. Type it on the booth and choose a dashboard.",
-      "When a new TV app is ready, press Update all there.",
-    ],
-    settings: "set-tv",
-    settingsLabel: "Add a TV",
-    help: "tv-screens",
-  },
-  {
-    id: "poster",
-    art: "poster",
+    id: "follow",
+    art: "follow",
     tone: "warn",
-    title: "The crew poster always works",
-    tagline: "Scan, ask to join, you approve.",
+    title: "Looks that follow the service",
+    tagline: "ProPresenter slides, songs and the plan.",
     what:
-      "Scanning the poster while joining was closed used to be a dead end. Now people ask to join with a name and PIN, you approve them from the banner, and their phone is in straight away.",
+      "Put a look on an exact ProPresenter slide or a Planning Center item, give each song its own colour, and the lights move on with the slides. Lights can take their colours from what's on the screens, effects keep to the band's tempo, and ProDeck can draft looks for this week's plan from a sentence.",
     steps: [
-      "Settings, Crew Members, Crew invite link: Print poster.",
-      "Hang it in the booth or the green room.",
-      "Approve new people from the banner or under Crew Members.",
+      "Lighting, Show: drop looks onto slides and plan items.",
+      "Build: make your own looks, or start from the starter looks.",
+      "Run follows along on Sunday.",
     ],
-    settings: "set-crew",
-    settingsLabel: "Print the poster",
-    help: "crew-joining",
+    page: "lighting",
+    pageLabel: "Open Lighting",
+    help: "lighting-show",
   },
   {
-    id: "ipad",
-    art: "ipad",
+    id: "website",
+    art: "website",
+    wide: true,
     tone: "accent",
-    title: "Crew view on iPad",
-    tagline: "Comms and tally on a bigger screen.",
+    title: "Your church's new website, ready in about two minutes",
+    tagline: "Church Studio, from the team behind ProDeck.",
     what:
-      "An iPad can switch to the crew layout: comms, the tally light and the phone tabs, sized for the iPad. Switch between Crew view and Full view whenever you like.",
+      "Someone finds your church on Google, taps Plan a Visit, gets a warm welcome and a reminder, and you meet them Sunday. Church Studio builds your new site from your current one, follows up with every guest, turns your YouTube sermons into pages and keeps your Planning Center events in sync. 14 days free, no card.",
     steps: [
-      "Open the crew link on the iPad.",
-      "Full view at the bottom of More shows every page and dashboard.",
-      "Crew view at the bottom of the sidebar switches back.",
+      "Open Website in the sidebar.",
+      "Type your church's website, or its name if it doesn't have one.",
+      "Press See my new site.",
     ],
-    help: "phones-install",
-  },
-  {
-    id: "screens",
-    art: "screens",
-    tone: "good",
-    title: "Calmer crew screens",
-    tagline: "A tidier phone app for everyone.",
-    what:
-      "A calmer Home, every dashboard on the phone, More with icons, and a bottom bar you can tap anywhere. Tap the tab you're on to jump back to the top.",
-    steps: ["Nothing to do. Phones pick it up the next time they open ProDeck."],
+    page: "website",
+    pageLabel: "See Church Studio",
   },
 ];
 
 export const ALSO_NEW: Feature[] = [
   {
-    id: "atem",
+    id: "lighting-keys",
     icon: "grid",
-    tone: "live",
-    title: "More from your ATEM",
-    tagline: "Keys, Fade to Black and macros.",
-    what:
-      "Downstream keys and Fade to Black on the ATEM tile, an ATEM Macros tile that Stream Deck can run too, switchers with more than one M/E, and a tile you arrange your way.",
-    steps: ["Settings, Connections, ATEM Switcher, then add the tiles while editing a dashboard."],
-    settings: "set-atem",
-    help: "atem",
+    tone: "accent",
+    title: "Lights from a Stream Deck or MIDI",
+    tagline: "Keys, faders and MIDI learn.",
+    what: "Run looks, GO and blackout from Stream Deck keys, and ride levels on MIDI faders. Press MIDI learn and touch a key to link it.",
+    steps: ["Lighting, Setup, Connections."],
+    page: "lighting",
+    help: "lighting-controls",
   },
   {
-    id: "pro",
-    icon: "slides",
-    tone: "warn",
-    title: "ProPresenter macros and view only",
-    tagline: "Every macro as a button.",
-    what:
-      "A tile with every ProPresenter macro in the colour you gave it. And one switch lets ProDeck watch ProPresenter without ever changing it, for a second computer.",
-    steps: ["Add the ProPresenter Macros tile while editing a dashboard. View only is in Settings, Connections, ProPresenter."],
-    settings: "set-pp",
-    help: "pp-macros",
+    id: "lighting-schedule",
+    icon: "clock",
+    tone: "good",
+    title: "A schedule for the hazer and house lights",
+    tagline: "On before doors, off after.",
+    what: "The hazer, house lights and looks come on and go off by themselves on service days, with a warning when the hazer is low on fluid.",
+    steps: ["Lighting, Setup, Schedule."],
+    page: "lighting",
+    help: "lighting-schedule",
   },
   {
-    id: "tiles",
+    id: "lighting-widgets",
     icon: "dashboard",
     tone: "accent",
-    title: "Tiles that fit any shape",
-    tagline: "Wide, tall, small or on a phone.",
-    what: "Every tile rearranges itself instead of squashing. Kiosks and TVs scale a tall dashboard down evenly so it fits the screen.",
-    steps: ["Nothing to do. Resize tiles while editing a dashboard."],
-    help: "dashboards-widgets",
+    title: "Lighting on your dashboards",
+    tagline: "And Lights in Director on the phone.",
+    what: "A full set of Lighting tiles and a ready made Lighting layout, and whoever runs Director can change looks from their phone.",
+    steps: ["Add the Lighting tiles while editing a dashboard."],
+    page: "dashboard",
+    help: "lighting-run",
   },
   {
-    id: "analytics",
-    icon: "report",
-    tone: "accent",
-    title: "Analytics that know the service",
-    tagline: "Decided by the clock.",
-    what: "ProDeck works out which service it is by the time. Rehearsals go to the day's Practice report, and NFC taps are counted once.",
-    steps: ["Nothing to reset. It uses your Planning Center service times."],
-    help: "analytics-services",
-  },
-  {
-    id: "qu",
-    icon: "mic",
-    tone: "accent",
-    title: "Allen & Heath Qu consoles",
-    tagline: "The newest Qu desks.",
-    what: "ProDeck mirrors a Qu's mutes, faders and scenes, just like an SQ or Avantis. The desk light names your console and says why when it can't reach it.",
-    steps: ["Settings, Connections, Sound Console."],
-    settings: "set-avantis",
-    help: "console",
+    id: "pro-steady",
+    icon: "slides",
+    tone: "warn",
+    title: "A steadier ProPresenter link",
+    tagline: "One connection instead of nine.",
+    what: "ProDeck now keeps one status connection to ProPresenter, and one slow answer no longer knocks it back, so busy ProPresenter computers stay steadier.",
+    steps: ["Nothing to do."],
   },
 ];
 
@@ -336,13 +283,16 @@ export const SUPPORT = {
   text:
     "ProDeck is a gift from White Oak Media to every church, with no subscription. Donations from churches like yours pay for the time it takes to build what comes next.",
   points: [
-    "Bring ProDeck Crew to the App Store and Google Play.",
     "Build the features churches ask for, like everything on this page.",
+    "Keep ProDeck Crew on the App Store and Google Play.",
     "Keep ProDeck free for every church, big or small.",
   ],
   button: "Support ProDeck",
   url: TIP_URL,
 };
+
+/** Lighting reads this once when it opens and goes straight to Setup, that part. */
+export const LIGHTING_OPEN_KEY = "lx-open-setup";
 
 /** Where "Set it up" goes: tally settings only exist once an ATEM is on. */
 export function settingsTarget(f: Feature, atemOn: boolean): string | undefined {
@@ -356,6 +306,7 @@ export function allCopy(): string[] {
   for (const f of [...HEADLINERS, ...ALSO_NEW]) {
     out.push(f.title, f.tagline, f.what, ...f.steps);
     if (f.settingsLabel) out.push(f.settingsLabel);
+    if (f.pageLabel) out.push(f.pageLabel);
   }
   return out;
 }

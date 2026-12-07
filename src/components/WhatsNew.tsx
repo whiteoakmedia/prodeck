@@ -4,6 +4,7 @@ import { IS_DEMO, IS_SHOTS, SHOT_WHATSNEW } from "../lib/demo";
 import { isFreshInstall } from "../lib/onboarding";
 import { requestNavigate } from "../lib/navigate";
 import { openHelp } from "../help/nav";
+import studioEditor from "../assets/studio/editor-home.webp";
 import { useProDeck } from "../store";
 import { useTracking } from "../trackingStore";
 import { openExternal } from "../lib/openExternal";
@@ -12,6 +13,7 @@ import {
   HEADLINERS,
   HERO,
   SUPPORT,
+  LIGHTING_OPEN_KEY,
   WHATS_NEW_EVENT,
   decide,
   markSeen,
@@ -98,6 +100,26 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
     const target = settingsTarget(f, atemOn);
     return (
       <div className="wn-actions">
+        {f.page && (
+          <button
+            className="btn small primary"
+            onClick={() =>
+              close(() => {
+                if (f.lightingPart) {
+                  try {
+                    localStorage.setItem("lx-setup-part", f.lightingPart);
+                    localStorage.setItem(LIGHTING_OPEN_KEY, f.lightingPart);
+                  } catch {
+                    /* private window: Lighting opens on Run */
+                  }
+                }
+                requestNavigate(f.page!);
+              })
+            }
+          >
+            {f.pageLabel ?? "Open it"}
+          </button>
+        )}
         {target && (
           <button className="btn small primary" onClick={() => close(() => requestNavigate("settings", target))}>
             {f.settingsLabel ?? "Set it up"}
@@ -153,7 +175,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
 
         <section className="wn-grid">
           {HEADLINERS.map((f, i) => (
-            <article key={f.id} className={`wn-card tone-${f.tone}`} style={{ "--i": i } as CSSProperties}>
+            <article key={f.id} className={`wn-card tone-${f.tone}${f.wide ? " wn-wide" : ""}`} style={{ "--i": i } as CSSProperties}>
               <div className="wn-art">{f.art && <ArtPiece art={f.art} />}</div>
               <div className="wn-body">
                 <h2>{f.title}</h2>
@@ -345,6 +367,80 @@ function ArtPiece({ art }: { art: Art }) {
             <div className="tab-talk">Talk</div>
             <div className="tab-nav"><span /><span /><span /><span /></div>
           </div>
+        </div>
+      );
+    case "lighting":
+      return (
+        <div className="art art-lighting">
+          <div className="truss">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="fixture" style={{ "--i": i } as CSSProperties}>
+                <i className="beam" />
+              </span>
+            ))}
+          </div>
+          <div className="stage" />
+          <div className="go">GO</div>
+        </div>
+      );
+    case "vista":
+      return (
+        <div className="art art-vista">
+          <div className="file">
+            <b>.v3s</b>
+            <span>Sunday show</span>
+          </div>
+          <div className="arrow" />
+          <div className="rows">
+            {["Front wash", "Spot 1", "Spot 2", "Riser LED", "House"].map((r, i) => (
+              <span key={r} style={{ "--i": i } as CSSProperties}>
+                <i />
+                {r}
+              </span>
+            ))}
+          </div>
+        </div>
+      );
+    case "patch":
+      return (
+        <div className="art art-patch">
+          <div className="grid">
+            {Array.from({ length: 48 }, (_, i) => (
+              <span key={i} />
+            ))}
+            <b className="blk b1" />
+            <b className="blk b2" />
+            <b className="blk b3" />
+            <b className="blk mover" />
+          </div>
+        </div>
+      );
+    case "follow":
+      return (
+        <div className="art art-follow">
+          <div className="slides">
+            {["Verse", "Chorus", "Bridge"].map((t, i) => (
+              <span key={t} style={{ "--i": i } as CSSProperties}>
+                {t}
+              </span>
+            ))}
+          </div>
+          <div className="wash" />
+        </div>
+      );
+    case "website":
+      return (
+        <div className="art art-website">
+          <div className="browser">
+            <div className="bar">
+              <i />
+              <i />
+              <i />
+              <span>yourchurch.org</span>
+            </div>
+            <img src={studioEditor} alt="" />
+          </div>
+          <div className="visit">Plan a visit</div>
         </div>
       );
     case "screens":
