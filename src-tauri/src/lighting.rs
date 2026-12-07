@@ -190,12 +190,15 @@ impl Default for Engine {
             blackout: false,
             seq: 0,
             frame: [0; UNIVERSE],
-            status: OutStatus { usb_on: true, ..OutStatus::default() },
+            // Off until the app says this church has a rig: a church that
+            // never set up Lighting may run another lighting app on the same
+            // DMX box, and ProDeck must never take it from them.
+            status: OutStatus { usb_on: false, ..OutStatus::default() },
             release: false,
             released: false,
             universes: 1,
             solo: false,
-            usb_on: true,
+            usb_on: false,
             net: Vec::new(),
             quit_dark: true,
         }
@@ -1174,6 +1177,15 @@ pub fn lighting_ports() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaves_the_dmx_box_alone_until_told() {
+        // Another lighting app may own the box on a church that never set
+        // up Lighting; the output thread only opens it once usb_on is set.
+        let e = Engine::default();
+        assert!(!e.usb_on);
+        assert!(!e.status.usb_on);
+    }
 
     fn engine() -> Engine {
         let mut e = Engine::default();

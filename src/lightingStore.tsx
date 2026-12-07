@@ -422,10 +422,13 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     lightingSetQuit(show.quitDark).catch(() => {});
   }, [show.quitDark]);
 
+  const hasRig = show.fixtures.length > 0;
   useEffect(() => {
     if (IS_WEB) return;
-    lightingSetOutputs(show.output.usb, show.output.net).catch(() => {});
-  }, [show.output]);
+    // No lights added yet: leave any DMX box alone. Another lighting app on
+    // this computer may be using it, and opening it would black out its show.
+    lightingSetOutputs(show.output.usb && hasRig, show.output.net).catch(() => {});
+  }, [show.output, hasRig]);
 
   // Build: the programmer sits over the stage while editing.
   const progFrame = useRef(0);
