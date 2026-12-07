@@ -31,17 +31,18 @@ export const showStudio = (): boolean => !IS_WEB && !!STUDIO_URL;
 /** Church Studio's start page. A website goes in as `site`, a bare name as `name` (it finds the church), the same as churchstudio.io's own box. */
 export const STUDIO_START = "https://studio.whiteoakmedia.io/start";
 const looksLikeSite = (s: string) => !/\s/.test(s) && /\.[a-z]{2,}(\/|$|\?|#)/i.test(s);
-export function studioStartUrl(input: string): string {
+/** `via` says where in ProDeck it was opened: the Website page or the What's new tour. */
+export function studioStartUrl(input: string, via = "prodeck-website"): string {
   const v = input.trim();
   const q = new URLSearchParams();
-  if (!v) q.set("via", "prodeck-website");
+  if (!v) q.set("via", via);
   else if (looksLikeSite(v)) {
     q.set("site", v);
-    q.set("via", "prodeck-website");
+    q.set("via", via);
   } else {
     q.set("name", v);
     q.set("find", "1");
-    q.set("via", "prodeck-website-noweb");
+    q.set("via", `${via}-noweb`);
   }
   q.set("utm_source", "prodeck");
   q.set("utm_medium", "app");

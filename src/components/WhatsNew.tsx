@@ -1,10 +1,17 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { IS_WEB, KIOSK_DASH, TALLY_PARAM, pcoOauthStatus } from "../lib/tauri";
 import { IS_DEMO, IS_SHOTS, SHOT_WHATSNEW } from "../lib/demo";
 import { isFreshInstall } from "../lib/onboarding";
 import { requestNavigate } from "../lib/navigate";
 import { openHelp } from "../help/nav";
-import studioEditor from "../assets/studio/editor-home.webp";
+import phoneEditor from "../assets/studio/phone-editor.webp";
+import harbor from "../assets/studio/design-harbor.webp";
+import voltage from "../assets/studio/design-voltage.webp";
+import sanctuary from "../assets/studio/design-sanctuary.webp";
+import evergreen from "../assets/studio/design-evergreen.webp";
+import ink from "../assets/studio/design-ink.webp";
+import beacon from "../assets/studio/design-beacon.webp";
+import { studioStartUrl } from "../lib/tip";
 import { useProDeck } from "../store";
 import { useTracking } from "../trackingStore";
 import { openExternal } from "../lib/openExternal";
@@ -13,6 +20,7 @@ import {
   HEADLINERS,
   HERO,
   SUPPORT,
+  STUDIO_SHOWCASE,
   LIGHTING_OPEN_KEY,
   WHATS_NEW_EVENT,
   decide,
@@ -102,7 +110,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
       <div className="wn-actions">
         {f.page && (
           <button
-            className="btn small primary"
+            className={f.showcase ? "btn small" : "btn small primary"}
             onClick={() =>
               close(() => {
                 if (f.lightingPart) {
@@ -174,8 +182,11 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
         </header>
 
         <section className="wn-grid">
-          {HEADLINERS.map((f, i) => (
-            <article key={f.id} className={`wn-card tone-${f.tone}${f.wide ? " wn-wide" : ""}`} style={{ "--i": i } as CSSProperties}>
+          {HEADLINERS.map((f, i) =>
+            f.showcase ? (
+              <StudioCard key={f.id} f={f} i={i} actions={actions(f)} />
+            ) : (
+            <article key={f.id} className={`wn-card tone-${f.tone}`} style={{ "--i": i } as CSSProperties}>
               <div className="wn-art">{f.art && <ArtPiece art={f.art} />}</div>
               <div className="wn-body">
                 <h2>{f.title}</h2>
@@ -192,7 +203,8 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
                 {actions(f)}
               </div>
             </article>
-          ))}
+            ),
+          )}
         </section>
 
         <h2 className="wn-also-head">Also new</h2>
@@ -240,6 +252,134 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
         </footer>
       </div>
     </div>
+  );
+}
+
+/** In the same order as STUDIO_SHOWCASE.designs. */
+const STUDIO_DESIGNS = [harbor, ink, beacon, voltage, sanctuary, evergreen];
+
+/**
+ * Church Studio, White Oak Media's website builder, as its own showcase: its
+ * designs taking turns in a browser, the phone editor, a guest planning a
+ * visit, and a box that starts a church's new site right from the tour.
+ */
+function StudioCard({ f, i, actions }: { f: Feature; i: number; actions: ReactNode }) {
+  const S = STUDIO_SHOWCASE;
+  const [v, setV] = useState("");
+  const [short, setShort] = useState(false);
+  const go = () => {
+    const t = v.trim();
+    if (t && t.length < 3) return setShort(true);
+    openExternal(studioStartUrl(t, "prodeck-tour"));
+  };
+  return (
+    <article className={`wn-card wn-studio tone-${f.tone}`} style={{ "--i": i } as CSSProperties}>
+      <div className="st-stage" aria-hidden="true">
+        <div className="st-browser">
+          <div className="st-bar">
+            <i />
+            <i />
+            <i />
+            <span>yourchurch.org</span>
+          </div>
+          <div className="st-screens">
+            {STUDIO_DESIGNS.map((src, d) => (
+              <img key={src} src={src} alt="" style={{ "--d": d } as CSSProperties} />
+            ))}
+          </div>
+        </div>
+        <div className="st-designs">
+          {S.designs.map((name, d) => (
+            <figure key={name} style={{ "--d": d } as CSSProperties}>
+              <img src={STUDIO_DESIGNS[d]} alt="" />
+              <figcaption>{name}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="st-phone">
+          <img src={phoneEditor} alt="" />
+        </div>
+        <div className="st-guest">
+          <span className="st-guest-icon">
+            <svg viewBox="0 0 16 16" width="14" height="14">
+              <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <span>
+            <b>{S.guest}</b>
+            <small>{S.guestSub}</small>
+          </span>
+        </div>
+      </div>
+      <div className="wn-body">
+        <h2>{f.title}</h2>
+        <div className="wn-tag">{f.tagline}</div>
+        <p className="wn-what">{f.what}</p>
+        <ul className="st-perks">
+          {S.perks.map(([head, text]) => (
+            <li key={head}>
+              <span className="st-perk-icon">
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+              <span>
+                <b>{head}</b> {text}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <ol className="st-road" aria-label={S.roadLabel}>
+          {S.road.map((r) => (
+            <li key={r}>
+              <span className="st-stop" />
+              {r}
+            </li>
+          ))}
+        </ol>
+        <form
+          className="st-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            go();
+          }}
+        >
+          <label htmlFor="wn-studio-site" className="sr-only">
+            {S.boxLabel}
+          </label>
+          <input
+            id="wn-studio-site"
+            value={v}
+            onChange={(e) => {
+              setV(e.target.value);
+              setShort(false);
+            }}
+            placeholder={S.placeholder}
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button className="btn primary" type="submit">
+            {S.go}
+          </button>
+        </form>
+        {short && <p className="st-short">{S.tooShort}</p>}
+        <div className="st-fine">
+          <span className="st-rating">
+            <b>5.0</b>
+            <svg viewBox="0 0 100 20" width="60" height="12" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((k) => (
+                <path key={k} transform={`translate(${k * 20} 0)`} d="M10 1.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L10 14.8l-5.2 2.7 1-5.8L1.6 7.6l5.8-.8z" />
+              ))}
+            </svg>
+            {S.rating}
+          </span>
+          {S.fine.map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+        </div>
+        {actions}
+      </div>
+    </article>
   );
 }
 
@@ -426,21 +566,6 @@ function ArtPiece({ art }: { art: Art }) {
             ))}
           </div>
           <div className="wash" />
-        </div>
-      );
-    case "website":
-      return (
-        <div className="art art-website">
-          <div className="browser">
-            <div className="bar">
-              <i />
-              <i />
-              <i />
-              <span>yourchurch.org</span>
-            </div>
-            <img src={studioEditor} alt="" />
-          </div>
-          <div className="visit">Plan a visit</div>
         </div>
       );
     case "screens":

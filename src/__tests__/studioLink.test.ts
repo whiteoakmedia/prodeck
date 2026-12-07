@@ -22,6 +22,11 @@ describe("the Church Studio links", () => {
     expect(u.searchParams.get("site")).toBeNull();
   });
 
+  it("says when it came from the What's new tour", () => {
+    expect(new URL(studioStartUrl("gracechurch.org", "prodeck-tour")).searchParams.get("via")).toBe("prodeck-tour");
+    expect(new URL(studioStartUrl("Grace Life Church", "prodeck-tour")).searchParams.get("via")).toBe("prodeck-tour-noweb");
+  });
+
   it("opens the start page when nothing was typed", () => {
     const u = new URL(studioStartUrl(""));
     expect(u.searchParams.get("site")).toBeNull();

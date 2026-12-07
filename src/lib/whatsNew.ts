@@ -90,8 +90,7 @@ export type Art =
   | "lighting"
   | "vista"
   | "patch"
-  | "follow"
-  | "website";
+  | "follow";
 
 export interface Feature {
   id: string;
@@ -117,8 +116,8 @@ export interface Feature {
   help?: string;
   /** Big headline cards get an animated picture. */
   art?: Art;
-  /** Takes two columns on a wide screen, picture beside the words. */
-  wide?: boolean;
+  /** The Church Studio showcase: two columns on a wide screen, a try it box in place of the setup steps. */
+  showcase?: boolean;
   /** Small cards get an icon (components/Icon names). */
   icon?: string;
   /** The app's own colours (App.css tokens): accent, live, good, warn. */
@@ -208,20 +207,19 @@ export const HEADLINERS: Feature[] = [
   },
   {
     id: "website",
-    art: "website",
-    wide: true,
+    showcase: true,
     tone: "accent",
     title: "Your church's new website, ready in about two minutes",
     tagline: "Church Studio, from the team behind ProDeck.",
     what:
-      "Someone finds your church on Google, taps Plan a Visit, gets a warm welcome and a reminder, and you meet them Sunday. Church Studio builds your new site from your current one, follows up with every guest, turns your YouTube sermons into pages and keeps your Planning Center events in sync. 14 days free, no card.",
+      "Church Studio builds your new site from the one you have, or from your church's name if you don't have one. Then it keeps working after you publish.",
     steps: [
       "Open Website in the sidebar.",
       "Type your church's website, or its name if it doesn't have one.",
       "Press See my new site.",
     ],
     page: "website",
-    pageLabel: "See Church Studio",
+    pageLabel: "More about Church Studio",
   },
 ];
 
@@ -301,6 +299,26 @@ export function settingsTarget(f: Feature, atemOn: boolean): string | undefined 
 }
 
 /** Every string a viewer sees, for the copy rules test. */
+/** The Church Studio card's own words: the road a guest takes, the try it box, and the pictures' labels. */
+export const STUDIO_SHOWCASE = {
+  road: ["Finds you on Google", "Plans a visit", "Gets a warm welcome", "In a seat Sunday"],
+  roadLabel: "What your website does",
+  boxLabel: "Your church's website, or its name if it doesn't have one",
+  placeholder: "Your church's website or name",
+  go: "See my new site",
+  tooShort: "Type your church's website, or its full name.",
+  perks: [
+    ["Guest follow up", "A welcome right away, then friendly emails in your church's voice."],
+    ["Sermons on autopilot", "Post to YouTube and your website gets the sermon page."],
+    ["Planning Center built in", "Events and groups stay in sync, no double entry."],
+  ] as [string, string][],
+  fine: ["14 days free", "No card"],
+  rating: "on Google",
+  designs: ["Harbor", "Ink", "Beacon", "Voltage", "Sanctuary", "Evergreen"],
+  guest: "Maria plans a visit Sunday",
+  guestSub: "Welcome email sent",
+};
+
 export function allCopy(): string[] {
   const out = [HERO.kicker, HERO.title, HERO.sub, HERO.footer, SUPPORT.heroLine, SUPPORT.kicker, SUPPORT.title, SUPPORT.text, ...SUPPORT.points, SUPPORT.button];
   for (const f of [...HEADLINERS, ...ALSO_NEW]) {
@@ -308,5 +326,7 @@ export function allCopy(): string[] {
     if (f.settingsLabel) out.push(f.settingsLabel);
     if (f.pageLabel) out.push(f.pageLabel);
   }
+  const S = STUDIO_SHOWCASE;
+  out.push(...S.road, ...S.perks.flat(), S.roadLabel, S.boxLabel, S.placeholder, S.go, S.tooShort, ...S.fine, S.rating, ...S.designs, S.guest, S.guestSub);
   return out;
 }
