@@ -3,7 +3,7 @@
 // kept in the show, used like any other.
 
 import { useState } from "react";
-import type { Attr, FixtureKind, FixtureProfile } from "../../lib/lighting/types";
+import type { Attr, Capability, ChannelDef, FixtureKind, FixtureMode, FixtureProfile } from "../../lib/lighting/types";
 import { profileIdFor } from "../../lib/lighting/fixtureSources";
 
 export const CHANNEL_JOBS: { attr: Attr; name: string; rest?: number }[] = [
@@ -61,7 +61,7 @@ const STARTS: { name: string; kind: FixtureKind; ch: Attr[] }[] = [
   { name: "Dimmer only", kind: "dimmer", ch: ["intensity"] },
 ];
 
-type Row = { name: string; attr: Attr; rest: number };
+type Row = { name: string; attr: Attr; rest: number; capabilities?: Capability[] };
 const jobName = (a: Attr) => CHANNEL_JOBS.find((j) => j.attr === a)?.name ?? a;
 const rowFor = (a: Attr): Row => ({ name: jobName(a), attr: a, rest: CHANNEL_JOBS.find((j) => j.attr === a)?.rest ?? 0 });
 
@@ -72,31 +72,63 @@ export function makeProfile(maker: string, model: string, kind: FixtureKind, mod
     maker: maker.trim() || "Custom",
     model: model.trim(),
     kind,
-    modes: [{ name: mode.trim() || `${rows.length} channel`, channels: rows.map((r) => ({ name: r.name.trim() || jobName(r.attr), attr: r.attr, ...(r.rest ? { default: Math.max(0, Math.min(255, Math.round(r.rest))) } : {}) })) }],
+    modes: [{ name: mode.trim() || `${rows.length} channel`, channels: rows.map(channelOf) }],
     source: "Made in ProDeck",
   };
 }
 
-export function MakeLight({ onMade, onCancel, startName }: { onMade: (p: FixtureProfile) => void; onCancel: () => void; startName?: string }) {
-  const [maker, setMaker] = useState("");
-  const [model, setModel] = useState(startName ?? "");
-  const [kind, setKind] = useState<FixtureKind>("par");
-  const [mode, setMode] = useState("");
-  const [rows, setRows] = useState<Row[]>(STARTS[2].ch.map(rowFor));
+function channelOf(r: Row): ChannelDef {
+  return {
+    name: r.name.trim() || jobName(r.attr),
+    attr: r.attr,
+    ...(r.rest ? { default: Math.max(0, Math.min(255, Math.round(r.rest))) } : {}),
+    ...(r.capabilities?.length ? { capabilities: r.capabilities } : {}),
+  };
+}
+
+/** The form's rows for one of a light's modes, keeping each channel's ranges (gobo slots, strobe). */
+export function rowsOf(p: FixtureProfile, mode: string): Row[] {
+  const m = p.modes.find((x) => x.name === mode) ?? p.modes[0];
+  return (m?.channels ?? []).map((c) => ({ name: c.name, attr: c.attr, rest: c.default ?? 0, ...(c.capabilities ? { capabilities: c.capabilities } : {}) }));
+}
+
+/**
+ * A changed copy of a light type, for one church: same id, so this show's
+ * copy wins over the built-in one and every light of that type follows.
+ * Other modes stay as they were; a renamed mode replaces the old one.
+ */
+export function changeProfile(p: FixtureProfile, oldMode: string, kind: FixtureKind, mode: string, rows: Row[]): FixtureProfile {
+  const name = mode.trim() || oldMode;
+  const changed: FixtureMode = { name, channels: rows.map(channelOf) };
+  const modes = p.modes.some((m) => m.name === oldMode) ? p.modes.map((m) => (m.name === oldMode ? changed : m)) : [...p.modes, changed];
+  return { ...p, kind, modes, source: p.source === "Made in ProDeck" ? p.source : "Changed in ProDeck" };
+}
+
+/** With `edit`, the form opens on that light type's mode and saves a changed copy of it. */
+export function MakeLight({ onMade, onCancel, startName, edit }: { onMade: (p: FixtureProfile) => void; onCancel: () => void; startName?: string; edit?: { profile: FixtureProfile; mode: string } }) {
+  const [maker, setMaker] = useState(edit?.profile.maker ?? "");
+  const [model, setModel] = useState(edit?.profile.model ?? startName ?? "");
+  const [kind, setKind] = useState<FixtureKind>(edit?.profile.kind ?? "par");
+  const [mode, setMode] = useState(edit?.mode ?? "");
+  const [rows, setRows] = useState<Row[]>(() => (edit ? rowsOf(edit.profile, edit.mode) : STARTS[2].ch.map(rowFor)));
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const problem = !model.trim() ? "Give it a model name." : !rows.length ? "Add at least one channel." : "";
   return (
     <div className="lx-make">
-      <span className="lx-strong">Make a light from its manual</span>
-      <span className="lx-muted">Find the DMX chart in the light's manual: one row per channel, in order. Set the light's menu to the same mode.</span>
+      <span className="lx-strong">{edit ? `Change ${edit.profile.model}` : "Make a light from its manual"}</span>
+      <span className="lx-muted">
+        {edit
+          ? "Match the DMX chart in the light's manual, one row per channel. Every light of this type in your rig follows the change. Only this church's copy changes."
+          : "Find the DMX chart in the light's manual: one row per channel, in order. Set the light's menu to the same mode."}
+      </span>
       <div className="lx-add-grid lx-make-grid">
         <label className="lx-add-field">
           <span className="lx-cap">Maker</span>
-          <input className="lx-input" value={maker} onChange={(e) => setMaker(e.target.value)} placeholder="Chauvet" />
+          <input className="lx-input" value={maker} disabled={!!edit} onChange={(e) => setMaker(e.target.value)} placeholder="Chauvet" />
         </label>
         <label className="lx-add-field">
           <span className="lx-cap">Model</span>
-          <input className="lx-input" value={model} onChange={(e) => setModel(e.target.value)} placeholder="SlimPAR 56" />
+          <input className="lx-input" value={model} disabled={!!edit} onChange={(e) => setModel(e.target.value)} placeholder="SlimPAR 56" />
         </label>
         <label className="lx-add-field">
           <span className="lx-cap">Mode name</span>
@@ -159,8 +191,8 @@ export function MakeLight({ onMade, onCancel, startName }: { onMade: (p: Fixture
         <button className="lx-btn" onClick={onCancel}>
           Cancel
         </button>
-        <button className="lx-btn primary" disabled={!!problem} onClick={() => onMade(makeProfile(maker, model, kind, mode, rows))}>
-          Use this light
+        <button className="lx-btn primary" disabled={!!problem} onClick={() => onMade(edit ? changeProfile(edit.profile, edit.mode, kind, mode, rows) : makeProfile(maker, model, kind, mode, rows))}>
+          {edit ? "Save changes" : "Use this light"}
         </button>
       </div>
     </div>

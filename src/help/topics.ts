@@ -1131,16 +1131,52 @@ Setup lives in **Settings, Sound, Song Key**: the MIDI output (your Network MIDI
 
 - **Run:** the Sunday screen. Tap a look, press **GO** for the next one, ride the area sliders, hold for blackout, and **Service over** at the end.
 - **Build:** make and change looks: pick lights, then colour, brightness, position, beam and effects.
-- **Setup:** your lights, the room plan, how the lights connect, the schedule, the lock and backups.
+- **Setup:** your lights, the patch, the room plan, how the lights connect, the schedule, the lock and backups.
 
-To get going:
-1. **Setup, Lights:** add your lights by searching for them, or import a patch list.
-2. **Setup, Connections:** plug in a USB DMX box, or add Art-Net or sACN for lights on the network.
-3. **Setup, Room plan:** put each light where it really hangs.
-4. **Build:** make a few looks. Then use them in **Run**.
+To get going, press **Start setup** (or **Setup, Setup walk**). It goes one step at a time:
+1. **Bring in your lights:** from a Vista 3 show, a patch list, or by searching the library.
+2. **Check the addresses** on the patch map.
+3. **Connect** a USB DMX box, or Art-Net or sACN for lights on the network.
+4. **Test each light** to check the right one answers.
+5. **Lay out the room** (you can skip this and come back).
+6. **Starter looks** made for your rig.
+7. **Lock and finish** with a PIN, so volunteers only get Run.
 
 > Lighting runs on the booth computer only. Phones and kiosks don't change the lights.`,
-    related: ["lighting-lights", "lighting-connect", "lighting-run"],
+    related: ["lighting-setup", "lighting-lights", "lighting-connect", "lighting-run"],
+  },
+  {
+    id: "lighting-setup",
+    group: "Lighting",
+    title: "The setup walk",
+    aliases: ["set up lighting", "new church lighting", "first time lighting", "lighting wizard", "import vista", "vista 3", "chroma-q vista", "v3s"],
+    body: `**Setup, Setup walk** takes a new rig from nothing to looks a volunteer can run. Each step shows a tick once it's done, and you can leave and come back: ProDeck remembers where you got to on this computer.
+
+**Bringing in a Vista 3 show:** in Vista, save the show, then pick the **.v3s** file in **Bring in your lights**. ProDeck reads every fixture's name, type, mode and address. Kinds of light ProDeck doesn't know are listed, and **Find them** looks them up in the free fixture libraries. Vista's cues, palettes and timelines don't come across: start from **Starter looks** instead.
+
+**Patch lists** from other lighting apps come in the same way: a tab or comma separated file with a header row (Universe, Address, Model, Mode and so on). ProDeck's own address sheet reads back in too.
+
+Turn on **Keep each light's universe** if your lights span more than one universe and go out over Art-Net or sACN. Otherwise ProDeck fits them into universe 1 and says which lights to re-address.
+
+Run the walk again any time from **Setup, Setup walk**. It never removes anything on its own.`,
+    related: ["lighting-patch", "lighting-lights", "lighting-start"],
+  },
+  {
+    id: "lighting-patch",
+    group: "Lighting",
+    title: "The patch map",
+    aliases: ["dmx addresses", "address clash", "overlapping lights", "patch", "change a light's address", "dip switches", "address sheet", "edit fixture channels", "custom fixture", "fixture profile"],
+    body: `**Setup, Patch** shows each universe's 512 channels as a grid. Every light is a coloured run of channels.
+
+- **Move a light:** drag it to a new start channel, or pick it and type the universe and address. ProDeck won't drop it on top of another light.
+- **Red** means two lights share channels, or a light runs past 512. Neither will work right until it's fixed.
+- **Add a light:** tap an empty channel and pick from the library. It starts right there.
+- **Pick a light** to rename it, change its mode, turn it on to find it, or swap it for a different type. Older lights without a display show their **DIP switches** for the address.
+- **Tidy addresses** packs every light from channel 1 in the order they sit, with no gaps or overlaps. Every light that moves has to be set by hand, so save the address sheet after.
+- **Save address sheet** is a spreadsheet of every light's universe, address and mode, for whoever climbs the ladder.
+
+**Light types** lists each kind of light in your rig. **Channels** opens one to match its manual: rename a channel, change what it does, or add one. The change stays with your church and every light of that type follows. **Make a new light type** builds one from the manual when the library doesn't have it.`,
+    related: ["lighting-setup", "lighting-lights"],
   },
   {
     id: "lighting-lights",
@@ -1151,7 +1187,7 @@ To get going:
 - **Mode:** the one set on the light's own menu. It decides how many channels it uses.
 - **How many** and **First address:** ProDeck suggests the next free address and won't let two lights overlap. Set each light's address on the light to match.
 
-**Import patch list** reads the tab or comma separated list most lighting apps export, Lightkey's included. If it names lights ProDeck doesn't know, **Find them** looks them up in the libraries.
+**Import a file** reads a Vista 3 show (.v3s), or the tab or comma separated patch list most lighting apps export, Lightkey's included. If it names lights ProDeck doesn't know, **Find them** looks them up in the libraries.
 
 **Change** on a light type (or **Change what it is** for one light in the room plan) fixes a light patched as the wrong model. It keeps its address, place and looks.
 

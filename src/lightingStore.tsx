@@ -46,7 +46,7 @@ import { announcementLeads, itemLookToPlay, slideCueLook, autoAreas, autoGroups,
 import { applyLightkey, lightkeyToLooks, readLightkeyLayout, readLightkeyLooks, type LightkeyLook } from "./lib/lighting/lightkey";
 import { recolourLook, type Theme } from "./lib/lighting/themes";
 import { aimToDmx, wrapDeg } from "./lib/lighting/aim";
-import { importPatch, parsePatchList, type ImportResult } from "./lib/lighting/patchImport";
+import { importPatch, parsePatchList, type ImportResult, type PatchRow } from "./lib/lighting/patchImport";
 import { hazeNow, hazeValue } from "./lib/lighting/haze";
 import { allServices, firedBetween, nextStart, runningNow, type ScheduleItem, type Service } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, withoutLights, type LookEffect } from "./lib/lighting/effects";
@@ -207,6 +207,13 @@ interface LightingStore {
   /** `keepUniverses`: each light stays in its own universe instead of
    *  everything fitting into universe 1. */
   importList: (text: string, keepUniverses?: boolean) => ImportResult & { unknown: UnknownType[] };
+  /** The same from rows any importer made (a Vista show, a patch list).
+   *  `from` names the source for the backup copy ("the Vista show"). */
+  importRows: (rows: PatchRow[], keepUniverses?: boolean, from?: string) => ImportResult & { unknown: UnknownType[] };
+  /** Move lights to new addresses (the patch map). One undo step. */
+  repatch: (moves: { id: string; universe: number; address: number }[], label?: string) => void;
+  /** Rename one light. */
+  renameLight: (id: string, name: string) => void;
   /** Keep a profile from the fixture libraries in this show. */
   addProfile: (p: FixtureProfile) => void;
   /** Add `count` of a light from the next free address (or `start`). */
@@ -1461,8 +1468,9 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setMount: (ids, patch) =>
       setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), ...patch } } : f)) })),
 
-    importList: (text, keepUniverses = false) => {
-      const result = importPatch(parsePatchList(text), (r) => r.name || r.model, keepUniverses);
+    importList: (text, keepUniverses = false) => store.importRows(parsePatchList(text), keepUniverses, "the patch list"),
+    importRows: (rows, keepUniverses = false, from = "the patch list") => {
+      const result = importPatch(rows, (r) => r.name || r.model, keepUniverses);
       const fixtures = result.fixtures.map((f) => {
         const [maker, ...rest] = f.profileId.split("/");
         const p = findProfile(maker, rest.join("/"));
@@ -1471,7 +1479,6 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const unknown = fixtures.filter((f) => !modeOf(f));
       const problems = result.problems;
       // Lights ProDeck doesn't know yet, one entry per type, for "Find them".
-      const rows = parsePatchList(text);
       const types = new Map<string, UnknownType>();
       for (const f of unknown) {
         const [maker, ...rest] = f.profileId.split("/");
@@ -1485,8 +1492,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       // the room plan, matched by
       // address and fixture type.
       const old = new Map(showRef.current.fixtures.map((f) => [`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`, f]));
-      if (showRef.current.fixtures.length) void saveCopy("Before importing the patch list");
-      remember("importing the patch list", ["fixtures", "groups", "areas", "moved"]);
+      if (showRef.current.fixtures.length) void saveCopy(`Before importing ${from}`);
+      remember(`importing ${from}`, ["fixtures", "groups", "areas", "moved"]);
       const laidNew = autoLayout(fixtures, kindOf, moves);
       const laid = laidNew.map((f) => {
         const o = old.get(`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`);
@@ -1502,6 +1509,17 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setSelected([]);
       setProgrammer({});
       return { ...result, fixtures: laid, problems, unknown: [...types.values()] };
+    },
+    repatch: (moves, label = moves.length === 1 ? "moving a light" : `moving ${moves.length} lights`) => {
+      if (!moves.length) return;
+      remember(label, ["fixtures"]);
+      const to = new Map(moves.map((m) => [m.id, m]));
+      setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (to.has(f.id) ? { ...f, universe: to.get(f.id)!.universe, address: to.get(f.id)!.address } : f)) }));
+    },
+    renameLight: (id, name) => {
+      const n = name.trim();
+      if (!n) return;
+      setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (f.id === id ? { ...f, name: n.slice(0, 40) } : f)) }));
     },
     addProfile: (p) => {
       setShowProfiles([p, ...showRef.current.profiles.filter((x) => x.id !== p.id)]);

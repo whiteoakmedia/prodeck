@@ -26,11 +26,42 @@ export interface ImportResult {
   problems: string[];
 }
 
-/** Read the rows of a tab separated patch list. Headers decide the columns. */
+/** One line of a patch list into fields: tabs, or commas or semicolons with spreadsheet quoting. */
+export function splitFields(line: string, sep: string): string[] {
+  if (sep === "\t") return line.split("\t");
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"' && !cur.trim()) {
+      quoted = true;
+      cur = "";
+    } else if (ch === sep) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+/**
+ * Read the rows of a patch list: tab separated, or comma separated as a
+ * spreadsheet saves it (ProDeck's own address sheet reads back in). Headers
+ * decide the columns.
+ */
 export function parsePatchList(text: string): PatchRow[] {
-  const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim());
+  const lines = text.replace(/^\uFEFF/, "").replace(/\r/g, "").split("\n").filter((l) => l.trim());
   if (lines.length < 2) return [];
-  const head = lines[0].split("\t").map((h) => h.trim().toLowerCase());
+  const sep = lines[0].includes("\t") ? "\t" : lines[0].includes(",") ? "," : lines[0].includes(";") ? ";" : "\t";
+  const head = splitFields(lines[0], sep).map((h) => h.trim().toLowerCase());
   const col = (...names: string[]) => head.findIndex((h) => names.includes(h));
   const c = {
     universe: col("universe", "univ"),
@@ -44,7 +75,7 @@ export function parsePatchList(text: string): PatchRow[] {
   };
   const rows: PatchRow[] = [];
   for (const line of lines.slice(1)) {
-    const f = line.split("\t");
+    const f = splitFields(line, sep);
     const get = (i: number) => (i >= 0 ? (f[i] ?? "").trim() : "");
     const address = parseInt(get(c.address), 10);
     if (!address) continue;

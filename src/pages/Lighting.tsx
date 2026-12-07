@@ -19,6 +19,9 @@ import { TestLights } from "./lighting/TestLights";
 import { LightkeyLooks } from "./lighting/LightkeyLooks";
 import { ThemePick } from "./lighting/ThemePick";
 import { AddLights } from "./lighting/AddLights";
+import { PatchMap } from "./lighting/PatchMap";
+import { LockPanel, SetupFlow } from "./lighting/SetupFlow";
+import { ImportRig, UnknownNotice } from "./lighting/BringIn";
 import { OutputsPanel, outputLive } from "./lighting/OutputsPanel";
 import { SchedulePanel, describeWhat, whenNext } from "./lighting/SchedulePanel";
 import { ShowTab } from "./lighting/ShowTab";
@@ -26,7 +29,6 @@ import { ServiceTimeline } from "./lighting/ServiceTimeline";
 import { RunPlan } from "./lighting/RunPlan";
 import { Fader, HoldButton, lookPreview, triggerText } from "./lighting/controls";
 import { FadersPanel, HazerTankPanel, ScreenRunCard, ScreensPanel, SetColoursPanel, StarterLooks, TankWarning, TempoPanel } from "./lighting/Extras";
-import { candidatesFor, fetchProfile, fixtureIndex, matchMode, type IndexEntry } from "../lib/lighting/fixtureSources";
 import type { UnknownType } from "../lightingStore";
 import { CATEGORIES, COMMON_GROUPS, describeMidi, lookOutline, mergeLooks, nextLook, prevLook, readShow, readTime, resolveAim, showTime, songLooks, type Cue, type CueClock, type Look, type LookCategory, type MidiKey, type Trigger } from "../lib/lighting/show";
 import { IS_WEB as IS_WEB_CLIENT, assistComplete, assistStatus, lightingCopies, lightingCopyRead, lightingExport, ppGet, type Json, type LightingCopy } from "../lib/tauri";
@@ -510,7 +512,7 @@ function ControlsPanel() {
 /* --------------------------------------------------------------- Welcome */
 
 /** A church with no lights yet: three steps instead of an empty stage. */
-function LightingWelcome({ go }: { go: (part: "lights" | "connect" | "room") => void }) {
+function LightingWelcome({ go }: { go: (part: "walk" | "lights" | "connect" | "room") => void }) {
   const steps: { part: "lights" | "connect" | "room"; title: string; what: string; button: string }[] = [
     { part: "lights", title: "Add your lights", what: "Search about 2,400 lights by maker and model, or import the patch list your lighting app exports.", button: "Add lights" },
     { part: "connect", title: "Connect them", what: "Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights on the network.", button: "Connections" },
@@ -520,15 +522,21 @@ function LightingWelcome({ go }: { go: (part: "lights" | "connect" | "room") => 
     <section className="lx-welcome">
       <div>
         <div className="lx-h1">Lighting, for volunteers</div>
-        <p className="lx-muted">Looks anyone can run, a schedule for the house lights and hazer, and a stage that follows ProPresenter and the plan. Three steps to get going:</p>
+        <p className="lx-muted">Looks anyone can run, a schedule for the house lights and hazer, and a stage that follows ProPresenter and the plan. The setup walk takes you from an empty rig to your first looks, one step at a time. It can bring in a Vista 3 show or a patch list, so nobody retypes the rig.</p>
       </div>
+      <div className="lx-row">
+        <button className="lx-btn primary" onClick={() => go("walk")}>
+          Start setup
+        </button>
+      </div>
+      <p className="lx-muted">Or go straight to one part:</p>
       <ol className="lx-welcome-steps">
         {steps.map((st, i) => (
           <li key={st.part} className="lx-panel">
             <span className="lx-welcome-n">{i + 1}</span>
             <span className="lx-strong">{st.title}</span>
             <span className="lx-muted">{st.what}</span>
-            <button className={`lx-btn${i === 0 ? " primary" : ""}`} onClick={() => go(st.part)}>
+            <button className="lx-btn" onClick={() => go(st.part)}>
               {st.button}
             </button>
           </li>
@@ -2165,7 +2173,9 @@ function MoversPanel() {
 /* ----------------------------------------------------------------- Setup */
 
 const SETUP_PARTS = [
+  { id: "walk", name: "Setup walk" },
   { id: "lights", name: "Lights" },
+  { id: "patch", name: "Patch" },
   { id: "room", name: "Room plan" },
   { id: "connect", name: "Connections" },
   { id: "schedule", name: "Schedule" },
@@ -2184,7 +2194,7 @@ function Setup() {
     } catch {
       /* private window */
     }
-    return show.fixtures.length ? "room" : "lights";
+    return !show.fixtures.length ? "walk" : "lights";
   });
   const pickPart = (p: SetupPart) => {
     setPart(p);
@@ -2196,43 +2206,8 @@ function Setup() {
   };
   const [problems, setProblems] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
-  const [keepUniverses, setKeepUniverses] = useState(false);
   const [note, setNote] = useState("");
   const [unknown, setUnknown] = useState<UnknownType[]>([]);
-  const [finding, setFinding] = useState(false);
-  // Lights the patch list named that ProDeck didn't know: look each kind up
-  // in the fixture libraries and use the best match with the same mode.
-  const findUnknown = async () => {
-    setFinding(true);
-    const entries = await fixtureIndex().catch(() => [] as IndexEntry[]);
-    const found: string[] = [], missed: string[] = [];
-    for (const t of unknown) {
-      let done = false;
-      for (const e of candidatesFor(entries, t.maker, t.model).slice(0, 3)) {
-        try {
-          const p = await fetchProfile(e);
-          const m = matchMode(p, t.mode, t.channels || undefined);
-          if (!m) continue;
-          L.adoptProfile(t.ids, p, m.name);
-          found.push(`${t.model} (${m.name})`);
-          done = true;
-          break;
-        } catch {
-          /* try the next match */
-        }
-      }
-      if (!done) missed.push(`${t.maker} ${t.model} (${t.mode})`);
-    }
-    setUnknown((u) => u.filter((t) => missed.includes(`${t.maker} ${t.model} (${t.mode})`)));
-    setNote(
-      [found.length ? `Found ${found.join(", ")}.` : "", missed.length ? `Couldn't find ${missed.join(", ")}. Add ${missed.length === 1 ? "it" : "them"} by hand with Add lights, or check the maker and model in your patch list.` : ""]
-        .filter(Boolean)
-        .join(" "),
-    );
-    setFinding(false);
-  };
-  const [pin, setPin] = useState("");
-  const file = useRef<HTMLInputElement>(null);
 
   const types = new Map<string, { key: string; model: string; maker: string; mode: string; count: number; kind: string; ids: string[]; names: string[] }>();
   for (const f of show.fixtures) {
@@ -2263,6 +2238,13 @@ function Setup() {
           </button>
         )}
       </div>
+      {part === "walk" && <SetupFlow onFinish={() => pickPart("patch")} />}
+      {part === "patch" &&
+        (show.fixtures.length ? (
+          <PatchMap />
+        ) : (
+          <p className="lx-empty">Add your lights first, in Lights or the setup walk. Then every address shows here.</p>
+        ))}
       {part === "lights" && (
         <div className="lx-setup-col">
         <section className="lx-panel">
@@ -2282,23 +2264,11 @@ function Setup() {
               <button className={`lx-btn${adding ? " primary" : ""}`} aria-pressed={adding} onClick={() => setAdding(!adding)}>
                 {adding ? "Done adding" : "Add lights"}
               </button>
-              <button className="lx-btn primary" onClick={() => file.current?.click()}>
-                Import patch list
-              </button>
-              <label className="lx-check lx-keepu" title="For rigs whose other universes go out over Art-Net or sACN">
-                <input type="checkbox" checked={keepUniverses} onChange={(e) => setKeepUniverses(e.target.checked)} /> Keep each light's universe
-              </label>
-              <input
-                ref={file}
-                type="file"
-                accept=".tsv,.txt,.csv,text/tab-separated-values,text/plain"
-                hidden
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (!f) return;
-                  if (show.fixtures.length && !(await askConfirm("Replace the rig with this patch list? Looks keep the lights that are still in it.", "Replace the rig"))) return;
-                  const r = L.importList(await f.text(), keepUniverses);
+              <ImportRig
+                primary
+                label="Import a file"
+                onDone={(r) => {
+                  setNote(r.note);
                   setProblems(r.problems);
                   setUnknown(r.unknown);
                 }}
@@ -2331,17 +2301,7 @@ function Setup() {
               </button>
             </div>
           )}
-          {unknown.length > 0 && (
-            <div className="lx-notice">
-              <span>
-                {unknown.length === 1 ? "1 kind of light" : `${unknown.length} kinds of light`} in that list {unknown.length === 1 ? "isn't" : "aren't"} built into ProDeck:{" "}
-                {unknown.map((t) => `${t.maker} ${t.model}`).join(", ")}. ProDeck can look {unknown.length === 1 ? "it" : "them"} up in the free fixture libraries.
-              </span>
-              <button className="lx-btn primary" disabled={finding} onClick={() => void findUnknown()}>
-                {finding ? "Looking..." : "Find them"}
-              </button>
-            </div>
-          )}
+          <UnknownNotice unknown={unknown} setUnknown={setUnknown} onNote={setNote} />
           {
             <div className="lx-types">
               {[...types.values()]
@@ -2365,7 +2325,7 @@ function Setup() {
                     </span>
                   </div>
                 ))}
-              {show.fixtures.length === 0 && !adding && <p className="lx-empty">Add your lights by searching for them, or import a patch list (the tab or comma separated list most lighting apps export).</p>}
+              {show.fixtures.length === 0 && !adding && <p className="lx-empty">Add your lights by searching for them, or import a Vista 3 show or a patch list (the tab or comma separated list most lighting apps export).</p>}
             </div>
           }
           {show.moved.length > 0 && (
@@ -2439,28 +2399,7 @@ function Setup() {
       )}
       {part === "lock" && (
         <div className="lx-setup-narrow">
-        <section className="lx-panel">
-          <span className="lx-cap">Lock</span>
-          <span className="lx-muted">{show.lockPin ? "Build and Setup ask for the lighting PIN." : "Anyone can open Build and Setup. Set a PIN so volunteers only get Run."}</span>
-          <div className="lx-row">
-            <input className="lx-input" inputMode="numeric" placeholder="New PIN, 4 to 8 digits" aria-label="New lighting PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
-            <button
-              className="lx-btn"
-              disabled={pin.length < 4}
-              onClick={() => {
-                L.updateShow((s) => ({ ...s, lockPin: pin }));
-                setPin("");
-              }}
-            >
-              Set
-            </button>
-          </div>
-          {show.lockPin && (
-            <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, lockPin: "" }))}>
-              Remove the PIN
-            </button>
-          )}
-        </section>
+          <LockPanel />
         </div>
       )}
     </div>

@@ -14,8 +14,9 @@ import { MakeLight } from "./MakeLight";
 type Hit = { kind: "have"; profile: FixtureProfile } | { kind: "find"; entry: IndexEntry };
 
 /** With `replace`, the picked light type is used for those lights instead
- *  of adding new ones: for a light patched as the wrong model. */
-export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; replace?: { ids: string[]; name: string } }) {
+ *  of adding new ones: for a light patched as the wrong model. With `at`,
+ *  new lights start there (a free spot picked on the patch map). */
+export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: string) => void; replace?: { ids: string[]; name: string }; at?: { universe: number; address: number }; onCancel?: () => void }) {
   const L = useLighting();
   const [q, setQ] = useState("");
   const [index, setIndex] = useState<IndexEntry[] | null>(null);
@@ -27,7 +28,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
   const [start, setStart] = useState(1);
   const [name, setName] = useState("");
   const [making, setMaking] = useState(false);
-  const [universe, setUniverse] = useState(1);
+  const [universe, setUniverse] = useState(at?.universe ?? 1);
   const usedUniverses = Math.max(1, ...L.show.fixtures.map((f) => f.universe || 1));
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
     const m = p.modes[0]?.name ?? "";
     setMode(m);
     setName(p.model.replace(/^(.{0,18}).*$/, "$1").trim());
-    setStart(freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(p, m), universe) || 1);
+    setStart(at ? at.address : freeAddress(L.show.fixtures, (f) => modeOf(f)?.channels.length ?? 1, footprint(p, m), universe) || 1);
     setErr("");
   };
   const pick = async (h: Hit) => {
@@ -139,9 +140,16 @@ export function AddLights({ onDone, replace }: { onDone: (msg: string) => void; 
             })}
             {q && index && !hits.length && <p className="lx-muted">Nothing matches. Try just the model, like Rogue R2.</p>}
           </div>
-          <button className="lx-link" onClick={() => setMaking(true)}>
-            Can't find it? Make it from the light's manual
-          </button>
+          <div className="lx-row">
+            <button className="lx-link" onClick={() => setMaking(true)}>
+              Can't find it? Make it from the light's manual
+            </button>
+            {onCancel && (
+              <button className="lx-link" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+          </div>
         </>
       ) : (
         <div className="lx-add-form">
