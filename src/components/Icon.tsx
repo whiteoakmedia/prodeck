@@ -21,6 +21,14 @@ const paths: Record<string, ReactNode> = {
       <path d="M8 21h8M12 17v4" />
     </>
   ),
+  // A browser window: the church's website (Church Studio).
+  website: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M6.5 6.5h.01M9 6.5h.01" />
+      <path d="M7 13h6M7 16h10" />
+    </>
+  ),
   // A stage light on a yoke, throwing a beam.
   lighting: (
     <>

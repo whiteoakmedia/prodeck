@@ -6,7 +6,7 @@ import { CONSOLES, consoleLabel, consoleNeedsMidi, isNrpnConsole, midiBaseForSwi
 import { rebase } from "../lib/formRebase";
 import { NdiNotice } from "../components/NdiNotice";
 import { openExternal } from "../lib/openExternal";
-import { showTips, tipUrl } from "../lib/tip";
+import { showStudio, showTips, studioUrl, tipUrl } from "../lib/tip";
 import { LegalDialog, type LegalKind } from "../components/LegalDialog";
 import { requestWizard } from "../lib/wizards";
 import { ReleaseNotesOptIn } from "../components/ReleaseNotesOptIn";
@@ -4188,6 +4188,24 @@ function TipBox() {
   );
 }
 
+/** Settings, Help & support: White Oak Media's website builder, said once and quietly (lib/tip.ts). */
+function StudioBox() {
+  if (!showStudio()) return null;
+  return (
+    <div className="tip-box studio-box">
+      <div>
+        <strong>Church Studio, also from White Oak Media</strong>
+        <p className="muted small" style={{ margin: "2px 0 0" }}>
+          A new church website built from your current one in about two minutes, with visit planning, guest follow up and Planning Center built in. 14 days free.
+        </p>
+      </div>
+      <button className="btn small" onClick={() => openExternal(studioUrl("settings"))}>
+        Take a look
+      </button>
+    </div>
+  );
+}
+
 function HelpCard() {
   const { subsystems } = useAlerts();
   const { settings, refreshSettings } = useProDeck();
@@ -4243,6 +4261,7 @@ function HelpCard() {
         <HelpLink section="honest" />
       </div>
       <TipBox />
+      <StudioBox />
       <div className="rel-actions" style={{ justifyContent: "flex-start", gap: 8, marginBottom: 10 }}>
         <button className="btn small" onClick={() => helpOpen().catch(() => window.open(DOCS_URL, "_blank", "noopener"))}>Open the guide</button>
         <button className="btn small" onClick={openWhatsNew}>What's new</button>

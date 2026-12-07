@@ -18,3 +18,33 @@ export function tipUrl(): string {
 }
 
 export const showTips = (): boolean => !IS_WEB && !!tipUrl();
+
+/**
+ * Church Studio, White Oak Media's church website builder: one quiet line
+ * under the sidebar credit and a card in Settings, Help & support. Booth
+ * computer only, like the support link: phones, kiosks and TVs never show it.
+ */
+export const STUDIO_URL = "https://churchstudio.io/";
+export const studioUrl = (where: "sidebar" | "settings" | "website"): string => `${STUDIO_URL}?utm_source=prodeck&utm_medium=app&utm_campaign=${where}`;
+export const showStudio = (): boolean => !IS_WEB && !!STUDIO_URL;
+
+/** Church Studio's start page. A website goes in as `site`, a bare name as `name` (it finds the church), the same as churchstudio.io's own box. */
+export const STUDIO_START = "https://studio.whiteoakmedia.io/start";
+const looksLikeSite = (s: string) => !/\s/.test(s) && /\.[a-z]{2,}(\/|$|\?|#)/i.test(s);
+export function studioStartUrl(input: string): string {
+  const v = input.trim();
+  const q = new URLSearchParams();
+  if (!v) q.set("via", "prodeck-website");
+  else if (looksLikeSite(v)) {
+    q.set("site", v);
+    q.set("via", "prodeck-website");
+  } else {
+    q.set("name", v);
+    q.set("find", "1");
+    q.set("via", "prodeck-website-noweb");
+  }
+  q.set("utm_source", "prodeck");
+  q.set("utm_medium", "app");
+  q.set("utm_campaign", "website");
+  return `${STUDIO_START}?${q.toString()}`;
+}

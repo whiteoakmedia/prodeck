@@ -100,6 +100,8 @@ import { HelpPage } from "./pages/Help";
 import { HELP_EVENT } from "./help/nav";
 import { RoutingPage } from "./pages/Routing";
 import { LightingPage } from "./pages/Lighting";
+import { WebsitePage, WEBSITE_SEEN_KEY } from "./pages/Website";
+import { showStudio } from "./lib/tip";
 import { LightingProvider } from "./lightingStore";
 import { FeedbackHost } from "./components/FeedbackDialog";
 import { ChopRunner } from "./chopStore";
@@ -120,7 +122,8 @@ type Page =
   | "report"
   | "recording"
   | "settings"
-  | "help";
+  | "help"
+  | "website";
 
 // Multiview is hidden (Aug 2026): the only NDI source here is ProPresenter's
 // stage output — there are no NDI cameras. The Captions page came back in
@@ -153,6 +156,13 @@ function Shell() {
   );
   const page = nav.value;
   const setPage = nav.go;
+  const [websiteSeen, setWebsiteSeen] = useState(() => {
+    try {
+      return localStorage.getItem(WEBSITE_SEEN_KEY) === "1";
+    } catch {
+      return true;
+    }
+  });
   useEffect(() => {
     const editable = (t: EventTarget | null) =>
       t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -349,6 +359,27 @@ function Shell() {
             <span>Messages</span>
             {chat.unread > 0 && <span className="nav-badge">{chat.unread}</span>}
           </button>
+          {/* Church Studio, from the people who give ProDeck away. Booth only. */}
+          {showStudio() && (
+            <button
+              className={`nav-item ${page === "website" ? "active" : ""}`}
+              onClick={async () => {
+                if (page === "settings" && isSettingsDirty() &&
+                  !(await askConfirm("Leave Settings without saving your changes?", "Leave without saving"))) return;
+                try {
+                  localStorage.setItem(WEBSITE_SEEN_KEY, "1");
+                } catch {
+                  /* private window */
+                }
+                setWebsiteSeen(true);
+                setPage("website");
+              }}
+            >
+              <Icon name="website" />
+              <span>Website</span>
+              {!websiteSeen && <span className="nav-new">New</span>}
+            </button>
+          )}
         </nav>
         <div className="sidebar-footer">
           {/* Traffic lights + click-for-what-to-do; replaces the old
@@ -406,6 +437,7 @@ function Shell() {
         {page === "checklists" && <ChecklistsPage />}
         {page === "routing" && <RoutingPage />}
         {page === "lighting" && <LightingPage />}
+        {page === "website" && <WebsitePage />}
         {page === "report" && <Report />}
         {page === "recording" && <RecordingPage />}
         {page === "settings" && <SettingsPage />}
