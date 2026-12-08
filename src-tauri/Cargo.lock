@@ -3992,7 +3992,7 @@ dependencies = [
 
 [[package]]
 name = "prodeck"
-version = "0.9.132"
+version = "0.9.133"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
