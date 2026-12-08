@@ -500,6 +500,10 @@ export interface Settings {
   openlp_port?: number;
   openlp_user?: string;
   openlp_password?: string;
+  /** What the church has (lib/gear.ts). */
+  gear?: string[];
+  gear_set?: boolean;
+  gear_all?: boolean;
   vista_enabled?: boolean;
   vista_host?: string;
   vista_port?: number;

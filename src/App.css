@@ -11060,3 +11060,21 @@ select.input {
 .vista-editor .vista-row:last-of-type { border-bottom: 0; }
 .vista-num { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .vista-num .input { width: 72px; }
+
+/* What you have (components/GearPicker) */
+.gear-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.gear-pick.off { opacity: 0.5; }
+.gear-group { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gear-group legend { padding: 0; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.gear-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); cursor: pointer; }
+.gear-item.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.gear-item input { margin-top: 3px; flex: none; }
+.gear-item input:disabled { cursor: default; }
+.gear-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gear-text strong { font-size: 13.5px; }
+.gear-text span { font-size: 12px; color: var(--muted); }
+.set-tucked { margin-top: 6px !important; }
+.wpick-more > summary { cursor: pointer; list-style: revert; }
+.wpick-more[open] > summary { margin-bottom: 8px; }
+.help-other > summary { cursor: pointer; list-style: revert; }
+.help-other > summary h3 { display: inline; }

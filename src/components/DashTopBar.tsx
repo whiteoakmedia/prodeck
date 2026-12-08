@@ -6,6 +6,8 @@ import { activePresentation, currentSlideIndex, currentTotalCues } from "../lib/
 import { slideProgress, slideProgressText } from "../lib/slideProgress";
 import { Icon } from "./Icon";
 import { DASHBOARD_TEMPLATES, type Dashboard as Dash, type DashboardTemplate } from "../lib/dashboards";
+import { templateShows } from "../lib/gear";
+import { useShownGear } from "../lib/useGear";
 
 /**
  * The producer bar.
@@ -121,6 +123,7 @@ export function DashTopBar({
 }) {
   const pco = usePco();
   const [viewMenu, setViewMenu] = useState(false);
+  const gear = useShownGear();
   const [dateMenu, setDateMenu] = useState(false);
   const [timeMenu, setTimeMenu] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -216,7 +219,7 @@ export function DashTopBar({
               Blank
               <span className="pb-item-sub">Start empty and add your own widgets.</span>
             </button>
-            {DASHBOARD_TEMPLATES.map((t) => (
+            {DASHBOARD_TEMPLATES.filter((t) => templateShows(t.build().map((w) => w.type), gear)).map((t) => (
               <button
                 key={t.key}
                 className="pb-item"

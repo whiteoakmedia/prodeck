@@ -8,6 +8,8 @@ import { useRelay } from "../relayStore";
 import { Icon } from "../components/Icon";
 import { DashTopBar } from "../components/DashTopBar";
 import { WIDGETS, WIDGET_MAP, WIDGET_GROUP_ORDER, WidgetTitle } from "../widgets/registry";
+import { WIDGET_GEAR, shows } from "../lib/gear";
+import { useShownGear } from "../lib/useGear";
 import { WIDGET_BLURBS, WidgetPreview } from "../widgets/previews";
 import { askConfirm, askText } from "../lib/dialogs";
 import { IS_SHOTS, IS_WEB, SHOT_DASH } from "../lib/tauri";
@@ -55,6 +57,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
   const [activeId, setActiveId] = useState<string>("");
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  const gear = useShownGear();
   const [pickQuery, setPickQuery] = useState("");
   const [saveError, setSaveError] = useState("");
   useEffect(() => {
@@ -376,38 +379,49 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
             onChange={(e) => setPickQuery(e.target.value)}
           />
           <div className="wpick-body">
-            {WIDGET_GROUP_ORDER.map((group) => {
+            {(() => {
               const q = pickQuery.trim().toLowerCase();
-              const items = WIDGETS.filter(
-                (w) =>
-                  w.group === group &&
-                  (w.label.toLowerCase().includes(q) || (WIDGET_BLURBS[w.type] ?? "").toLowerCase().includes(q)),
+              const hits = WIDGETS.filter(
+                (w) => w.label.toLowerCase().includes(q) || (WIDGET_BLURBS[w.type] ?? "").toLowerCase().includes(q),
               );
-              if (items.length === 0) return null;
+              // Tiles for gear the church didn't tick fold away; a search finds them all.
+              const mine = q ? hits : hits.filter((w) => shows(WIDGET_GEAR[w.type], gear));
+              const others = q ? [] : hits.filter((w) => !mine.includes(w));
+              const item = (w: (typeof WIDGETS)[number]) => (
+                <button key={w.type} className="wpick-item" onClick={() => addWidget(w.type)}>
+                  <WidgetPreview type={w.type} />
+                  <span className="wpick-text">
+                    <span className="wpick-name">{w.label}</span>
+                    {WIDGET_BLURBS[w.type] && <span className="wpick-blurb">{WIDGET_BLURBS[w.type]}</span>}
+                  </span>
+                  <span className="wpick-size" title="Starting size, in grid squares">
+                    {w.w}×{w.h}
+                  </span>
+                </button>
+              );
               return (
-                <div key={group} className="wpick-group">
-                  <div className="wpick-gh">{group}</div>
-                  <div className="wpick-grid">
-                    {items.map((w) => (
-                      <button
-                        key={w.type}
-                        className="wpick-item"
-                        onClick={() => addWidget(w.type)}
-                      >
-                        <WidgetPreview type={w.type} />
-                        <span className="wpick-text">
-                          <span className="wpick-name">{w.label}</span>
-                          {WIDGET_BLURBS[w.type] && <span className="wpick-blurb">{WIDGET_BLURBS[w.type]}</span>}
-                        </span>
-                        <span className="wpick-size" title="Starting size, in grid squares">
-                          {w.w}×{w.h}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <>
+                  {WIDGET_GROUP_ORDER.map((group) => {
+                    const items = mine.filter((w) => w.group === group);
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={group} className="wpick-group">
+                        <div className="wpick-gh">{group}</div>
+                        <div className="wpick-grid">{items.map(item)}</div>
+                      </div>
+                    );
+                  })}
+                  {others.length > 0 && (
+                    <details className="wpick-group wpick-more">
+                      <summary className="wpick-gh">
+                        {others.length} more {others.length === 1 ? "tile" : "tiles"} for gear you didn't tick
+                      </summary>
+                      <div className="wpick-grid">{others.map(item)}</div>
+                    </details>
+                  )}
+                </>
               );
-            })}
+            })()}
           </div>
         </div>
       )}

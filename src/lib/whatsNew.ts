@@ -7,6 +7,7 @@
 // The copy lives here so a test can hold it to the house rules (no dashes,
 // at most one exclamation mark) and check every link goes somewhere real.
 
+import type { GearId } from "./gear";
 import { TIP_URL } from "./tip";
 
 export const WHATS_NEW_EDITION = "2026-12-lighting";
@@ -118,6 +119,8 @@ export interface Feature {
   art?: Art;
   /** The Church Studio showcase: two columns on a wide screen, a try it box in place of the setup steps. */
   showcase?: boolean;
+  /** Only for churches with this gear (lib/gear.ts); none = everyone. */
+  needs?: GearId[];
   /** Small cards get an icon (components/Icon names). */
   icon?: string;
   /** The app's own colours (App.css tokens): accent, live, good, warn. */
@@ -172,6 +175,7 @@ export const HEADLINERS: Feature[] = [
   },
   {
     id: "patch",
+    needs: ["lighting"],
     art: "patch",
     tone: "good",
     title: "A patch map you can drag",
@@ -190,6 +194,7 @@ export const HEADLINERS: Feature[] = [
   },
   {
     id: "follow",
+    needs: ["lighting"],
     art: "follow",
     tone: "warn",
     title: "Looks that follow the service",
@@ -226,6 +231,7 @@ export const HEADLINERS: Feature[] = [
 export const ALSO_NEW: Feature[] = [
   {
     id: "lighting-keys",
+    needs: ["lighting"],
     icon: "grid",
     tone: "accent",
     title: "Lights from a Stream Deck or MIDI",
@@ -237,6 +243,7 @@ export const ALSO_NEW: Feature[] = [
   },
   {
     id: "lighting-schedule",
+    needs: ["lighting"],
     icon: "clock",
     tone: "good",
     title: "A schedule for the hazer and house lights",
@@ -248,6 +255,7 @@ export const ALSO_NEW: Feature[] = [
   },
   {
     id: "lighting-widgets",
+    needs: ["lighting"],
     icon: "dashboard",
     tone: "accent",
     title: "Lighting on your dashboards",
@@ -259,6 +267,7 @@ export const ALSO_NEW: Feature[] = [
   },
   {
     id: "pro-steady",
+    needs: ["propresenter"],
     icon: "slides",
     tone: "warn",
     title: "A steadier ProPresenter link",

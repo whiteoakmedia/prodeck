@@ -3,6 +3,8 @@ import { ReleaseNotesOptIn } from "./ReleaseNotesOptIn";
 import { PcoConnect } from "./PcoConnect";
 import { useProDeck } from "../store";
 import { usePco } from "../pcoStore";
+import { configuredGear, pickedGear, templateShows, type GearId } from "../lib/gear";
+import { GearPicker } from "./GearPicker";
 import {
   getSettings,
   updateSettings,
@@ -63,7 +65,7 @@ type Stage =
 
 const STAGES: { id: Stage; label: string }[] = [
   { id: "welcome", label: "Welcome" },
-  { id: "tools", label: "What it connects" },
+  { id: "tools", label: "What you have" },
   { id: "propresenter", label: "ProPresenter" },
   { id: "pco", label: "Planning Center" },
   { id: "web", label: "Phones & kiosks" },
@@ -75,44 +77,13 @@ const STAGES: { id: Stage; label: string }[] = [
 ];
 const STAGE_KEY = "prodeck.setupStage";
 
-// Everything ProDeck currently connects to, for the "what it supports" map.
-const TOOLS: {
-  group: string;
-  items: { name: string; need: "core" | "opt"; what: string }[];
-}[] = [
-  {
-    group: "The essentials",
-    items: [
-      { name: "ProPresenter", need: "core", what: "Live slides, the rundown, triggers, and slide-note automation." },
-      { name: "Planning Center", need: "core", what: "Service plans, teams, call times, mic assignments." },
-      { name: "Phones & kiosks", need: "opt", what: "These dashboards on any phone, tablet, or kiosk on your network." },
-    ],
-  },
-  {
-    group: "Audio & console",
-    items: [
-      { name: "Audio input", need: "opt", what: "Calibrated SPL + RTA metering from any input, including Dante." },
-      { name: "Sound console", need: "opt", what: "Allen & Heath Avantis, dLive or SQ, Behringer X32 / Midas M32, and Yamaha CL, QL or TF. Mutes, faders, scenes and names mirrored live, plus a watchdog that pages one person about setup changes." },
-      { name: "Song-key MIDI send", need: "opt", what: "Push the live song's key to Waves / plugin scenes over MIDI." },
-    ],
-  },
-  {
-    group: "Stream & lobby",
-    items: [
-      { name: "NDI stage feed", need: "opt", what: "Any NDI source as a confidence tile on a dashboard." },
-      { name: "Live viewers (GA4)", need: "opt", what: "Realtime watch-page count from your stream's analytics." },
-      { name: "TapLink NFC discs", need: "opt", what: "Lobby discs whose link follows the service automatically." },
-      { name: "Stream Deck", need: "opt", what: "Physical keys for tap, clears, and live readouts via Companion." },
-    ],
-  },
-  {
-    group: "Crew & cloud",
-    items: [
-      { name: "Crew phones", need: "opt", what: "Installable app: pages, chat, check-in, checklists." },
-      { name: "Your own domain", need: "opt", what: "Reach it anywhere, with a read-only fallback when the Mac is off." },
-    ],
-  },
-];
+// The setup steps that belong to one kind of gear: skipped when the church
+// picked its gear and that isn't on the list.
+const STAGE_GEAR: Partial<Record<Stage, GearId>> = { propresenter: "propresenter", pco: "pco", console: "desk", taplink: "taplink" };
+function skipStage(st: Stage, have: Set<GearId> | null): boolean {
+  const g = STAGE_GEAR[st];
+  return !!g && !!have && !have.has(g);
+}
 
 // Optional connections the Done screen hands off to Settings, with the exact
 // card each one lives in.
@@ -160,6 +131,18 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
   const pco = usePco();
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("welcome");
+
+  // What the church has (lib/gear.ts): picked on the "What you have" step,
+  // and the steps for gear it didn't pick are skipped.
+  const [gearPick, setGearPick] = useState<GearId[]>([]);
+  const gearRef = useRef<GearId[]>([]);
+  gearRef.current = gearPick;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  useEffect(() => {
+    if (!open || !settings) return;
+    setGearPick(settings.gear_set ? ((settings.gear ?? []) as GearId[]) : configuredGear(settings));
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // PCO
   const [pcoMsg, setPcoMsg] = useState("");
@@ -368,11 +351,25 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
   const idx = STAGES.findIndex((s) => s.id === stage);
   const go = (s: Stage) => setStage(s);
   // Functional updates: a delayed `next` must step from wherever the user IS.
+  // Steps for gear the church didn't pick are stepped over.
   const step = (delta: number) =>
     setStage((cur) => {
-      const i = STAGES.findIndex((x) => x.id === cur);
-      return STAGES[Math.max(0, Math.min(i + delta, STAGES.length - 1))].id;
+      let i = STAGES.findIndex((x) => x.id === cur);
+      do i = Math.max(0, Math.min(i + delta, STAGES.length - 1));
+      while (i > 0 && i < STAGES.length - 1 && skipStage(STAGES[i].id, pickedGear(gearRef.current, settingsRef.current)));
+      return STAGES[i].id;
     });
+  async function saveGear() {
+    // Nothing ticked: leave it unpicked, so everything shows.
+    if (!gearPick.length) return;
+    try {
+      const cur = (await getSettings()) as Settings;
+      await updateSettings({ ...cur, gear: gearPick, gear_set: true });
+      await refreshSettings();
+    } catch {
+      /* the list can be picked later in Settings */
+    }
+  }
   const next = () => step(1);
   const back = () => step(-1);
   const finish = () => {
@@ -488,6 +485,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
       const add: Dash[] = [];
       for (const t of DASHBOARD_TEMPLATES) {
         if (!picked[t.key] || have.has(t.name)) continue;
+        if (!templateShows(t.build().map((w) => w.type), pickedGear(gearRef.current, settings))) continue;
         add.push({ id: newId(), name: t.name, widgets: t.build() } as Dash);
       }
       if (add.length === 0) {
@@ -557,7 +555,8 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
   const consoleMeta = consoleInfo(deskModel);
   const deskFields = setupFields(deskModel);
-  const templatesToShow = DASHBOARD_TEMPLATES;
+  // Only templates for the gear picked on the "What you have" step.
+  const templatesToShow = DASHBOARD_TEMPLATES.filter((t) => templateShows(t.build().map((w) => w.type), pickedGear(gearPick, settings)));
 
   return (
     <div className="ob-root">
@@ -568,7 +567,8 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
           <span>ProDeck</span>
         </div>
         <ol className="ob-steps">
-          {STAGES.map((st, i) => {
+          {STAGES.filter((st) => !skipStage(st.id, pickedGear(gearPick, settings))).map((st, n) => {
+            const i = STAGES.indexOf(st);
             const cls = st.id === stage ? "on" : doneState(st.id) ? "done" : i < idx ? "seen" : "";
             return (
               <li
@@ -576,7 +576,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                 className={`ob-step ${cls}`}
                 onClick={() => (i <= idx || doneState(st.id) ? go(st.id) : null)}
               >
-                <span className="ob-step-dot">{cls === "done" ? "✓" : i + 1}</span>
+                <span className="ob-step-dot">{cls === "done" ? "✓" : n + 1}</span>
                 {st.label}
               </li>
             );
@@ -638,31 +638,16 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
         {stage === "tools" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">What ProDeck connects</span>
-            <h1>Everything it can talk to.</h1>
+            <span className="ob-eyebrow">What you have</span>
+            <h1>Tick what your church uses.</h1>
             <p className="ob-lead">
-              Two connections make it useful; the rest you add whenever you're
-              ready. Nothing here is required to start.
+              ProDeck connects to a lot. It shows you the pages, settings and tiles for what you tick, and skips the
+              setup steps for the rest. Change it any time in Settings, or tick nothing to see everything.
             </p>
-            <div className="ob-tools">
-              {TOOLS.map((grp) => (
-                <div key={grp.group} className="ob-tool-group">
-                  <h3>{grp.group}</h3>
-                  {grp.items.map((it) => (
-                    <div key={it.name} className="ob-tool">
-                      <span className={`ob-tag ${it.need}`}>{it.need === "core" ? "Core" : "Optional"}</span>
-                      <div>
-                        <strong>{it.name}</strong>
-                        <span>{it.what}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
+            <GearPicker value={gearPick} locked={configuredGear(settings)} onChange={setGearPick} />
             <div className="ob-actions">
               <button className="btn ghost" onClick={back}>← Back</button>
-              <button className="btn primary lg" onClick={next}>Let's connect →</button>
+              <button className="btn primary lg" onClick={() => void saveGear().then(next)}>Let's connect →</button>
             </div>
           </div>
         )}

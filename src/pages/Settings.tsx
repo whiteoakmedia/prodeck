@@ -129,6 +129,9 @@ import QRCode from "qrcode";
 import { loadDashboards as loadDashList } from "../lib/dashboards";
 import { useSchedules } from "../scheduleStore";
 import { usePco , isDeclined } from "../pcoStore";
+import { useLighting } from "../lightingStore";
+import { CARD_GEAR, configuredGear, hiddenGearNames, shownGear, shows, type GearId } from "../lib/gear";
+import { GearPicker } from "../components/GearPicker";
 
 const SECTION_KEY = "prodeck.settingsSection";
 
@@ -202,6 +205,11 @@ export function SettingsPage() {
   };
   const [query, setQuery] = useState("");
   const contentRef = useRef<HTMLDivElement>(null);
+  // Cards for gear the church didn't tick are tucked away (lib/gear.ts);
+  // "Show them" brings this section's back for the visit. Search finds all.
+  const lightsPatched = useLighting().show.fixtures.length > 0;
+  const [reveal, setReveal] = useState(false);
+  const gearRef = useRef<Set<GearId> | null>(null);
   const lan = useLanAddress();
   // Which cards exist on this screen (some are booth-only) and which match
   // the search: read from the cards themselves, so search covers every word
@@ -225,6 +233,8 @@ export function SettingsPage() {
         const card = document.getElementById(target)?.closest<HTMLElement>(".set-sec")?.dataset.card;
         setQuery("");
         if (card) setSection(sectionOf(card));
+        // Sent straight to a card that's tucked away: show it.
+        if (card && !shows(CARD_GEAR[card], gearRef.current)) setReveal(true);
         window.setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
       }, 60);
     };
@@ -358,6 +368,11 @@ export function SettingsPage() {
   useEffect(() => () => setSettingsDirty(false), []);
 
   if (!form) return <div className="page"><header className="page-head"><h1>Settings</h1></header></div>;
+  // Follows the form, so ticking gear shows its cards before Save.
+  const gearShown = shownGear(form, lightsPatched ? ["lighting"] : []);
+  gearRef.current = gearShown;
+  const has = (g: GearId) => shows([g], gearShown);
+  const cardShown = (id: string) => reveal || shows(CARD_GEAR[id], gearShown);
 
   // Functional update, NOT { ...form }. Spreading the value captured in this
   // render meant two set() calls in one handler silently discarded the first:
@@ -533,15 +548,22 @@ export function SettingsPage() {
           ) : (
             (() => {
               const s = SECTIONS.find((x) => x.id === section) ?? SECTIONS[0];
+              const tucked = hiddenGearNames(s.cards.filter((c) => present.includes(c)), gearShown);
               return (
                 <div className="set-section-head">
                   <h2>{s.label}</h2>
                   <p className="muted small">{s.blurb}</p>
+                  {tucked.length > 0 && (
+                    <p className="muted small set-tucked">
+                      {reveal ? "Showing settings for gear you didn't tick. " : `Tucked away because you didn't tick them: ${tucked.join(", ")}. `}
+                      <button className="link-btn" onClick={() => setReveal(!reveal)}>{reveal ? "Tuck them away" : "Show them"}</button>
+                    </p>
+                  )}
                 </div>
               );
             })()
           )}
-          <SecCtx.Provider value={(id) => (matches ? matches.includes(id) : sectionOf(id) === section)}>
+          <SecCtx.Provider value={(id) => (matches ? matches.includes(id) : sectionOf(id) === section && cardShown(id))}>
 
 
       <Sec id="set-update">
@@ -616,6 +638,32 @@ export function SettingsPage() {
         </section>
       </Sec>
 
+      <Sec id="set-gear">
+        <section className="card">
+          <div className="card-head">
+            <h3 id="set-gear">What you have</h3>
+            <HelpLink section="gear" />
+          </div>
+          <p className="muted small">
+            Tick what your church uses. ProDeck shows the pages, settings and dashboard tiles for these and tucks the
+            rest away, here and on phones. Anything you've already set up stays, ticked or not.
+          </p>
+          <GearPicker
+            value={(form.gear_set ? (form.gear ?? []) : configuredGear(form)) as GearId[]}
+            locked={configuredGear(form)}
+            disabled={!!form.gear_all}
+            onChange={(g) => {
+              set("gear", g);
+              set("gear_set", true);
+            }}
+          />
+          <label className="field check" style={{ marginTop: 10 }}>
+            <input type="checkbox" checked={!!form.gear_all} onChange={(e) => set("gear_all", e.target.checked)} />
+            <span>Show everything, whatever is ticked</span>
+          </label>
+        </section>
+      </Sec>
+
       <Sec id="set-connections">
         <section className="card">
           {/* Connections — one place to drop and redial anything, without
@@ -635,15 +683,15 @@ export function SettingsPage() {
               const Dot = ({ s }: { s: string }) => <span className={`dot ${s === "ok" ? "online" : s === "bad" ? "offline" : ""}`} />;
               return (
                 <>
-                  <li>
+                  {has("propresenter") && <li>
                     <Dot s={ppUp ? "ok" : "bad"} /><span className="conn-name">ProPresenter</span>
                     <span className="muted small conn-detail">{ppUp ? ppHost : "not connected"}</span>
                     <span className="conn-actions">
                       <button className="btn small" onClick={() => ppConnect(form.pp_host, form.pp_port).catch(() => {})}>Reconnect</button>
                       {ppUp && <button className="btn small ghost" onClick={() => ppDisconnect()}>Disconnect</button>}
                     </span>
-                  </li>
-                  <li>
+                  </li>}
+                  {has("pco") && <li>
                     <Dot s={st("pco")} /><span className="conn-name">Planning Center</span>
                     <span className="muted small conn-detail">{health.find((h) => h.key === "pco")?.detail ?? ""}</span>
                     <span className="conn-actions">
@@ -654,28 +702,28 @@ export function SettingsPage() {
                           await pcoSaveCredentials("", "");
                         }}>Disconnect</button>
                     </span>
-                  </li>
-                  <li>
+                  </li>}
+                  {has("desk") && <li>
                     <Dot s={st("desk")} /><span className="conn-name">Sound console</span>
                     <span className="muted small conn-detail">{health.find((h) => h.key === "desk")?.detail ?? ""}</span>
                     <span className="conn-actions">
                       <button className="btn small" onClick={() => avantisReconnect()}>Reconnect</button>
                     </span>
-                  </li>
-                  <li>
+                  </li>}
+                  {has("obs") && <li>
                     <Dot s={obsUp === null ? "idle" : obsUp ? "ok" : "bad"} /><span className="conn-name">OBS Studio</span>
                     <span className="muted small conn-detail">{obsUp === null ? "" : obsUp ? "connected" : "not connected"}</span>
                     <span className="conn-actions">
                       <button className="btn small" onClick={() => obsReconnect()}>Reconnect</button>
                     </span>
-                  </li>
-                  <li>
+                  </li>}
+                  {has("ndi") && <li>
                     <Dot s={st("cam")} /><span className="conn-name">Stage feed (NDI)</span>
                     <span className="muted small conn-detail">{health.find((h) => h.key === "cam")?.detail ?? ""}</span>
                     <span className="conn-actions">
                       <button className="btn small ghost" title="Stop the receiver; widgets that need it start it again" onClick={() => ndiStop()}>Disconnect</button>
                     </span>
-                  </li>
+                  </li>}
                   <li>
                     <Dot s={form.web_enabled ? "ok" : "idle"} /><span className="conn-name">Browser access (phones &amp; kiosks)</span>
                     <span className="muted small conn-detail">{form.web_enabled ? `port ${form.web_port}` : "off"}</span>

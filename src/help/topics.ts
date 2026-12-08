@@ -68,6 +68,21 @@ export interface HelpTopic {
 export const HELP_TOPICS: HelpTopic[] = [
   // ------------------------------------------------------------ getting started
   {
+    id: "gear",
+    group: "Getting started",
+    title: "Showing only what your church uses",
+    aliases: ["hide pages", "too many settings", "what we have", "my gear", "hide propresenter", "show everything", "missing page", "where did it go"],
+    body: `ProDeck connects to a lot. **Settings, Connections, What you have** lists it all: tick what your church uses and ProDeck shows the pages, Settings cards, dashboard tiles, help topics and phone screens for those, and tucks the rest away.
+
+- **Anything you've set up stays**, ticked or not. A connection that's turned on never disappears.
+- **Can't find something?** Search in Settings finds every card. Each Settings section says what it has tucked away, with **Show them**. The dashboard's Add widget lists the other tiles at the bottom, and Help keeps the other topics in one group at the end.
+- **Show everything** puts it all back, whatever is ticked.
+
+A booth that was set up before this list existed had it filled in once from what was already connected, and showed a note saying so.`,
+    settings: "set-gear",
+    related: [],
+  },
+  {
     id: "what-is-prodeck",
     group: "Getting started",
     title: "What ProDeck is, in one page",

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HELP_BY_ID, HELP_GROUP_ORDER, HELP_TOPICS, type HelpTopic } from "../help/topics";
+import { shows, topicGear } from "../lib/gear";
+import { useShownGear } from "../lib/useGear";
 import { contextFor, searchHelp } from "../help/search";
 import { assistComplete, assistStatus, getSettings, helpAsk, IS_WEB, diagOpenIssue, REPORT_REPO, DOCS_URL, helpOpen, type Json } from "../lib/tauri";
 import { answerParts, answerText, helpRequest, type HelpMsg } from "../lib/helpAsk";
@@ -69,6 +71,7 @@ export function HelpPage({
   onNavigate: (page: string, anchor?: string) => void;
 }) {
   const [q, setQ] = useState("");
+  const gear = useShownGear();
   const [topicId, setTopicId] = useState<string | null>(initialTopic ?? null);
   const [canAsk, setCanAsk] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -329,7 +332,7 @@ export function HelpPage({
         !q.trim() && (
           <div className="help-groups">
             {HELP_GROUP_ORDER.map((g) => {
-              const items = HELP_TOPICS.filter((t) => t.group === g);
+              const items = HELP_TOPICS.filter((t) => t.group === g && shows(topicGear(t), gear));
               if (!items.length) return null;
               return (
                 <section key={g} className="card help-group">
@@ -342,6 +345,23 @@ export function HelpPage({
                 </section>
               );
             })}
+            {(() => {
+              // Topics for gear the church didn't tick: one folded group at the end.
+              const other = HELP_TOPICS.filter((t) => !shows(topicGear(t), gear));
+              if (!other.length) return null;
+              return (
+                <details className="card help-group help-other">
+                  <summary>
+                    <h3>For gear you didn't tick ({other.length})</h3>
+                  </summary>
+                  {other.map((t) => (
+                    <button key={t.id} className="help-hit" onClick={() => openTopic(t.id)}>
+                      <span className="help-hit-title">{t.title}</span>
+                    </button>
+                  ))}
+                </details>
+              );
+            })()}
           </div>
         )
       )}

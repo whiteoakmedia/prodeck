@@ -30,6 +30,8 @@ import {
   type Art,
   type Feature,
 } from "../lib/whatsNew";
+import { shows } from "../lib/gear";
+import { useShownGear } from "../lib/useGear";
 import { Icon } from "./Icon";
 import "./whatsNew.css";
 
@@ -84,6 +86,10 @@ export function WhatsNewHost({ blocked = false }: { blocked?: boolean }) {
 
 export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => void }) {
   const doneRef = useRef<HTMLButtonElement>(null);
+  // Cards for gear the church doesn't have are left out (lib/gear.ts).
+  const gear = useShownGear();
+  const heads = HEADLINERS.filter((f) => shows(f.needs, gear));
+  const also = ALSO_NEW.filter((f) => shows(f.needs, gear));
   const [closing, setClosing] = useState(false);
 
   const close = (then?: () => void) => {
@@ -182,7 +188,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
         </header>
 
         <section className="wn-grid">
-          {HEADLINERS.map((f, i) =>
+          {heads.map((f, i) =>
             f.showcase ? (
               <StudioCard key={f.id} f={f} i={i} actions={actions(f)} />
             ) : (
@@ -207,13 +213,13 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
           )}
         </section>
 
-        <h2 className="wn-also-head">Also new</h2>
+        {also.length > 0 && <h2 className="wn-also-head">Also new</h2>}
         <section className="wn-also">
-          {ALSO_NEW.map((f, i) => (
+          {also.map((f, i) => (
             <article
               key={f.id}
               className={`wn-mini tone-${f.tone}`}
-              style={{ "--i": i + HEADLINERS.length } as CSSProperties}
+              style={{ "--i": i + heads.length } as CSSProperties}
             >
               <div className="wn-mini-icon">{f.icon && <Icon name={f.icon} size={18} />}</div>
               <h3>{f.title}</h3>

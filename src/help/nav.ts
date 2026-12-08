@@ -30,6 +30,7 @@ export const ANCHOR_TOPIC: Record<string, string> = {
   "set-obs": "obs",
   "set-openlp": "openlp",
   "set-vista": "vista",
+  "set-gear": "gear",
   "set-ndi": "ndi",
   "set-reliability": "keep-running",
   "set-kiosk": "kiosk",

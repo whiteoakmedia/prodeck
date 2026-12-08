@@ -35,6 +35,8 @@ import {
 } from "../lib/directorLock";
 import { CrewPageComposer, CrewPageTracking } from "./CrewPages";
 import { DirectorLights } from "./DirectorLights";
+import { shows } from "../lib/gear";
+import { useShownGear } from "../lib/useGear";
 import { CrewDash, WidgetCard } from "./CrewDash";
 import { clock, countdown } from "./fmt";
 import { orderTimers, useLiveTimers } from "../lib/liveTimers";
@@ -209,6 +211,7 @@ function DirectorHome({
   onPeople: () => void;
 }) {
   const pco = usePco();
+  const gear = useShownGear();
   const { audioDb, audioRunning, splCalibration, connected: proUp } = useProDeck();
   // ProPresenter's own timers (the service countdown on the screens), ticking
   // locally between Pro's pushes, running ones first.
@@ -355,10 +358,11 @@ function DirectorHome({
       )}
 
       <section className="dir-tiles">
-        <DirTile title="Screens" sub="Stage, child call, TVs" onClick={() => onOpen("screens")} icon={<IconScreen />} />
-        <DirTile title="Video" sub="Switcher and stream" onClick={() => onOpen("video")} icon={<IconVideo />} />
-        <DirTile title="Lights" sub="Looks, GO, house" onClick={() => onOpen("lights")} icon={<IconLights />} />
-        <DirTile title="Sound" sub="View only" onClick={() => onOpen("sound")} icon={<IconSound />} />
+        {/* Only the gear the church has (lib/gear.ts). */}
+        {shows(["propresenter", "tv"], gear) && <DirTile title="Screens" sub="Stage, child call, TVs" onClick={() => onOpen("screens")} icon={<IconScreen />} />}
+        {shows(["obs", "atem"], gear) && <DirTile title="Video" sub="Switcher and stream" onClick={() => onOpen("video")} icon={<IconVideo />} />}
+        {shows(["lighting"], gear) && <DirTile title="Lights" sub="Looks, GO, house" onClick={() => onOpen("lights")} icon={<IconLights />} />}
+        {shows(["desk"], gear) && <DirTile title="Sound" sub="View only" onClick={() => onOpen("sound")} icon={<IconSound />} />}
         <DirTile title="People" sub="Who's here" onClick={onPeople} icon={<IconPeople />} />
       </section>
       <button className="dir-row-link" onClick={() => onOpen("dash")}>

@@ -280,6 +280,15 @@ pub struct Settings {
     /// Only needed when OpenLP's Remote has a password: user (openlp) and password.
     pub openlp_user: String,
     pub openlp_password: String,
+    /// What the church has (src/lib/gear.ts ids: "propresenter", "desk"...).
+    /// Decides which pages, Settings cards and tiles show; anything set up
+    /// shows anyway. Only the front end reads it.
+    pub gear: Vec<String>,
+    /// The list has been picked (first-run setup, Settings, or filled in
+    /// once from what was set up). False = show everything.
+    pub gear_set: bool,
+    /// "Show everything", whatever the list says.
+    pub gear_all: bool,
     /// Chroma-Q Vista 3 lighting desk (vista.rs): dashboard buttons that fire
     /// it over OSC (R5 and newer) or MIDI Show Control.
     pub vista_enabled: bool,
@@ -532,6 +541,9 @@ impl Default for Settings {
             openlp_port: 4316,
             openlp_user: String::new(),
             openlp_password: String::new(),
+            gear: Vec::new(),
+            gear_set: false,
+            gear_all: false,
             vista_enabled: false,
             vista_host: String::new(),
             vista_port: 8000,

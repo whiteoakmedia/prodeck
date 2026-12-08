@@ -40,6 +40,8 @@ import { SetupWizards } from "./components/wizard/SetupWizards";
 import { WhatsNewHost } from "./components/WhatsNew";
 import { isFreshInstall } from "./lib/onboarding";
 import { NAVIGATE_EVENT } from "./lib/navigate";
+import { PAGE_GEAR, shows } from "./lib/gear";
+import { useGearFillIn, useShownGear } from "./lib/useGear";
 import { requestSettingsJump } from "./lib/settingsJump";
 import { Setup } from "./pages/Setup";
 import { ChatDrawer } from "./components/ChatDrawer";
@@ -257,6 +259,9 @@ function Shell() {
   useProFollow();
   useKeySend();
   useAutoScene();
+  // What the church has decides which pages the sidebar lists (lib/gear.ts).
+  const gear = useShownGear();
+  const gearNote = useGearFillIn();
 
   // New crew signups used to wait invisibly until someone happened to open
   // Settings → Crew Members. Surface them: badge on Settings + a banner that
@@ -340,7 +345,7 @@ function Shell() {
           </button>
         </div>
         <nav className="nav">
-          {NAV.map((n) => (
+          {NAV.filter((n) => n.id === page || shows(PAGE_GEAR[n.id], gear)).map((n) => (
             <button
               key={n.id}
               className={`nav-item ${page === n.id ? "active" : ""}`}
@@ -417,6 +422,24 @@ function Shell() {
         <DemoBanner />
         <SoundcheckWatch />
         <UpdateBanner />
+        {gearNote.note && (
+          <div className="banner">
+            ProDeck now shows only what you use: {gearNote.note}. Anything you set up later shows up too.
+            <button
+              className="btn small"
+              onClick={() => {
+                gearNote.dismiss();
+                requestSettingsJump("set-gear");
+                setPage("settings");
+              }}
+            >
+              Change
+            </button>
+            <button className="btn small primary" onClick={gearNote.dismiss}>
+              Got it
+            </button>
+          </div>
+        )}
         {pendingCrew.length > 0 && page !== "settings" && (
           <div className="banner">
             {pendingCrew.length === 1
