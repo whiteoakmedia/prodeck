@@ -12,6 +12,8 @@ import type { RGB } from "./themes";
 import type { Mount, PatchedFixture } from "./types";
 
 const WARM: RGB = { r: 255, g: 214, b: 170 };
+/** Faces: plain white (warm white looks orange on RGB LEDs). */
+const WHITE: RGB = { r: 255, g: 255, b: 255 };
 const AMBER: RGB = { r: 255, g: 150, b: 40 };
 const DEEP_BLUE: RGB = { r: 20, g: 40, b: 255 };
 
@@ -74,7 +76,7 @@ export function starterLooks(rig: StarterRig, colours: StarterColours = DEFAULT_
     if (takenSet.has(r.name.toLowerCase())) return;
     const values: Record<string, FixtureValues> = {};
     for (const f of lights) {
-      if (front.has(f.id)) values[f.id] = put(f, r.face, WARM);
+      if (front.has(f.id)) values[f.id] = put(f, r.face, WHITE);
       else if (house.has(f.id)) values[f.id] = { intensity: r.houseAt };
     }
     stage.forEach((f, i) => (values[f.id] = put(f, r.stageAt, r.stageColour(i))));

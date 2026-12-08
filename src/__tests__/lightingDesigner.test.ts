@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASKS_FOR_DARK, FACES_MIN, applyDesign, designPlan, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
+import { ASKS_FOR_DARK, FACES_MIN, FRONT_WHITE, applyDesign, designPlan, parseColour, rigBrief, type RigHelpers } from "../lib/lighting/designer";
 import { readShow } from "../lib/lighting/show";
 import type { FixtureMode, PatchedFixture } from "../lib/lighting/types";
 
@@ -48,7 +48,8 @@ describe("the lighting designer", () => {
       h,
     );
     expect(r.values.p1).toEqual({ intensity: 0.8, color: { r: 30, g: 50, b: 200 } });
-    expect(r.values.f1.color).toEqual({ r: 255, g: 210, b: 160 });
+    // The front light drafts white, whatever colour the answer gave it.
+    expect(r.values.f1.color).toEqual(FRONT_WHITE);
     expect(r.values.m1.tilt).toBeGreaterThan(0.5);
     expect(r.effects).toHaveLength(1);
     expect(r.effects[0].size).toBeCloseTo(0.4);
@@ -80,7 +81,8 @@ describe("the lighting designer", () => {
   it("never leaves a colour light on at no colour", () => {
     const r = applyDesign({ name: "Christmas", lights: [{ group: "Pars", level: 80, colour: "festive shimmer" }, { lights: ["Spot 1"], level: 60, colour: "crimson" }, { lights: ["Front 1"], level: 70 }] }, show, h);
     expect(r.values.p1.color).toEqual(parseColour("crimson"));
-    expect(r.values.f1.color).toEqual(parseColour("crimson"));
+    // The front light isn't filled with the look's colour: it's white.
+    expect(r.values.f1.color).toEqual(FRONT_WHITE);
     expect(r.unknown).toEqual(['the colour "festive shimmer"']);
   });
 
@@ -167,6 +169,12 @@ describe("notes for one plan item", () => {
 });
 
 describe("faces and the dark", () => {
+  it("drafts the front light white, whatever colour the answer gave it", () => {
+    const warm = applyDesign({ name: "Worship", lights: [{ group: "Front light", level: 80, colour: "warm white" }] }, show, h);
+    expect(warm.values.f1).toMatchObject({ intensity: 0.8, color: FRONT_WHITE });
+    const none = applyDesign({ name: "Worship", lights: [] }, show, h);
+    expect(none.values.f1).toMatchObject({ intensity: 0.6, color: FRONT_WHITE });
+  });
   it("keeps a front light set low on purpose, never below a glow", () => {
     const low = applyDesign({ name: "Prayer", lights: [{ group: "Front light", level: 20 }] }, show, h);
     expect(low.values.f1.intensity).toBe(0.2);

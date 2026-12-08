@@ -165,6 +165,9 @@ export const FACES_MIN = 0.15;
 
 /** The look Build should show for a designed look: lights, effects and
  *  settings, with every name checked against this rig. */
+/** The front light's colour in drafted looks. */
+export const FRONT_WHITE = { r: 255, g: 255, b: 255 };
+
 export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { faces?: boolean } = {}): {
   name: string;
   category: LookCategory;
@@ -235,14 +238,17 @@ export function applyDesign(d: DesignedLook, show: Show, h: RigHelpers, opts: { 
     effects.push(fx);
   }
   // Faces stay lit: if the front light isn't on the people, put it on,
-  // warm white, whatever the answer said.
+  // white, whatever the answer said.
   if (opts.faces !== false) {
     const front = [...show.areas, ...show.groups].find((g) => g.id === "front" || norm(g.name) === "front light")?.fixtureIds ?? [];
-    // A front light left off comes on warm; one set low on purpose (prayer,
+    // The front light is white in every drafted look. "Warm white" came out
+    // orange on RGB LEDs (Cornerstone's ColorSource Spots, 2026-12-08); a
+    // church that wants it warm sets that once in Setup, Set colours.
+    for (const id of front) if (values[id]) values[id] = { ...values[id], color: FRONT_WHITE };
+    // A front light left off comes on; one set low on purpose (prayer,
     // communion) keeps its level, never below a glow faces still show in.
-    const warm = { r: 255, g: 214, b: 170 };
     if (front.length && !front.some((id) => (values[id]?.intensity ?? 0) > 0)) {
-      for (const id of front) values[id] = { ...(values[id] ?? {}), intensity: 0.6, color: values[id]?.color ?? warm };
+      for (const id of front) values[id] = { ...(values[id] ?? {}), intensity: 0.6, color: FRONT_WHITE };
     } else {
       for (const id of front) {
         const v = values[id];
@@ -332,10 +338,10 @@ export const LOOKS_TOOL = {
 
 export const DESIGNER_SYSTEM = `You light church services with the rig described below. Draft looks a volunteer will check and adjust.
 - Only use the group and light names in the brief. Lights you don't mention are off, so every look lists everything that should be on.
-- Faces first: the front light stays on the people on stage in every look, warm white, 60 to 90. Never leave the stage dark and never end a song or item in a blackout.
+- Faces first: the front light stays on the people on stage in every look, white, 60 to 90. Never leave the stage dark and never end a song or item in a blackout.
 - A song keeps one colour (or one colour with one accent) all the way through. Its parts change brightness, focus, movement and effects, not the colour.
 - Keep the house lights low during worship and up for walk in, announcements and dismissal.
-- Colour on the stage wash and the back lights; keep front light white or warm.
+- Colour on the stage wash and the back lights; the front light is always white.
 - Moving lights: point them with across and out angles, or an aim point by name. Lights out in the room are there to light the stage: across 0 points them back at it.
 - Effects sparingly; slow ones (pulse, sweep, rainbow) for worship. Strobe and lightning only when asked.
 - Fades: 2 to 5 seconds, longer for quiet moments.`;

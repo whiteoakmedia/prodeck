@@ -166,11 +166,12 @@ describe("starter looks", () => {
     isHaze: (f: PatchedFixture) => f.id === "haze1",
   };
 
-  it("makes the usual moments with faces lit warm and the hazer left alone", () => {
+  it("makes the usual moments with faces lit white and the hazer left alone", () => {
     const looks = starterLooks(rig, DEFAULT_COLOURS);
     expect(looks.map((l) => l.name)).toEqual(["Walk in", "Welcome", "Worship", "Worship, quiet", "Sermon", "Prayer", "Response", "Announcements", "Walk out"]);
     for (const l of looks) {
       expect(l.values.front1.intensity).toBeGreaterThan(0);
+      expect(l.values.front1.color).toEqual({ r: 255, g: 255, b: 255 });
       expect(l.values.haze1).toBeUndefined();
     }
     const worship = looks.find((l) => l.name === "Worship")!;
