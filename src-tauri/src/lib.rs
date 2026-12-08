@@ -35,6 +35,7 @@ mod midisync;
 mod netmidi;
 mod ndi;
 mod obs;
+mod openlp;
 mod atem;
 mod tv;
 mod osc;
@@ -216,6 +217,7 @@ pub fn run() {
         .manage(Mutex::new(loaded_settings) as settings::SettingsState)
         .manage(keepalive::KeepAwake(Mutex::new(None)))
         .manage(obs::new_state())
+        .manage(openlp::new_state())
         .manage(atem::new_state())
         .manage(Arc::new(audio::AudioInner::new()) as audio::AudioState)
         .manage(Arc::new(transcription::TranscriptionInner::new())
@@ -281,6 +283,7 @@ pub fn run() {
             rig::spawn_always(app.handle().clone());
             avantis::spawn_watch_flush(app.handle().clone());
             obs::spawn_client(app.handle().clone());
+            openlp::spawn_client(app.handle().clone());
             atem::spawn_client(app.handle().clone());
             x32::spawn_mirror(app.handle().clone());
             wing::spawn_mirror(app.handle().clone());
@@ -383,6 +386,7 @@ pub fn run() {
             release_single_instance,
             relaunch_after_update,
             obs::obs_reconnect,
+            openlp::openlp_reconnect,
             // Audio
             audio::list_audio_inputs,
             audio::default_audio_input,
@@ -488,6 +492,10 @@ pub fn run() {
             identity::invite_revoke,
             obs::obs_state,
             obs::obs_set_scene,
+            openlp::openlp_state,
+            openlp::openlp_action,
+            openlp::openlp_go_item,
+            openlp::openlp_go_slide,
             atem::atem_state,
             atem::atem_reconnect,
             atem::atem_cut,

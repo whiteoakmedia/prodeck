@@ -11030,3 +11030,27 @@ select.input {
   .ws-journey, .ws-features { grid-template-columns: 1fr 1fr; }
 }
 .nav-new { margin-left: auto; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* ---------- OpenLP tile ---------- */
+.w-openlp { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+.olp-head { display: flex; align-items: center; gap: 10px; }
+.olp-title { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.olp-screen { flex: none; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--online); color: #08130d; }
+.olp-screen.blank { background: var(--live); color: #fff; }
+.olp-screen.theme, .olp-screen.desktop { background: var(--amber); color: #1a1204; }
+.olp-slides { display: grid; gap: 6px; }
+.olp-now { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--hairline); font-size: 15px; line-height: 1.35; white-space: pre-line; max-height: 7.5em; overflow: hidden; }
+.olp-next { display: flex; gap: 8px; align-items: baseline; color: var(--muted); font-size: 12.5px; line-height: 1.35; white-space: pre-line; max-height: 4.2em; overflow: hidden; }
+.olp-next-label { flex: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.olp-tag { flex: none; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: var(--hairline); font: 600 11px/1.6 var(--mono, monospace); color: var(--muted); }
+.olp-text { min-width: 0; }
+.olp-ctl { display: flex; flex-wrap: wrap; gap: 6px; }
+.olp-items { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; display: grid; align-content: start; gap: 2px; counter-reset: olp; }
+.olp-items li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 13px; counter-increment: olp; }
+.olp-items li::before { content: counter(olp); width: 1.6em; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+.olp-items li.live { background: color-mix(in srgb, var(--live) 18%, transparent); font-weight: 700; }
+.olp-items li > span:first-of-type, .olp-item-btn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.olp-item-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.olp-item-btn:hover { color: var(--accent); }
+.olp-item-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.olp-plugin { flex: none; font-size: 10.5px; color: var(--muted); text-transform: capitalize; }

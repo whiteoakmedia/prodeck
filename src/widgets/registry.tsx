@@ -66,6 +66,9 @@ import {
   ga4State,
   type Ga4Snapshot,
   obsState,
+  openlpAction,
+  openlpGoItem,
+  type OpenLpAction,
   type ObsSnapshot,
   atemState,
   atemCut,
@@ -101,12 +104,14 @@ import { useAutopilot } from "../autopilot";
 import { askConfirm, askText } from "../lib/dialogs";
 import { listenSnapshot, onListen, startListen, stopListen } from "../lib/listen";
 import { Icon } from "../components/Icon";
+import { currentAndNext, screenState, useOpenLp } from "../lib/openlp";
 import {
   NeedsAudio,
   NeedsConnection,
   NeedsDesk,
   NeedsGa4,
   NeedsObs,
+  NeedsOpenLp,
   NeedsAtem,
   NeedsNdi,
   NeedsPco,
@@ -137,6 +142,7 @@ export interface WidgetProps {
 export type WidgetGroup =
   | "Mission Control"
   | "ProPresenter"
+  | "OpenLP"
   | "Planning Center"
   | "Audio"
   | "Video"
@@ -146,6 +152,7 @@ export type WidgetGroup =
 export const WIDGET_GROUP_ORDER: WidgetGroup[] = [
   "Mission Control",
   "ProPresenter",
+  "OpenLP",
   "Planning Center",
   "Audio",
   "Video",
@@ -3438,6 +3445,93 @@ function ServiceTrackingWidget() {
 
 /* ----------------------------------------------------------- Playlist control */
 
+/* ----------------------------------------------------------- OpenLP */
+
+const OPENLP_SCREEN: Record<string, string> = { live: "On screen", blank: "Blank", theme: "Theme only", desktop: "Desktop" };
+
+// What OpenLP has live, the slide on screen and the next one, and the
+// service order. With the control grant: move slides and items, blank, and
+// put any item live.
+function OpenLpWidget() {
+  const { settings } = useProDeck();
+  const { can } = usePerms();
+  const canControl = can("control");
+  const snap = useOpenLp(!!settings?.openlp_enabled);
+  const [err, setErr] = useState("");
+  if (!settings?.openlp_enabled) return <NeedsOpenLp />;
+  if (!snap?.connected) return <NeedsOpenLp offline hint={snap?.error || "Can't reach OpenLP. Is it open, with its Remote on?"} />;
+  const { now, next } = currentAndNext(snap);
+  const screen = screenState(snap);
+  const act = (a: OpenLpAction) => {
+    setErr("");
+    openlpAction(a).catch((e) => setErr(String(e)));
+  };
+  const go = (id: string) => {
+    setErr("");
+    openlpGoItem(id).catch((e) => setErr(String(e)));
+  };
+  return (
+    <div className="w-openlp">
+      <div className="olp-head">
+        <span className="olp-title">{snap.item?.title || "Nothing live"}</span>
+        <span className={`olp-screen ${screen}`}>{OPENLP_SCREEN[screen]}</span>
+      </div>
+      <div className="olp-slides">
+        <div className="olp-now">
+          {now ? (
+            <>
+              {now.tag && <span className="olp-tag">{now.tag}</span>}
+              <span className="olp-text">{now.text || "(picture)"}</span>
+            </>
+          ) : (
+            <span className="muted small">No slide live</span>
+          )}
+        </div>
+        {next && (
+          <div className="olp-next">
+            <span className="olp-next-label">Next</span>
+            {next.tag && <span className="olp-tag">{next.tag}</span>}
+            <span className="olp-text">{next.text || "(picture)"}</span>
+          </div>
+        )}
+      </div>
+      {canControl && (
+        <div className="olp-ctl">
+          <button className="btn small" onClick={() => act("prev_item")} title="Previous service item">Item back</button>
+          <button className="btn small" onClick={() => act("prev_slide")} title="Previous slide">Slide back</button>
+          <button className="btn small primary" onClick={() => act("next_slide")} title="Next slide">Next slide</button>
+          <button className="btn small" onClick={() => act("next_item")} title="Next service item">Next item</button>
+          {screen === "live" ? (
+            <button className="btn small danger" onClick={() => act("blank")} title="Blank the screens">Blank</button>
+          ) : (
+            <button className="btn small primary" onClick={() => act("show")} title="Show the slides again">Show</button>
+          )}
+        </div>
+      )}
+      {err && <p className="error small">{err}</p>}
+      {snap.items.length > 0 && (
+        <ol className="olp-items">
+          {snap.items.map((it) => {
+            const live = it.id === snap.item?.id;
+            return (
+              <li key={it.id} className={live ? "live" : ""}>
+                {canControl && !live ? (
+                  <button className="olp-item-btn" onClick={() => go(it.id)} title="Put this item live">
+                    {it.title}
+                  </button>
+                ) : (
+                  <span>{it.title}</span>
+                )}
+                <span className="olp-plugin">{it.plugin}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 /* ----------------------------------------------------------- Mission Control */
 
 // One-glance health of every department.
@@ -4460,6 +4554,7 @@ export const WIDGETS: WidgetDef[] = [
   { type: "service_clock", label: "Service Countdown", group: "Mission Control", w: 3, h: 3, component: ServiceClockWidget },
   { type: "service_tracking", label: "Service Tracking", group: "Mission Control", w: 6, h: 6, component: ServiceTrackingWidget },
   // ProPresenter
+  { type: "openlp", label: "OpenLP", group: "OpenLP", w: 5, h: 6, component: OpenLpWidget },
   { type: "slide_preview", label: "Slide Preview", group: "ProPresenter", w: 5, h: 5, component: SlidePreviewWidget },
   { type: "slide_grid", label: "Slide Grid", group: "ProPresenter", w: 4, h: 8, component: SlideGridWidget },
   { type: "timer", label: "Timer", group: "ProPresenter", w: 4, h: 3, component: TimerWidget },

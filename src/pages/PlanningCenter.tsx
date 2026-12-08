@@ -1,5 +1,7 @@
 import { useAutoSceneStatus } from "../lib/autoScene";
 import { deskControlSupported } from "../lib/consoles";
+import { followLabel } from "../lib/openlp";
+import { useProDeck } from "../store";
 import { useEffect, useState } from "react";
 import { usePco, fmtLen, type TeamMember , isDeclined } from "../pcoStore";
 import { Icon } from "../components/Icon";
@@ -34,6 +36,7 @@ const hhmm = (ts: number) =>
   new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export function PlanningCenter() {
+  const { settings: pdSettings, connected: proUp } = useProDeck();
   const pco = usePco();
   const [linkingItem, setLinkingItem] = useState<string | null>(null);
   const [linkQuery, setLinkQuery] = useState("");
@@ -198,10 +201,10 @@ export function PlanningCenter() {
                 </button>
                 <button
                   className={`btn small ${pco.followPro ? "primary" : "ghost"}`}
-                  title="When ProPresenter changes presentations, PCO Live advances to the matching item by name, from 5 minutes before each service time"
+                  title="When ProPresenter (or OpenLP) changes presentations, PCO Live advances to the matching item by name, from 5 minutes before each service time"
                   onClick={() => pco.setFollowPro(!pco.followPro)}
                 >
-                  {pco.followPro ? "✓ " : ""}Follow ProPresenter
+                  {pco.followPro ? "✓ " : ""}{followLabel(pdSettings, proUp)}
                 </button>
                 <button
                   className={`btn small ${pco.autoScene ? "primary" : "ghost"}`}

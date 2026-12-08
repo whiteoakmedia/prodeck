@@ -16,8 +16,8 @@ export const SECTIONS: SettingsSection[] = [
   {
     id: "connections",
     label: "Connections",
-    blurb: "ProPresenter, your sound console, OBS and camera feeds.",
-    cards: ["set-connections", "set-pp", "set-avantis", "set-obs", "set-atem", "set-ndi", "set-relay"],
+    blurb: "ProPresenter or OpenLP, your sound console, OBS and camera feeds.",
+    cards: ["set-connections", "set-pp", "set-openlp", "set-avantis", "set-obs", "set-atem", "set-ndi", "set-relay"],
   },
   {
     id: "sound",

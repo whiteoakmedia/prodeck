@@ -494,6 +494,12 @@ export interface Settings {
   obs_host: string;
   obs_port: number;
   obs_password: string;
+  /** OpenLP's Remote (port 4316). The password only when OpenLP asks for one. */
+  openlp_enabled?: boolean;
+  openlp_host?: string;
+  openlp_port?: number;
+  openlp_user?: string;
+  openlp_password?: string;
   /** Blackmagic ATEM switcher (atem.rs). Off until switched on with an address. */
   atem_enabled: boolean;
   atem_host: string;
@@ -1752,6 +1758,26 @@ export interface ObsSnapshot {
   error: string | null;
 }
 export const obsState = () => invoke<ObsSnapshot>("obs_state");
+
+/** OpenLP's live item, its slides and the service order (openlp.rs). */
+export interface OpenLpSnapshot {
+  connected: boolean;
+  item: { id: string; title: string; plugin: string } | null;
+  /** 0 based. */
+  slide: number;
+  slides: { tag: string; text: string }[];
+  items: { id: string; title: string; plugin: string }[];
+  blank: boolean;
+  theme: boolean;
+  desktop: boolean;
+  error: string | null;
+}
+export type OpenLpAction = "next_slide" | "prev_slide" | "next_item" | "prev_item" | "blank" | "theme" | "desktop" | "show";
+export const openlpState = () => invoke<OpenLpSnapshot>("openlp_state");
+export const openlpAction = (action: OpenLpAction) => invoke<void>("openlp_action", { action });
+export const openlpGoItem = (id: string) => invoke<void>("openlp_go_item", { id });
+export const openlpGoSlide = (index: number) => invoke<void>("openlp_go_slide", { index });
+export const openlpReconnect = () => invoke<void>("openlp_reconnect");
 /** Admin tier only — this changes what the world sees. */
 export const obsSetScene = (scene: string) => invoke<void>("obs_set_scene", { scene });
 

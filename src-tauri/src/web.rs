@@ -63,6 +63,8 @@ const FORWARD_EVENTS: &[&str] = &[
     // TapLink push failure was invisible on every phone and kiosk.
     "obs:state",
     "obs:status",
+    "openlp:state",
+    "openlp:status",
     // The ATEM tile and camera tally screens on phones and tablets live on
     // this; without it they only changed on reload or after a button press.
     "atem:state",
@@ -1930,6 +1932,8 @@ pub(crate) fn member_cmd_ok(cmd: &str) -> bool {
             // "Are we live?" is a read every kiosk and phone should have.
             // Changing the scene is admin-only and absent from this list.
             | "obs_state"
+            // What OpenLP has live: the same kind of read as ProPresenter's.
+            | "openlp_state"
             // Program/Preview tally, same as "are we live?". Switching needs
             // the control grant (perm_for_cmd).
             | "atem_state"
@@ -2063,6 +2067,7 @@ pub(crate) fn perm_for_cmd(cmd: &str) -> Option<&'static str> {
         | "pp_trigger_look" | "pp_trigger_macro" | "pp_trigger_next" | "pp_trigger_previous"
         | "avantis_set_mute" | "avantis_set_fader" | "avantis_set_name" | "avantis_recall_scene"
         | "avantis_reconnect" | "obs_reconnect"
+        | "openlp_action" | "openlp_go_item" | "openlp_go_slide" | "openlp_reconnect"
         | "obs_set_scene" | "atem_cut" | "atem_auto" | "atem_set_preview" | "atem_set_program"
         | "atem_reconnect" | "atem_dsk_on_air" | "atem_dsk_auto" | "atem_dsk_tie" | "atem_macro_run"
         | "atem_macro_stop" | "atem_macro_continue" | "atem_ftb" | "pco_live_action" | "midi_send_key" | "osc_send_key" | "keysend_request"
@@ -2156,6 +2161,8 @@ async fn dispatch(
             // network and was the one secret still going out in the clear —
             // any member-tier phone could read it straight out of get_settings.
             set.obs_password = String::new();
+            // OpenLP's Remote password, the same kind of credential.
+            set.openlp_password = String::new();
             // Proves the secure local name is this booth's (localhttps.rs).
             set.local_secret = String::new();
             // Same for the crew address's claim (crewcloud.rs).
@@ -2398,6 +2405,30 @@ async fn dispatch(
         }
         "obs_reconnect" => {
             crate::obs::obs_reconnect();
+            Ok(Value::Null)
+        }
+        "openlp_state" => {
+            let state = app.state::<crate::openlp::OpenLpState>().inner().clone();
+            Ok(crate::openlp::snapshot(&state))
+        }
+        // OpenLP control reaches here only with the control grant (perm_for_cmd).
+        "openlp_reconnect" => {
+            crate::openlp::openlp_reconnect();
+            Ok(Value::Null)
+        }
+        "openlp_action" => {
+            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            crate::openlp::openlp_action(action, app.clone()).await?;
+            Ok(Value::Null)
+        }
+        "openlp_go_item" => {
+            let id = args.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            crate::openlp::openlp_go_item(id, app.clone()).await?;
+            Ok(Value::Null)
+        }
+        "openlp_go_slide" => {
+            let index = args.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
+            crate::openlp::openlp_go_slide(index, app.clone()).await?;
             Ok(Value::Null)
         }
         "atem_state" => {
@@ -2657,6 +2688,9 @@ async fn dispatch(
                 // deliberately typed one through so OBS can be set up remotely.
                 if new.obs_password.trim().is_empty() {
                     new.obs_password = g.obs_password.clone();
+                }
+                if new.openlp_password.trim().is_empty() {
+                    new.openlp_password = g.openlp_password.clone();
                 }
 
                 new.gemini_api_key = g.gemini_api_key.clone();

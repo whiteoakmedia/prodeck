@@ -272,6 +272,14 @@ pub struct Settings {
     /// Set in OBS under Tools -> WebSocket Server Settings. Empty = OBS has
     /// authentication turned off.
     pub obs_password: String,
+    /// OpenLP, the free presentation app (openlp.rs): its Remote on port 4316.
+    pub openlp_enabled: bool,
+    pub openlp_host: String,
+    /// 0 = OpenLP's default, 4316.
+    pub openlp_port: u16,
+    /// Only needed when OpenLP's Remote has a password: user (openlp) and password.
+    pub openlp_user: String,
+    pub openlp_password: String,
     /// Blackmagic ATEM switcher (atem.rs). Off until a church ticks it on and
     /// types the address; nothing touches the network before that.
     pub atem_enabled: bool,
@@ -483,6 +491,11 @@ impl Default for Settings {
             obs_host: String::new(),
             obs_port: 4455,
             obs_password: String::new(),
+            openlp_enabled: false,
+            openlp_host: String::new(),
+            openlp_port: 4316,
+            openlp_user: String::new(),
+            openlp_password: String::new(),
             atem_enabled: false,
             atem_host: String::new(),
             atem_me: 0,

@@ -97,6 +97,8 @@ import {
   setDemo,
   obsState,
   type ObsSnapshot,
+  openlpState,
+  type OpenLpSnapshot,
   atemState,
   atemReconnect,
   type AtemSnapshot,
@@ -175,6 +177,7 @@ export function SettingsPage() {
   const [tapMsg, setTapMsg] = useState("");
   const [crew, setCrew] = useState<CrewUser[] | null>(null);
   const [obs, setObs] = useState<ObsSnapshot | null>(null);
+  const [openlp, setOpenlp] = useState<OpenLpSnapshot | null>(null);
   const [atem, setAtem] = useState<AtemSnapshot | null>(null);
 
   // Sections: one at a time, remembered on this computer; search spans all.
@@ -239,12 +242,15 @@ export function SettingsPage() {
     load();
     obsState().then(setObs).catch(() => {});
     const unObs = on<ObsSnapshot>("obs:state", setObs);
+    openlpState().then(setOpenlp).catch(() => {});
+    const unOpenlp = on<OpenLpSnapshot>("openlp:state", setOpenlp);
     atemState().then(setAtem).catch(() => {});
     const unAtem = on<AtemSnapshot>("atem:state", setAtem);
     const un = on("identity:changed", load);
     return () => {
       alive = false;
       unObs.then((f) => f());
+      unOpenlp.then((f) => f());
       unAtem.then((f) => f());
       un.then((f) => f());
     };
@@ -956,6 +962,53 @@ export function SettingsPage() {
               Connected to OBS {obs.version || ""} — scene <strong>{obs.scene || "—"}</strong>
               {obs.streaming ? ", streaming" : ", not streaming"}
               {obs.recording ? " and recording." : "."}
+            </p>
+          )}
+        </section>
+      </Sec>
+
+      <Sec id="set-openlp">
+        <section className="card">
+          <div className="card-head">
+            <h3 id="set-openlp">OpenLP</h3>
+            <HelpLink section="openlp" />
+            <span className={`chip ${openlp?.connected ? "online" : ""}`}>
+              {openlp?.connected ? "connected" : "not connected"}
+            </span>
+          </div>
+          <p className="muted small">
+            For churches that run their slides in <strong>OpenLP</strong> instead of ProPresenter. ProDeck shows
+            what's live and what's next, lets the crew move slides and service items, and can move Planning Center
+            Live along with OpenLP. In OpenLP, open <strong>Settings, Configure OpenLP, Remote</strong> and use the
+            address it shows. OpenLP 3 or newer.
+          </p>
+          <div className="settings-grid">
+            <label className="field check">
+              <input type="checkbox" checked={!!form.openlp_enabled}
+                onChange={(e) => set("openlp_enabled", e.target.checked)} />
+              <span>Connect to OpenLP</span>
+            </label>
+            <label className="field">
+              <span>OpenLP computer <span className="muted">(127.0.0.1 if it's on this computer)</span></span>
+              <input className="input" placeholder="192.168.1.30" value={form.openlp_host ?? ""}
+                onChange={(e) => set("openlp_host", e.target.value.trim())} />
+            </label>
+            <label className="field">
+              <span>Port <span className="muted">(OpenLP default 4316)</span></span>
+              <input className="input" type="number" min={1} max={65535} value={form.openlp_port || 4316}
+                onChange={(e) => { const n = parseInt(e.target.value); if (Number.isFinite(n)) set("openlp_port", Math.min(65535, Math.max(1, n))); }} />
+            </label>
+            <label className="field">
+              <span>Remote password <span className="muted">(only if OpenLP asks for one)</span></span>
+              <input className="input" type="password" autoComplete="new-password" value={form.openlp_password ?? ""}
+                onChange={(e) => set("openlp_password", e.target.value)} />
+            </label>
+          </div>
+          {openlp?.error && <p className="error small">{openlp.error}</p>}
+          {openlp?.connected && (
+            <p className="hint">
+              Connected to OpenLP. {openlp.items.length} items in the service
+              {openlp.item ? <>, <strong>{openlp.item.title}</strong> is live.</> : ", nothing live yet."}
             </p>
           )}
         </section>

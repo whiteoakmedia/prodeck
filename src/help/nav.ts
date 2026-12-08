@@ -28,6 +28,7 @@ export const ANCHOR_TOPIC: Record<string, string> = {
   "set-web": "gateway-passwords",
   "set-appearance": "what-is-prodeck",
   "set-obs": "obs",
+  "set-openlp": "openlp",
   "set-ndi": "ndi",
   "set-reliability": "keep-running",
   "set-kiosk": "kiosk",

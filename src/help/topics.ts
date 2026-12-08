@@ -676,6 +676,27 @@ It's enforced in ProDeck's core, so nothing in the app can get past it. Untick i
     related: ["pp-connect", "auto-follow"],
   },
   {
+    id: "openlp",
+    group: "ProPresenter",
+    title: "Using OpenLP instead of ProPresenter",
+    aliases: ["openlp", "open lp", "free presentation software", "no propresenter", "openlp remote", "port 4316"],
+    body: `ProDeck works with **OpenLP 3** for churches that run their slides there.
+
+**In OpenLP:** **Settings, Configure OpenLP, Remote**. It shows the address to use. Leave the password off unless you need it; if you turn it on, type the same password into ProDeck.
+
+**In ProDeck:** **Settings, Connections, OpenLP**. Tick **Connect to OpenLP**, type the OpenLP computer's address, and the port (4316 unless you changed it).
+
+**What you get:**
+- The **OpenLP** tile shows what's live, the slide on screen and the next one, and the service order. With the control permission, it moves slides and items, blanks the screen and puts a service item live.
+- An **OpenLP** light on System Health.
+- **Follow** moves Planning Center Live to the matching plan item as OpenLP goes from item to item, the same way Follow ProPresenter does. Name the OpenLP items like the plan items.
+
+ProPresenter's extras (stage messages, timers, looks and macros) are ProPresenter only.`,
+    settings: "set-openlp",
+    guide: "features",
+    related: ["pp-connect", "auto-follow"],
+  },
+  {
     id: "pp-connect",
     group: "ProPresenter",
     title: "Connecting ProPresenter",

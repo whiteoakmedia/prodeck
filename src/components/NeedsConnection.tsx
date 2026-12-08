@@ -141,6 +141,20 @@ export function NeedsObs(p: Preset) {
   );
 }
 
+export function NeedsOpenLp(p: Preset) {
+  return (
+    <NeedsConnection
+      what="OpenLP"
+      hint="Connect OpenLP to see what's live and move slides from here"
+      page="settings"
+      anchor="set-openlp"
+      icon="slides"
+      action="Set up OpenLP"
+      {...p}
+    />
+  );
+}
+
 export function NeedsAtem(p: Preset) {
   return (
     <NeedsConnection

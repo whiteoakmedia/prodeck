@@ -378,6 +378,17 @@ const ART: Record<string, () => ReactNode> = {
       ))}
     </>
   ),
+  openlp: () => (
+    <>
+      {L(8, 9, 46, "t")}
+      {B(82, 5, 22, 8, "g", 4)}
+      {B(8, 16, 96, 22, "s", 3)}
+      {L(14, 24, 70, "t")}
+      {L(14, 31, 58, "t")}
+      {L(8, 45, 50, "m")}
+      {rows(4, (i) => B(8 + i * 25, 52, 22, 9, i === 2 ? "l" : "s", 3))}
+    </>
+  ),
   atem: () => (
     <>
       {rows(5, (i) => (
@@ -492,7 +503,7 @@ const ART: Record<string, () => ReactNode> = {
 
 /** One plain line per tile, for the widget library. */
 export const WIDGET_BLURBS: Record<string, string> = {
-  health_strip: "Green, amber or red for Pro, Planning Center, audio and the desk.",
+  health_strip: "Green, amber or red for Pro, Planning Center, audio, the desk and OBS.",
   run_order: "What's on now and what's next, from Planning Center.",
   service_timeline: "The whole service as a bar, with where you are and how you're tracking.",
   service_clock: "Counts down to the next service time.",
@@ -519,6 +530,7 @@ export const WIDGET_BLURBS: Record<string, string> = {
   recorder: "Start and watch the multitrack recording.",
   readiness: "A checklist of what has to be ready for Sunday.",
   obs: "OBS scenes, with the live one marked.",
+  openlp: "What OpenLP has live, the next slide, and the service order.",
   atem: "Program and Preview, with Cut and Auto.",
   "atem-macros": "Run ATEM macros with one tap.",
   pro_macros: "Run ProPresenter macros with one tap.",

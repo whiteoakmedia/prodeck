@@ -11,7 +11,7 @@ import { useProDeck } from "./store";
 import { usePco , isDeclined } from "./pcoStore";
 import { useChecklists } from "./checklistStore";
 import { confirmedMutes, wavesState, fmtSince } from "./lib/deskConfidence";
-import { avantisState, obsState, on, type ObsSnapshot } from "./lib/tauri";
+import { avantisState, obsState, on, openlpState, type ObsSnapshot, type OpenLpSnapshot } from "./lib/tauri";
 import { obsHealth } from "./lib/obsHealth";
 import { describeAlert, hasSignal, micAlerts, micPhase, type WatchedMic } from "./lib/micCheck";
 
@@ -155,6 +155,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
   });
   const everConnected = useRef(false);
   const obs = useRef<{ snap: ObsSnapshot | null; ever: boolean; wasLive: boolean }>({ snap: null, ever: false, wasLive: false });
+  const openlp = useRef<OpenLpSnapshot | null>(null);
   // Silence only alarms when signal stopped RECENTLY: "monitoring on, band
   // not playing yet" is Sunday-normal and used to shout a red banner at
   // whoever opened the app first. A latch wasn't enough — one startup pop
@@ -216,6 +217,8 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       if (s.connected) o.ever = true;
     });
     obsState().then(seeObs).catch(() => {});
+    const unOlp = on<OpenLpSnapshot>("openlp:state", (s) => (openlp.current = s));
+    openlpState().then((s) => (openlp.current = s)).catch(() => {});
     // Status only fires on change — a client that loads after the desk
     // connected would show it red forever without this one-shot.
     avantisState()
@@ -232,6 +235,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       unAvState.then((f) => f());
       unObs.then((f) => f());
       unObsUp.then((f) => f());
+      unOlp.then((f) => f());
     };
   }, []);
 
@@ -563,6 +567,16 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
                 label: "Desk",
                 state: (avantisUp.current ? "ok" : "bad") as HealthState,
                 detail: avantisUp.current ? "mirroring" : avantisError.current || "unreachable",
+              },
+            ]
+          : []),
+        ...(p.settings?.openlp_enabled
+          ? [
+              {
+                key: "openlp",
+                label: "OpenLP",
+                state: (openlp.current?.connected ? "ok" : "bad") as HealthState,
+                detail: openlp.current?.connected ? openlp.current.item?.title || "connected" : "unreachable",
               },
             ]
           : []),

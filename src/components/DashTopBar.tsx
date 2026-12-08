@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePco } from "../pcoStore";
+import { followLabel } from "../lib/openlp";
 import { useProDeck } from "../store";
 import { activePresentation, currentSlideIndex, currentTotalCues } from "../lib/status";
 import { slideProgress, slideProgressText } from "../lib/slideProgress";
@@ -313,7 +314,7 @@ export function DashTopBar({
                 className={`pb-item toggle ${pco.followPro ? "on" : ""}`}
                 onClick={() => pco.setFollowPro(!pco.followPro)}
               >
-                Follow ProPresenter
+                {followLabel(settings, connected)}
                 <span className="pb-item-sub">
                   Mark the rundown live from what's on the screens, matched by name, from 5 minutes before each service.
                 </span>

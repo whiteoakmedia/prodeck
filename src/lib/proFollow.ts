@@ -5,6 +5,7 @@ import { IS_WEB } from "./tauri";
 import { followWindow } from "./serviceWindow";
 
 import { matchPresentationToItem } from "./presMatch";
+import { followSource, useOpenLp } from "./openlp";
 
 export { matchPresentationToItem };
 
@@ -24,7 +25,10 @@ export { matchPresentationToItem };
 const SETTLE_MS = 2500;
 
 export function useProFollow() {
-  const { status } = useProDeck();
+  const { status, connected: proUp, settings } = useProDeck();
+  // Churches on OpenLP: Follow walks Planning Center along OpenLP's live item
+  // whenever ProPresenter isn't connected.
+  const openlp = useOpenLp(!IS_WEB && !!settings?.openlp_enabled);
   const pco = usePco();
   const lastKey = useRef<string | null>(null);
   // Follow only moves Planning Center Live from 5 minutes before a service
@@ -64,8 +68,9 @@ export function useProFollow() {
   }
   const active =
     annSeen.current.at > presSeen.current.at ? annDoc ?? presDoc : presDoc ?? annDoc;
-  const presName: string | null = active?.name ?? null;
-  const presUuid: string | null = active?.uuid ?? null;
+  const src = followSource({ connected: proUp, uuid: active?.uuid ?? null, name: active?.name ?? null }, openlp);
+  const presName: string | null = src.name;
+  const presUuid: string | null = src.uuid;
   const key = presUuid ?? presName;
 
   useEffect(() => {

@@ -50,6 +50,15 @@ export const EXPLAIN: Record<
     // Named for the desk actually picked: see deskHealthText.
     fix: {},
   },
+  openlp: {
+    name: "OpenLP",
+    page: "settings",
+    what: "The slides computer, when your church runs OpenLP. ProDeck follows it for what's live and next.",
+    fix: {
+      ok: "Connected.",
+      bad: "OpenLP isn't answering. Make sure OpenLP is open on the slides computer, with Settings, Configure OpenLP, Remote turned on. ProDeck reconnects on its own.",
+    },
+  },
   obs: {
     name: "OBS",
     page: "settings",

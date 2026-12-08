@@ -953,6 +953,26 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
       return out(deskSnapshot());
     case "atem_state":
       return out(atemSnapshot());
+    // OpenLP (off in the demo settings; the lab and screenshots can turn it on).
+    case "openlp_state":
+      return out({
+        connected: true,
+        item: { id: "s2", title: "Amazing Grace (My Chains Are Gone)", plugin: "songs" },
+        slide: 1,
+        slides: [
+          { tag: "V1", text: "Amazing grace how sweet the sound\nThat saved a wretch like me" },
+          { tag: "V2", text: "'Twas grace that taught my heart to fear\nAnd grace my fears relieved" },
+          { tag: "C1", text: "My chains are gone, I've been set free\nMy God, my Savior has ransomed me" },
+        ],
+        items: [
+          { id: "s1", title: "Welcome", plugin: "custom" },
+          { id: "s2", title: "Amazing Grace (My Chains Are Gone)", plugin: "songs" },
+          { id: "s3", title: "Goodness of God", plugin: "songs" },
+          { id: "s4", title: "John 3:16-21", plugin: "bibles" },
+          { id: "s5", title: "Sermon slides", plugin: "presentations" },
+        ],
+        blank: false, theme: false, desktop: false, error: null,
+      });
     // OBS: live for the last 42 minutes, stream healthy.
     case "obs_state":
       return out({
