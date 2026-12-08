@@ -7,7 +7,7 @@ import { useProDeck } from "../store";
 import { useRelay } from "../relayStore";
 import { Icon } from "../components/Icon";
 import { DashTopBar } from "../components/DashTopBar";
-import { WIDGETS, WIDGET_MAP, WIDGET_GROUP_ORDER } from "../widgets/registry";
+import { WIDGETS, WIDGET_MAP, WIDGET_GROUP_ORDER, WidgetTitle } from "../widgets/registry";
 import { WIDGET_BLURBS, WidgetPreview } from "../widgets/previews";
 import { askConfirm, askText } from "../lib/dialogs";
 import { IS_SHOTS, IS_WEB, SHOT_DASH } from "../lib/tauri";
@@ -446,7 +446,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                 style={{ minHeight: Math.min(440, Math.max(150, w.h * 62)) }}
               >
                 <div className="widget-bar">
-                  <span className="widget-title">{def.label}</span>
+                  <WidgetTitle def={def} />
                 </div>
                 <div className="widget-body">
                   <Comp
@@ -508,7 +508,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                 className={`widget ${justAdded === w.id ? "widget-new" : ""}`}
               >
                 <div className="widget-bar widget-drag">
-                  <span className="widget-title">{def.label}</span>
+                  <WidgetTitle def={def} />
                   {editing && (
                     <button
                       className="widget-remove"

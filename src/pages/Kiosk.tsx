@@ -4,7 +4,7 @@ import { startListen, stopListen } from "../lib/listen";
 import GridLayout, { WidthProvider, type Layout } from "react-grid-layout";
 import "react-grid-layout/css/styles.css";
 import { useProDeck } from "../store";
-import { WIDGET_MAP } from "../widgets/registry";
+import { WIDGET_MAP, WidgetTitle } from "../widgets/registry";
 import { loadDashboards, type Dashboard as Dash } from "../lib/dashboards";
 import { kioskFit, MIN_TILE_ZOOM, nextTileZoom, type Box } from "../lib/kioskFit";
 
@@ -197,7 +197,7 @@ export function KioskPage({ name }: { name: string }) {
           return (
             <div key={w.id} className="widget">
               <div className="widget-bar">
-                <span className="widget-title">{def.label}</span>
+                <WidgetTitle def={def} />
               </div>
               <KioskTileBody>
                 <Comp widget={w} editing={false} update={() => {}} />

@@ -463,7 +463,11 @@ pub fn query_bytes(model: DeskModel, base_nibble: u8) -> Vec<u8> {
             // Volunteer-facing surfaces first; the widget's big toggles and
             // the watchdog's FX lines need names to read as names.
             // Groups too: the automix rides the Lead Voc and BGVs groups by name.
-            let wanted: &[&str] = &["input", "main", "dca", "grp", "sgrp", "mgrp", "fxs", "sfxs", "fxr", "ufxs", "ufxr"];
+            // Auxes and matrices last: a church's lobby, outside and monitor
+            // feeds, which a tile only shows once someone picks them.
+            let wanted: &[&str] = &[
+                "input", "main", "dca", "grp", "sgrp", "mgrp", "fxs", "sfxs", "fxr", "ufxs", "ufxr", "aux", "saux", "mtx", "smtx",
+            ];
             let mut sysex = |chan: u8, op: u8, tail: &[u8]| {
                 out.extend_from_slice(&SYSEX_HEADER);
                 out.push(chan);
@@ -555,6 +559,14 @@ mod tests {
         let mut get_colour = hdr.to_vec();
         get_colour.extend_from_slice(&[0x00, 0x04, 0x00, 0xF7]);
         assert!(contains(&get_colour), "Get Channel Colour must be 0N 04 CH F7");
+
+        // Matrix 1 (lobby and outside feeds) is chan 0N + 3, note 0x00.
+        let mut get_mtx_name = hdr.to_vec();
+        get_mtx_name.extend_from_slice(&[0x03, 0x01, 0x00, 0xF7]);
+        assert!(contains(&get_mtx_name), "matrix names are asked for too");
+        let mut get_mtx_mute = hdr.to_vec();
+        get_mtx_mute.extend_from_slice(&[0x03, 0x05, 0x09, 0x00, 0xF7]);
+        assert!(contains(&get_mtx_mute), "and matrix mutes");
 
         // The INBOUND meaning of 0x05, for contrast: a colour reply carries
         // CH then Col directly, with no parameter byte. `on_sysex` reads the

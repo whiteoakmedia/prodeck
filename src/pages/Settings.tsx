@@ -1736,6 +1736,11 @@ export function SettingsPage() {
               <span>ProPresenter disconnect</span>
             </label>
             <label className="field check">
+              <input type="checkbox" checked={alertCfg.obsDisconnect}
+                onChange={(e) => setAlertCfg({ obsDisconnect: e.target.checked })} />
+              <span>OBS disconnects or crashes</span>
+            </label>
+            <label className="field check">
               <input type="checkbox" checked={alertCfg.ndiLoss}
                 onChange={(e) => setAlertCfg({ ndiLoss: e.target.checked })} />
               <span>Stage feed (NDI) loss</span>
@@ -1748,7 +1753,7 @@ export function SettingsPage() {
             <label className="field check">
               <input type="checkbox" checked={alertCfg.micMuted}
                 onChange={(e) => setAlertCfg({ micMuted: e.target.checked })} />
-              <span>Scheduled mic muted during service (Avantis)</span>
+              <span>Scheduled mic muted on the sound desk during service</span>
             </label>
             <label className="field check">
               <input type="checkbox" checked={alertCfg.micSilent}

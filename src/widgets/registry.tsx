@@ -1,6 +1,6 @@
 import { crewJoinUrl } from "../lib/crewCloud";
 import { ndiForScreen } from "../lib/ndiMatch";
-import { deskControlSupported } from "../lib/consoles";
+import { consoleLabel, deskControlSupported } from "../lib/consoles";
 import { requestWizard } from "../lib/wizards";
 import { useDragReorder } from "../lib/useDragReorder";
 import { moveTo } from "../lib/reorder";
@@ -156,10 +156,18 @@ export const WIDGET_GROUP_ORDER: WidgetGroup[] = [
 export interface WidgetDef {
   type: string;
   label: string;
+  /** A title that depends on setup (the Sound Desk tile names the console). */
+  title?: (s: { avantis_model?: string | null } | null | undefined) => string;
   group: WidgetGroup;
   w: number;
   h: number;
   component: ComponentType<WidgetProps>;
+}
+
+/** A tile's title bar: the widget's own words, with setup filled in. */
+export function WidgetTitle({ def }: { def: WidgetDef }) {
+  const { settings } = useProDeck();
+  return <span className="widget-title">{def.title ? def.title(settings) : def.label}</span>;
 }
 
 /* ----------------------------------------------------------- Widgets */
@@ -3037,9 +3045,11 @@ const AVANTIS_COLORS: Record<number, string> = {
 };
 const KIND_LABEL: Record<string, string> = {
   input: "In", dca: "DCA", main: "Main", grp: "Grp", sgrp: "Grp",
-  aux: "Aux", saux: "Aux", mtx: "Mtx", smtx: "Mtx", fxs: "FX", sfxs: "FX", fxr: "FXr", mgrp: "MGrp",
+  aux: "Aux", saux: "Aux", mtx: "Matrix", smtx: "Matrix", fxs: "FX", sfxs: "FX", fxr: "FXr", mgrp: "MGrp",
   ufxs: "UFX", ufxr: "UFXr",
 };
+/** Output buses: picked by hand, never part of "show all". */
+const OUTPUT_KINDS = ["aux", "saux", "mtx", "smtx"];
 const KIND_ORDER = ["main", "dca", "input", "grp", "sgrp", "aux", "saux", "mtx", "smtx", "fxs", "sfxs", "fxr", "ufxs", "ufxr", "mgrp"];
 
 import { fmtSince, muteConfidence, wavesState } from "../lib/deskConfidence";
@@ -3108,7 +3118,7 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
         <div className="w-avantis-head">
           <span className="muted small">
             {picked.length === 0
-              ? "Showing every named channel — check some to watch only those."
+              ? "Showing every named channel. Check some to watch only those, or pick Aux and Matrix outputs like the lobby and outside feeds."
               : `Watching ${picked.length} channel${picked.length === 1 ? "" : "s"}.`}
           </span>
           {picked.length > 0 && (
@@ -3158,12 +3168,14 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
     return settings ? (
       <NeedsDesk />
     ) : (
-      <div className="widget-empty">Desk mirror is off — enable it in Settings → Avantis</div>
+      <div className="widget-empty">The sound desk is off. Turn it on in Settings, Connections, Sound Console.</div>
     );
   if (!snap || !snap.connected)
     return <NeedsDesk offline hint="Can't reach the console — check it's on and networked" />;
 
-  const rows = picked.length === 0 ? named : named.filter((r) => picked.includes(r.id));
+  // "Show all" means the mixing channels. Aux and matrix outputs (monitor,
+  // lobby and outside feeds) show once someone picks them.
+  const rows = picked.length === 0 ? named.filter((r) => !OUTPUT_KINDS.includes(r.kind)) : named.filter((r) => picked.includes(r.id));
 
   return (
     <div className="w-avantis">
@@ -3434,7 +3446,7 @@ function HealthStripWidget() {
   return (
     <div className="w-health">
       {subsystems.map((s) => (
-        <div key={s.key} className={`hs-item ${s.state}`}>
+        <div key={s.key} className={`hs-item ${s.state}${s.flash ? " flash" : ""}`}>
           <span className="hs-dot" />
           <div className="hs-text">
             <span className="hs-label">{s.label}</span>
@@ -4466,7 +4478,7 @@ export const WIDGETS: WidgetDef[] = [
   // Audio
   { type: "audio_meter", label: "SPL + RTA", group: "Audio", w: 5, h: 5, component: AudioMeterWidget },
   { type: "listen", label: "Overflow Listen", group: "Audio", w: 3, h: 3, component: ListenWidget },
-  { type: "avantis", label: "Sound Desk (Avantis)", group: "Audio", w: 6, h: 4, component: AvantisWidget },
+  { type: "avantis", label: "Sound Desk", title: (s) => `Sound Desk (${consoleLabel(s?.avantis_model)})`, group: "Audio", w: 6, h: 4, component: AvantisWidget },
   { type: "key_change", label: "Song Key → Waves", group: "Audio", w: 6, h: 2, component: KeyChangeWidget },
   { type: "automix", label: "Automix", group: "Audio", w: 4, h: 6, component: AutomixWidget },
   { type: "recorder", label: "Multitrack Recorder", group: "Audio", w: 4, h: 4, component: RecorderWidget },

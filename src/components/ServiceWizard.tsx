@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { deskControlSupported } from "../lib/consoles";
+import { consoleLabel, deskControlSupported } from "../lib/consoles";
 import { usePco , isDeclined } from "../pcoStore";
 import { avantisSetName, avantisState, on, type AvantisSnapshot } from "../lib/tauri";
 import { MicSelect } from "./PcoBits";
@@ -52,7 +52,7 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
   async function writeBoard() {
     const total = namePlan.reduce((n, p) => n + p.targets.length, 0);
     const summary = namePlan.map((p) => `Mic ${p.mic} → ${p.label}`).join(" · ");
-    if (!(await askConfirm(`Rename ${total} channels on the Avantis for this week?\n${summary}`)))
+    if (!(await askConfirm(`Rename ${total} channels on the ${consoleLabel(desk?.model)} for this week?\n${summary}`)))
       return;
     setWriting(true);
     try {
@@ -200,13 +200,13 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
         {step === 3 && (
           <>
             <p className="muted small">
-              Stamp this week's names onto the Avantis — each mic's primary and
+              Stamp this week's names onto the {consoleLabel(desk?.model)}: each mic's primary and
               mirror channel.
             </p>
             {!desk && (
               <p className="small" style={{ color: "var(--warn, #e6a23c)" }}>
-                The desk isn't connected — names can't be written until the
-                Avantis mirror is up.
+                The desk isn't connected, so names can't be written until
+                ProDeck can see it.
               </p>
             )}
             {namePlan.length === 0 && (

@@ -11,7 +11,8 @@ import { useProDeck } from "./store";
 import { usePco , isDeclined } from "./pcoStore";
 import { useChecklists } from "./checklistStore";
 import { confirmedMutes, wavesState, fmtSince } from "./lib/deskConfidence";
-import { avantisState, on } from "./lib/tauri";
+import { avantisState, obsState, on, type ObsSnapshot } from "./lib/tauri";
+import { obsHealth } from "./lib/obsHealth";
 import { describeAlert, hasSignal, micAlerts, micPhase, type WatchedMic } from "./lib/micCheck";
 
 // ---------------------------------------------------------------------------
@@ -26,6 +27,8 @@ export interface Subsystem {
   label: string;
   state: HealthState;
   detail: string;
+  /** Flash the light: something that was up just fell over (OBS). */
+  flash?: boolean;
 }
 
 export interface Alert {
@@ -45,6 +48,8 @@ export interface AlertConfig {
   overSecs: number;
   ndiLoss: boolean;
   ppDisconnect: boolean;
+  /** OBS dropped after being connected (crashed, or the streaming computer went away). */
+  obsDisconnect: boolean;
   tapPushFail: boolean;
   /// A person is scheduled on a mic, the service window is live, and that
   /// mic's desk channel is muted.
@@ -75,6 +80,7 @@ const DEFAULT_CONFIG: AlertConfig = {
   overSecs: 6,
   ndiLoss: true,
   ppDisconnect: true,
+  obsDisconnect: true,
   tapPushFail: true,
   micMuted: true,
   wavesOff: true,
@@ -109,7 +115,7 @@ const Ctx = createContext<AlertsCtx | null>(null);
 
 function sameSubs(a: Subsystem[], b: Subsystem[]): boolean {
   if (a.length !== b.length) return false;
-  return a.every((s, i) => s.state === b[i].state && s.detail === b[i].detail);
+  return a.every((s, i) => s.key === b[i].key && s.state === b[i].state && s.detail === b[i].detail && !!s.flash === !!b[i].flash);
 }
 function sameAlerts(a: Alert[], b: Alert[]): boolean {
   if (a.length !== b.length) return false;
@@ -148,6 +154,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
     over: null,
   });
   const everConnected = useRef(false);
+  const obs = useRef<{ snap: ObsSnapshot | null; ever: boolean; wasLive: boolean }>({ snap: null, ever: false, wasLive: false });
   // Silence only alarms when signal stopped RECENTLY: "monitoring on, band
   // not playing yet" is Sunday-normal and used to shout a red banner at
   // whoever opened the app first. A latch wasn't enough — one startup pop
@@ -192,6 +199,23 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
         avantisScene.current = { scene: (s as any).scene ?? null, at: (s as any).sceneAt ?? null };
       },
     );
+    // OBS: remember it was up this session, and whether it was live, so a
+    // drop reads as a crash rather than "not set up".
+    const seeObs = (snap: ObsSnapshot | null) => {
+      const o = obs.current;
+      o.snap = snap;
+      if (snap?.connected) {
+        o.ever = true;
+        o.wasLive = snap.streaming || snap.recording;
+      }
+    };
+    const unObs = on<ObsSnapshot>("obs:state", seeObs);
+    const unObsUp = on<{ connected: boolean }>("obs:status", (s) => {
+      const o = obs.current;
+      if (o.snap) o.snap = { ...o.snap, connected: !!s.connected };
+      if (s.connected) o.ever = true;
+    });
+    obsState().then(seeObs).catch(() => {});
     // Status only fires on change — a client that loads after the desk
     // connected would show it red forever without this one-shot.
     avantisState()
@@ -206,6 +230,8 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       un.then((f) => f());
       unAv.then((f) => f());
       unAvState.then((f) => f());
+      unObs.then((f) => f());
+      unObsUp.then((f) => f());
     };
   }, []);
 
@@ -331,6 +357,21 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           message:
             "ProPresenter disconnected — make sure it's open on the presentation Mac. ProDeck reconnects on its own; if this stays red, open the ProPresenter page.",
         });
+
+      // OBS: one reading feeds both the alert and the light.
+      const ob = obs.current;
+      const obsH = obsHealth({
+        enabled: !!p.settings?.obs_enabled,
+        up: !!ob.snap?.connected,
+        ever: ob.ever,
+        wasLive: ob.wasLive,
+        streaming: !!ob.snap?.streaming,
+        recording: !!ob.snap?.recording,
+        streamMs: ob.snap?.streamMs ?? 0,
+        droppedPct: ob.snap?.droppedPct ?? 0,
+        congestion: ob.snap ? ob.snap.congestion : 0,
+      });
+      if (cfg.enabled && cfg.obsDisconnect && obsH?.alert) active.set("obs:disc", obsH.alert);
 
       // TapLink: a push that never landed. Critical because it's silent by
       // nature — the discs keep working, they just send people somewhere the
@@ -525,6 +566,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
               },
             ]
           : []),
+        ...(obsH ? [{ key: "obs", label: "OBS", state: obsH.state, detail: obsH.detail, flash: obsH.flash }] : []),
         {
           key: "cam",
           label: "Stage",

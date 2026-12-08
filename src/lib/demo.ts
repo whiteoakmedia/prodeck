@@ -665,6 +665,8 @@ const SETTINGS_OVERLAY: Record<string, unknown> = {
   web_invite_token: "demotoken",
   device_name: "booth-mac",
   avantis_enabled: true,
+  obs_enabled: true,
+  obs_host: "10.0.1.30",
   avantis_model: "avantis",
   avantis_host: "10.0.1.16",
   avantis_midi_base: 12,
@@ -951,6 +953,13 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
       return out(deskSnapshot());
     case "atem_state":
       return out(atemSnapshot());
+    // OBS: live for the last 42 minutes, stream healthy.
+    case "obs_state":
+      return out({
+        connected: true, version: "31.0.2", scene: "Service Wide", scenes: ["Pre Service", "Service Wide", "Sermon", "Slides"],
+        streaming: true, recording: true, streamMs: 42 * 60_000, recordMs: 42 * 60_000,
+        congestion: 0.04, skippedFrames: 12, totalFrames: 151_200, droppedPct: 0.01, error: null,
+      });
     // Secure local address: unclaimed, with every name free.
     case "local_https_status":
       return out({ phase: "off", name: "", host: "", url: "", ip: "192.168.1.20", ips: ["192.168.1.20"], port: 0, expires_ms: 0, error: "", detail: "" });

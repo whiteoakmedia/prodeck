@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useProDeck } from "../store";
 import { usePco } from "../pcoStore";
-import { ListenWidget, WIDGET_MAP } from "../widgets/registry";
+import { ListenWidget, WIDGET_MAP, WidgetTitle } from "../widgets/registry";
 import { loadDashboards, type Dashboard, type Widget } from "../lib/dashboards";
 import { usePerms } from "../lib/perms";
 
@@ -142,7 +142,7 @@ export function WidgetCard({ w, title }: { w: Widget; title?: string }) {
   return (
     <div className="widget dash-widget" style={{ height }}>
       <div className="widget-bar">
-        <span className="widget-title">{title ?? def.label}</span>
+        {title ? <span className="widget-title">{title}</span> : <WidgetTitle def={def} />}
       </div>
       <div className="widget-body">
         <Comp widget={w} editing={false} update={() => {}} />

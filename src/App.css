@@ -3571,6 +3571,31 @@ select.input {
 .hs-item.bad {
   border-color: var(--live);
 }
+/* Something that was up fell over (OBS crashed): the whole tile flashes
+   bright red until it comes back. */
+.hs-item.flash {
+  animation: hs-flash 0.9s ease-in-out infinite;
+}
+.hs-item.flash .hs-label,
+.hs-item.flash .hs-detail {
+  color: #fff;
+}
+@keyframes hs-flash {
+  0%, 100% { background: var(--panel-2); box-shadow: none; }
+  50% { background: #e5283a; box-shadow: 0 0 18px rgba(255, 60, 75, 0.75); }
+}
+.health-light.flash {
+  animation: hl-flash 0.9s ease-in-out infinite;
+  border-radius: 6px;
+}
+@keyframes hl-flash {
+  0%, 100% { background: transparent; }
+  50% { background: rgba(229, 40, 58, 0.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-item.flash { animation: none; background: #e5283a; }
+  .health-light.flash { animation: none; background: rgba(229, 40, 58, 0.85); }
+}
 .hs-text {
   display: flex;
   flex-direction: column;

@@ -50,6 +50,16 @@ export const EXPLAIN: Record<
     // Named for the desk actually picked: see deskHealthText.
     fix: {},
   },
+  obs: {
+    name: "OBS",
+    page: "settings",
+    what: "OBS Studio, the streaming and recording app. ProDeck watches it over obs-websocket: are we live, and is the stream healthy.",
+    fix: {
+      ok: "Connected.",
+      warn: "The stream is struggling: frames are dropping or OBS can't reach the stream service. Check the internet connection on the streaming computer.",
+      bad: "OBS isn't answering. If it crashed, reopen it on the streaming computer and start the stream again. ProDeck reconnects on its own. Never connected? Check Settings, Connections, OBS: the address, port 4455 and the password from OBS, Tools, WebSocket Server Settings.",
+    },
+  },
   cam: {
     name: "Stage feed",
     page: "settings",
@@ -101,11 +111,11 @@ export function HealthStrip() {
           .map((s: Subsystem) => (
           <button
             key={s.key}
-            className={`health-light ${openKey === s.key ? "open" : ""}`}
+            className={`health-light ${openKey === s.key ? "open" : ""}${s.flash ? " flash" : ""}`}
             title={`${EXPLAIN[s.key]?.name ?? s.label}: ${s.detail} — click for what to do`}
             onClick={() => setOpenKey(openKey === s.key ? null : s.key)}
           >
-            <span className={`hl-dot ${s.state}`} />
+            <span className={`hl-dot ${s.state}${s.flash ? " flash" : ""}`} />
             <span className="hl-label">{s.label}</span>
           </button>
         ))}
