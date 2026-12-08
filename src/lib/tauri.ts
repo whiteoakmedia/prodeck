@@ -500,6 +500,13 @@ export interface Settings {
   openlp_port?: number;
   openlp_user?: string;
   openlp_password?: string;
+  vista_enabled?: boolean;
+  vista_host?: string;
+  vista_port?: number;
+  vista_ex?: number;
+  vista_midi_out?: string;
+  vista_msc_device?: number;
+  vista_buttons?: VistaButton[];
   /** Blackmagic ATEM switcher (atem.rs). Off until switched on with an address. */
   atem_enabled: boolean;
   atem_host: string;
@@ -1778,6 +1785,25 @@ export const openlpAction = (action: OpenLpAction) => invoke<void>("openlp_actio
 export const openlpGoItem = (id: string) => invoke<void>("openlp_go_item", { id });
 export const openlpGoSlide = (index: number) => invoke<void>("openlp_go_slide", { index });
 export const openlpReconnect = () => invoke<void>("openlp_reconnect");
+
+/** One Vista lighting button on the dashboard (vista.rs); see lib/vista.ts. */
+export interface VistaButton {
+  label: string;
+  color: string;
+  kind: VistaKind;
+  cue: string;
+  list: string;
+  panel: number;
+  bank: number;
+  row: number;
+  col: number;
+  grid: number;
+  spb: string;
+  level: number;
+}
+export type VistaKind = "go" | "release" | "fire" | "release_all" | "blackout" | "restore" | "playback" | "grid" | "spb" | "gm";
+/** Press the booth's Vista button by its place in Settings. */
+export const vistaPress = (index: number) => invoke<void>("vista_press", { index });
 /** Admin tier only — this changes what the world sees. */
 export const obsSetScene = (scene: string) => invoke<void>("obs_set_scene", { scene });
 

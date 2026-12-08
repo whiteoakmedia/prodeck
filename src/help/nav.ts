@@ -29,6 +29,7 @@ export const ANCHOR_TOPIC: Record<string, string> = {
   "set-appearance": "what-is-prodeck",
   "set-obs": "obs",
   "set-openlp": "openlp",
+  "set-vista": "vista",
   "set-ndi": "ndi",
   "set-reliability": "keep-running",
   "set-kiosk": "kiosk",

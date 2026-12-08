@@ -676,6 +676,20 @@ const SETTINGS_OVERLAY: Record<string, unknown> = {
   tap_enabled: true,
   atem_enabled: true,
   atem_host: "10.0.1.20",
+  vista_enabled: true,
+  vista_host: "10.0.1.40",
+  vista_port: 8000,
+  vista_ex: 1,
+  vista_midi_out: "Network Session 1",
+  vista_msc_device: 127,
+  vista_buttons: [
+    { label: "Walk-in", color: "blue", kind: "go", cue: "1", list: "1", panel: 0, bank: 0, row: 0, col: 0, grid: 1, spb: "spbPlay", level: 100 },
+    { label: "Worship", color: "purple", kind: "go", cue: "2", list: "1", panel: 0, bank: 0, row: 0, col: 0, grid: 1, spb: "spbPlay", level: 100 },
+    { label: "Sermon", color: "white", kind: "go", cue: "3", list: "1", panel: 0, bank: 0, row: 0, col: 0, grid: 1, spb: "spbPlay", level: 100 },
+    { label: "Haze look", color: "green", kind: "grid", cue: "", list: "", panel: 0, bank: 0, row: 1, col: 2, grid: 1, spb: "spbPlay", level: 100 },
+    { label: "Next", color: "amber", kind: "spb", cue: "", list: "", panel: 0, bank: 0, row: 0, col: 0, grid: 1, spb: "spbNext", level: 100 },
+    { label: "Blackout", color: "red", kind: "blackout", cue: "", list: "", panel: 0, bank: 0, row: 0, col: 0, grid: 1, spb: "spbPlay", level: 100 },
+  ],
   // Collection-typed fields, so a browser demo (which has no real struct to
   // merge over) never hands a component `undefined` where it maps or filters.
   avantis_softkeys: [],
@@ -953,6 +967,8 @@ export async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>)
       return out(deskSnapshot());
     case "atem_state":
       return out(atemSnapshot());
+    case "vista_press":
+      return out(null);
     // OpenLP (off in the demo settings; the lab and screenshots can turn it on).
     case "openlp_state":
       return out({

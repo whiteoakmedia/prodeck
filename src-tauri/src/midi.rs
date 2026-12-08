@@ -34,7 +34,7 @@ pub fn list_midi_outputs() -> Result<Vec<String>, String> {
         .collect())
 }
 
-fn open_out(port_name: &str) -> Result<MidiOutputConnection, String> {
+pub(crate) fn open_out(port_name: &str) -> Result<MidiOutputConnection, String> {
     let midi_out = MidiOutput::new("ProDeck-out").map_err(|e| e.to_string())?;
     let ports = midi_out.ports();
     let port = ports

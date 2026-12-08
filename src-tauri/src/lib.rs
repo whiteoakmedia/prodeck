@@ -36,6 +36,7 @@ mod netmidi;
 mod ndi;
 mod obs;
 mod openlp;
+mod vista;
 mod atem;
 mod tv;
 mod osc;
@@ -496,6 +497,7 @@ pub fn run() {
             openlp::openlp_action,
             openlp::openlp_go_item,
             openlp::openlp_go_slide,
+            vista::vista_press,
             atem::atem_state,
             atem::atem_reconnect,
             atem::atem_cut,

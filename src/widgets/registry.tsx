@@ -130,6 +130,7 @@ import { useChop } from "../chopStore";
 import { useMusic } from "../musicStore";
 import { isBoothScreen, isResiMedia, liveSeekTarget, pickVariant, playlistEnded, resiEmbedId, resiLatestEvent, resiPlayerUrl, videoVariants } from "../lib/resi";
 import { phaseOf } from "../lib/chop";
+import { VistaWidget } from "./vista";
 import { LightingAtmosWidget, LightingGoWidget, LightingLevelsWidget, LightingLooksWidget, LightingRoomWidget, LightingServiceWidget, LightingStageWidget, LightingStatusWidget } from "./lighting";
 
 export interface WidgetProps {
@@ -4599,6 +4600,7 @@ export const WIDGETS: WidgetDef[] = [
   { type: "lx_atmos", label: "Haze, Tempo and Effects", group: "Lighting", w: 3, h: 4, component: LightingAtmosWidget },
   { type: "lx_service", label: "Lighting Through the Service", group: "Lighting", w: 8, h: 2, component: LightingServiceWidget },
   { type: "lx_status", label: "Lighting Status", group: "Lighting", w: 3, h: 3, component: LightingStatusWidget },
+  { type: "vista", label: "Vista Lighting Desk", group: "Lighting", w: 5, h: 4, component: VistaWidget },
   // General
   { type: "clock", label: "Clock", group: "General", w: 4, h: 2, component: ClockWidget },
   { type: "checklist", label: "Checklist", group: "General", w: 4, h: 5, component: ChecklistWidget },

@@ -1167,6 +1167,28 @@ To get going, press **Start setup** (or **Setup, Setup walk**). It goes one step
     related: ["lighting-setup", "lighting-lights", "lighting-connect", "lighting-run"],
   },
   {
+    id: "vista",
+    group: "Lighting",
+    title: "Firing a Chroma-Q Vista desk from the dashboard",
+    aliases: ["vista", "chroma-q", "chroma q", "vista 3", "lighting board", "lighting desk buttons", "midi show control", "msc", "osc lighting"],
+    body: `If your lights run on a **Chroma-Q Vista** desk, ProDeck can press its buttons from a dashboard tile, so whoever is on the dashboard can bring up the next look without walking to the desk. ProDeck sends; it doesn't show what Vista is doing.
+
+**Set up buttons** in **Settings, Connections, Vista lighting desk**. Each button does one thing:
+- **Press a playback button** or **Press an Action Grid cell** go over OSC. Paste the address from Vista's **Help, External I/O Reference** and ProDeck fills in the numbers.
+- **Super playback** and **Set the grand master** also go over OSC.
+- **Go to a cue**, **Release a cuelist**, **Fire a snapshot**, **Blackout**, **Restore from blackout** and **Release everything** go over MIDI Show Control. OSC can't go to a particular cue, so use this for "cue 3 in cuelist 2".
+
+**For OSC** (Vista 3 R5 or newer): in Vista, **File, Preferences, OSC**, turn on the OSC server and note its port. In ProDeck, type the Vista computer's address and that port. Playback buttons are on a virtual EX; if you added more than one, set its number.
+
+**For MIDI Show Control:** in Vista, **Preferences, MIDI Input**, turn on MIDI and set a device ID. In ProDeck, pick the MIDI output that reaches Vista and use the same device ID (127 reaches any). On a Mac, a Network MIDI session joins the two computers; on Windows, rtpMIDI does the same. If Vista is on the same computer, a virtual MIDI port such as loopMIDI works.
+
+Add the **Vista Lighting Desk** tile from the Lighting group. On phones, pressing needs the control permission.
+
+> Test each button before a service. Vista's own notes say a playback button that doesn't exist on the EX can upset it.`,
+    settings: "set-vista",
+    related: ["lighting-start"],
+  },
+  {
     id: "lighting-setup",
     group: "Lighting",
     title: "The setup walk",

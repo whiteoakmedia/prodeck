@@ -1,0 +1,32 @@
+/* Vista Lighting Desk tile */
+.w-vista { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.vx-grid {
+  flex: 1; min-height: 0; overflow: auto;
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  grid-auto-rows: minmax(64px, 1fr);
+}
+.vx-btn {
+  --vx: var(--border-hi);
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 8px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--vx); border-top-width: 4px;
+  background: var(--surface-2); color: var(--text);
+  font: 700 14px/1.2 var(--sans); text-align: center; cursor: pointer;
+  transition: background 0.12s, transform 0.06s;
+}
+.vx-btn:hover:not(:disabled) { background: var(--surface); }
+.vx-btn:active:not(:disabled) { transform: scale(0.97); }
+.vx-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vx-btn:disabled { cursor: default; opacity: 0.55; }
+.vx-btn.sent { background: var(--good-soft); border-color: var(--good); }
+.vx-btn.failed { background: var(--live-soft); border-color: var(--live); }
+.vx-label { overflow-wrap: anywhere; text-wrap: balance; }
+.vx-problem { font: 500 11px/1.2 var(--sans); color: var(--warn); }
+.vx-red { --vx: #ff453a; }
+.vx-amber { --vx: #f5b53d; }
+.vx-green { --vx: #3fcf8e; }
+.vx-blue { --vx: #5b8def; }
+.vx-purple { --vx: #b07cf0; }
+.vx-white { --vx: #e9eef5; }
+.vx-err { margin: 0; overflow-wrap: anywhere; }

@@ -223,3 +223,17 @@ export function NeedsNdi(p: Preset) {
     />
   );
 }
+
+export function NeedsVista(p: Preset) {
+  return (
+    <NeedsConnection
+      what="your Vista desk"
+      hint="Set up buttons for your Chroma-Q Vista desk to fire cues from here"
+      page="settings"
+      anchor="set-vista"
+      icon="grid"
+      action="Set up Vista"
+      {...p}
+    />
+  );
+}

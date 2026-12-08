@@ -2067,7 +2067,7 @@ pub(crate) fn perm_for_cmd(cmd: &str) -> Option<&'static str> {
         | "pp_trigger_look" | "pp_trigger_macro" | "pp_trigger_next" | "pp_trigger_previous"
         | "avantis_set_mute" | "avantis_set_fader" | "avantis_set_name" | "avantis_recall_scene"
         | "avantis_reconnect" | "obs_reconnect"
-        | "openlp_action" | "openlp_go_item" | "openlp_go_slide" | "openlp_reconnect"
+        | "openlp_action" | "openlp_go_item" | "openlp_go_slide" | "openlp_reconnect" | "vista_press"
         | "obs_set_scene" | "atem_cut" | "atem_auto" | "atem_set_preview" | "atem_set_program"
         | "atem_reconnect" | "atem_dsk_on_air" | "atem_dsk_auto" | "atem_dsk_tie" | "atem_macro_run"
         | "atem_macro_stop" | "atem_macro_continue" | "atem_ftb" | "pco_live_action" | "midi_send_key" | "osc_send_key" | "keysend_request"
@@ -2429,6 +2429,11 @@ async fn dispatch(
         "openlp_go_slide" => {
             let index = args.get("index").and_then(|v| v.as_u64()).unwrap_or(0) as u32;
             crate::openlp::openlp_go_slide(index, app.clone()).await?;
+            Ok(Value::Null)
+        }
+        "vista_press" => {
+            let index = args.get("index").and_then(|v| v.as_u64()).ok_or("missing index")? as usize;
+            crate::vista::vista_press(index, app.clone()).await?;
             Ok(Value::Null)
         }
         "atem_state" => {

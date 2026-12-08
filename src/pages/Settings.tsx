@@ -29,6 +29,7 @@ import { useAutomix } from "../automix";
 import { fmtClock, useRecorder } from "../recorder";
 import { formatNames, namesFromSettings, parseNames } from "../lib/recorderAuto";
 import { multitrackVolumes, type RecVolume } from "../lib/tauri";
+import { VISTA_COLORS, VISTA_KINDS, VISTA_SPB, kindInfo, newVistaButton, parseVistaAddress, vistaSummary } from "../lib/vista";
 import { DEFAULT_RULES } from "../lib/automix";
 import { DEFAULT_LAPEL_WORDS, DEFAULT_MC_WORDS, micFor, parseWords } from "../lib/speechMics";
 import { useAlerts } from "../alertsStore";
@@ -70,6 +71,8 @@ import {
   webStop,
   type Settings,
   type AvantisSoftkey,
+  type VistaButton,
+  type VistaKind,
   type Invite,
   inviteCreate,
   inviteList,
@@ -1011,6 +1014,68 @@ export function SettingsPage() {
               {openlp.item ? <>, <strong>{openlp.item.title}</strong> is live.</> : ", nothing live yet."}
             </p>
           )}
+        </section>
+      </Sec>
+
+      <Sec id="set-vista">
+        <section className="card">
+          <div className="card-head">
+            <h3 id="set-vista">Vista lighting desk</h3>
+            <HelpLink section="vista" />
+          </div>
+          <p className="muted small">
+            For churches that run lights on a <strong>Chroma-Q Vista</strong> desk. Set up buttons here and add the{" "}
+            <strong>Vista Lighting Desk</strong> tile to a dashboard to press them. Playback buttons and Action Grid
+            cells go over OSC (Vista 3 R5 or newer: File, Preferences, OSC). Going to a cue, releasing a cuelist,
+            snapshots and blackout go over MIDI Show Control (Vista: Preferences, MIDI Input). New in this version, so
+            tell us how it goes.
+          </p>
+          <div className="settings-grid">
+            <label className="field check">
+              <input type="checkbox" checked={!!form.vista_enabled}
+                onChange={(e) => set("vista_enabled", e.target.checked)} />
+              <span>Control a Vista desk</span>
+            </label>
+            <label className="field">
+              <span>Vista computer <span className="muted">(for OSC)</span></span>
+              <input className="input" placeholder="192.168.1.40" value={form.vista_host ?? ""}
+                onChange={(e) => set("vista_host", e.target.value.trim())} />
+            </label>
+            <label className="field">
+              <span>OSC port <span className="muted">(the receive port in Vista's OSC settings)</span></span>
+              <input className="input" type="number" min={1} max={65535} value={form.vista_port || 8000}
+                onChange={(e) => { const n = parseInt(e.target.value); if (Number.isFinite(n)) set("vista_port", Math.min(65535, Math.max(1, n))); }} />
+            </label>
+            <label className="field">
+              <span>Virtual EX number <span className="muted">(1 unless you added more than one)</span></span>
+              <input className="input" type="number" min={1} max={16} value={form.vista_ex || 1}
+                onChange={(e) => { const n = parseInt(e.target.value); if (Number.isFinite(n)) set("vista_ex", Math.min(16, Math.max(1, n))); }} />
+            </label>
+            <label className="field">
+              <span>MIDI output to Vista <span className="muted">(for MIDI Show Control)</span></span>
+              <select className="input" value={form.vista_midi_out ?? ""}
+                onChange={(e) => set("vista_midi_out", e.target.value)}>
+                <option value="">None</option>
+                {form.vista_midi_out && !midiOutPorts.includes(form.vista_midi_out) && (
+                  <option value={form.vista_midi_out}>{form.vista_midi_out} (not found)</option>
+                )}
+                {midiOutPorts.map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>MIDI device ID <span className="muted">(match Vista; 127 reaches any)</span></span>
+              <input className="input" type="number" min={0} max={127} value={form.vista_msc_device ?? 127}
+                onChange={(e) => { const n = parseInt(e.target.value); if (Number.isFinite(n)) set("vista_msc_device", Math.min(127, Math.max(0, n))); }} />
+            </label>
+            <VistaButtonEditor
+              list={form.vista_buttons ?? []}
+              onChange={(next) => set("vista_buttons", next)}
+              onEx={(ex) => set("vista_ex", ex)}
+            />
+          </div>
+          {IS_WEB && <p className="hint">Buttons are pressed from the booth computer, so the MIDI list shows its outputs.</p>}
         </section>
       </Sec>
 
@@ -4807,5 +4872,132 @@ function AutomixCard({ form, set }: { form: Settings; set: <K extends keyof Sett
         </ul>
       )}
     </section>
+  );
+}
+
+// The Vista tile's buttons: add one, pick what it does, fill in its numbers.
+// Pasting an address from Vista (Help, External I/O Reference) fills it in.
+function VistaButtonEditor({
+  list,
+  onChange,
+  onEx,
+}: {
+  list: VistaButton[];
+  onChange: (next: VistaButton[]) => void;
+  onEx: (ex: number) => void;
+}) {
+  const [paste, setPaste] = useState("");
+  const [pasteErr, setPasteErr] = useState("");
+  const edit = (i: number, patch: Partial<VistaButton>) => onChange(list.map((b, j) => (j === i ? { ...b, ...patch } : b)));
+  const move = (i: number, d: number) => {
+    const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    const next = list.slice();
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+  const num = (v: string, max: number) => Math.min(max, Math.max(0, parseInt(v) || 0));
+  const addPasted = () => {
+    const got = parseVistaAddress(paste);
+    if (!got) {
+      setPasteErr("That doesn't look like a playback button, Action Grid or super playback address.");
+      return;
+    }
+    if (got.ex) onEx(got.ex);
+    onChange([...list, { ...newVistaButton(got.button.kind), ...got.button }]);
+    setPaste("");
+    setPasteErr("");
+  };
+  return (
+    <div className="field wide vista-editor">
+      <span>Buttons on the tile</span>
+      {list.length === 0 && <p className="muted small">No buttons yet.</p>}
+      {list.map((b, i) => {
+        const info = kindInfo(b.kind);
+        return (
+          <div key={i} className="vista-row">
+            <div className="field-row" style={{ alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <input className="input" style={{ flex: "1 1 140px" }} placeholder={vistaSummary(b)} value={b.label}
+                aria-label="Button label" onChange={(e) => edit(i, { label: e.target.value })} />
+              <select className="input" style={{ flex: "1 1 170px" }} value={b.kind} aria-label="What it does"
+                onChange={(e) => edit(i, { kind: e.target.value as VistaKind })}>
+                {VISTA_KINDS.map((k) => (
+                  <option key={k.kind} value={k.kind}>{k.label}</option>
+                ))}
+              </select>
+              <select className="input" style={{ flex: "0 1 100px" }} value={b.color} aria-label="Colour"
+                onChange={(e) => edit(i, { color: e.target.value })}>
+                {VISTA_COLORS.map((c) => (
+                  <option key={c} value={c}>{c ? c[0].toUpperCase() + c.slice(1) : "Plain"}</option>
+                ))}
+              </select>
+              <button className="btn small ghost" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button className="btn small ghost" title="Move down" disabled={i === list.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button className="btn small ghost" title="Remove this button" onClick={() => onChange(list.filter((_, j) => j !== i))}>×</button>
+            </div>
+            {info.fields.length > 0 && (
+              <div className="field-row" style={{ alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                {info.fields.includes("cue") && (
+                  <label className="vista-num">{b.kind === "fire" ? "Snapshot" : "Cue"}
+                    <input className="input" value={b.cue} placeholder={b.kind === "fire" ? "1" : "2.5"} onChange={(e) => edit(i, { cue: e.target.value.trim() })} />
+                  </label>
+                )}
+                {info.fields.includes("list") && (
+                  <label className="vista-num">Cuelist
+                    <input className="input" value={b.list} placeholder="1" onChange={(e) => edit(i, { list: e.target.value.trim() })} />
+                  </label>
+                )}
+                {info.fields.includes("grid") && (
+                  <label className="vista-num">Grid
+                    <input className="input" type="number" min={1} value={b.grid || 1} onChange={(e) => edit(i, { grid: Math.max(1, num(e.target.value, 999)) })} />
+                  </label>
+                )}
+                {info.fields.includes("panel") && (
+                  <label className="vista-num">Panel
+                    <input className="input" type="number" min={0} max={1} value={b.panel} onChange={(e) => edit(i, { panel: num(e.target.value, 1) })} />
+                  </label>
+                )}
+                {info.fields.includes("bank") && (
+                  <label className="vista-num">Bank
+                    <input className="input" type="number" min={0} max={1} value={b.bank} onChange={(e) => edit(i, { bank: num(e.target.value, 1) })} />
+                  </label>
+                )}
+                {info.fields.includes("row") && (
+                  <label className="vista-num">Row
+                    <input className="input" type="number" min={0} value={b.row} onChange={(e) => edit(i, { row: num(e.target.value, b.kind === "grid" ? 99 : 9) })} />
+                  </label>
+                )}
+                {info.fields.includes("col") && (
+                  <label className="vista-num">Column
+                    <input className="input" type="number" min={0} value={b.col} onChange={(e) => edit(i, { col: num(e.target.value, b.kind === "grid" ? 99 : 9) })} />
+                  </label>
+                )}
+                {info.fields.includes("spb") && (
+                  <select className="input" style={{ flex: "0 0 auto", width: "auto" }} value={b.spb} aria-label="Super playback button" onChange={(e) => edit(i, { spb: e.target.value })}>
+                    {VISTA_SPB.map((x) => (
+                      <option key={x.id} value={x.id}>{x.label}</option>
+                    ))}
+                  </select>
+                )}
+                {info.fields.includes("level") && (
+                  <label className="vista-num">Level %
+                    <input className="input" type="number" min={0} max={100} value={b.level} onChange={(e) => edit(i, { level: num(e.target.value, 100) })} />
+                  </label>
+                )}
+                <span className="muted small">{info.via === "osc" ? "over OSC" : "over MIDI Show Control"}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div className="field-row" style={{ marginTop: 6, alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+        <button className="btn small" onClick={() => onChange([...list, newVistaButton("go")])}>Add a button</button>
+        <input className="input" style={{ flex: "1 1 220px" }} placeholder="Or paste an address from Vista's External I/O Reference"
+          value={paste} onChange={(e) => { setPaste(e.target.value); setPasteErr(""); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && paste.trim()) addPasted(); }} />
+        <button className="btn small" disabled={!paste.trim()} onClick={addPasted}>Add from address</button>
+      </div>
+      {pasteErr && <p className="error small">{pasteErr}</p>}
+    </div>
   );
 }

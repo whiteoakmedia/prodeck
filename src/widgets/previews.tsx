@@ -378,6 +378,17 @@ const ART: Record<string, () => ReactNode> = {
       ))}
     </>
   ),
+  vista: () => (
+    <>
+      {rows(6, (i) => (
+        <>
+          {B(8 + (i % 3) * 33, 10 + Math.floor(i / 3) * 26, 30, 22, i === 1 ? "g" : "s", 3)}
+          {B(8 + (i % 3) * 33, 10 + Math.floor(i / 3) * 26, 30, 3, i === 4 ? "l" : "a", 1)}
+          {L(13 + (i % 3) * 33, 22 + Math.floor(i / 3) * 26, 20, "t")}
+        </>
+      ))}
+    </>
+  ),
   openlp: () => (
     <>
       {L(8, 9, 46, "t")}
@@ -530,6 +541,7 @@ export const WIDGET_BLURBS: Record<string, string> = {
   recorder: "Start and watch the multitrack recording.",
   readiness: "A checklist of what has to be ready for Sunday.",
   obs: "OBS scenes, with the live one marked.",
+  vista: "Buttons that fire cues on a Chroma-Q Vista lighting desk.",
   openlp: "What OpenLP has live, the next slide, and the service order.",
   atem: "Program and Preview, with Cut and Auto.",
   "atem-macros": "Run ATEM macros with one tap.",

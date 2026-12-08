@@ -280,6 +280,20 @@ pub struct Settings {
     /// Only needed when OpenLP's Remote has a password: user (openlp) and password.
     pub openlp_user: String,
     pub openlp_password: String,
+    /// Chroma-Q Vista 3 lighting desk (vista.rs): dashboard buttons that fire
+    /// it over OSC (R5 and newer) or MIDI Show Control.
+    pub vista_enabled: bool,
+    /// The Vista computer's address, for OSC.
+    pub vista_host: String,
+    /// Vista's OSC receive port. 0 = 8000.
+    pub vista_port: u16,
+    /// Which virtual EX the playback buttons are on (1 = the first one added).
+    pub vista_ex: u32,
+    /// MIDI output that reaches Vista, for MIDI Show Control. Empty = none.
+    pub vista_midi_out: String,
+    /// Vista's MIDI device ID (Preferences, MIDI Input). 127 = every device.
+    pub vista_msc_device: u8,
+    pub vista_buttons: Vec<VistaButton>,
     /// Blackmagic ATEM switcher (atem.rs). Off until a church ticks it on and
     /// types the address; nothing touches the network before that.
     pub atem_enabled: bool,
@@ -374,6 +388,28 @@ impl Default for AvantisSoftkey {
     fn default() -> Self {
         Self { midi_channel: 1, note: 0, body: String::new(), recipients: Vec::new() }
     }
+}
+
+/// One Vista button on the dashboard. `kind` says what it does and which
+/// fields it reads: go (cue, list), release (list), fire (cue = snapshot),
+/// release_all, blackout, restore (MIDI Show Control); playback (panel, bank,
+/// row, col), grid (grid, row, col), spb (spb), gm (level 0 to 100) (OSC).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct VistaButton {
+    pub label: String,
+    /// A colour name the tile knows ("red", "blue"...). Empty = plain.
+    pub color: String,
+    pub kind: String,
+    pub cue: String,
+    pub list: String,
+    pub panel: u8,
+    pub bank: u8,
+    pub row: u8,
+    pub col: u8,
+    pub grid: u32,
+    pub spb: String,
+    pub level: u8,
 }
 
 fn default_crew_roles() -> Vec<String> {
@@ -496,6 +532,13 @@ impl Default for Settings {
             openlp_port: 4316,
             openlp_user: String::new(),
             openlp_password: String::new(),
+            vista_enabled: false,
+            vista_host: String::new(),
+            vista_port: 8000,
+            vista_ex: 1,
+            vista_midi_out: String::new(),
+            vista_msc_device: 127,
+            vista_buttons: Vec::new(),
             atem_enabled: false,
             atem_host: String::new(),
             atem_me: 0,
