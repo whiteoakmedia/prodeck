@@ -93,7 +93,9 @@ export function configuredGear(s: S): GearId[] {
     ["chop", s.chop_domain?.trim()],
     ["ga4", s.ga4_property_id?.trim()],
     ["desk", s.avantis_enabled],
-    ["recording", s.multitrack_device?.trim()],
+    // A recorder set up by channel (names or sources) counts, not just a
+    // chosen device: Cornerstone's has no device picked (2026-12-08).
+    ["recording", s.multitrack_device?.trim() || Object.keys(s.multitrack_names ?? {}).length || Object.keys(s.multitrack_sources ?? {}).length],
     ["waves", s.keysend_enabled],
     ["music", s.music_app?.trim()],
     ["obs", s.obs_enabled],

@@ -208,6 +208,13 @@ export function SettingsPage() {
   // Cards for gear the church didn't tick are tucked away (lib/gear.ts);
   // "Show them" brings this section's back for the visit. Search finds all.
   const lightsPatched = useLighting().show.fixtures.length > 0;
+  // TVs aren't saved anywhere; they count once one has checked in.
+  const [tvsSeen, setTvsSeen] = useState(false);
+  useEffect(() => {
+    if (IS_WEB) return;
+    tvScreens().then((l) => setTvsSeen(l.length > 0)).catch(() => {});
+  }, []);
+  const inUse: GearId[] = [...(lightsPatched ? (["lighting"] as GearId[]) : []), ...(tvsSeen ? (["tv"] as GearId[]) : [])];
   const [reveal, setReveal] = useState(false);
   const gearRef = useRef<Set<GearId> | null>(null);
   const lan = useLanAddress();
@@ -369,7 +376,7 @@ export function SettingsPage() {
 
   if (!form) return <div className="page"><header className="page-head"><h1>Settings</h1></header></div>;
   // Follows the form, so ticking gear shows its cards before Save.
-  const gearShown = shownGear(form, lightsPatched ? ["lighting"] : []);
+  const gearShown = shownGear(form, inUse);
   gearRef.current = gearShown;
   const has = (g: GearId) => shows([g], gearShown);
   const cardShown = (id: string) => reveal || shows(CARD_GEAR[id], gearShown);
@@ -650,7 +657,7 @@ export function SettingsPage() {
           </p>
           <GearPicker
             value={(form.gear_set ? (form.gear ?? []) : configuredGear(form)) as GearId[]}
-            locked={configuredGear(form)}
+            locked={[...configuredGear(form), ...inUse]}
             disabled={!!form.gear_all}
             onChange={(g) => {
               set("gear", g);

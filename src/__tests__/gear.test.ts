@@ -44,6 +44,8 @@ describe("what a church has", () => {
       "music",
     ]);
     expect(configuredGear(null)).toEqual([]);
+    expect(configuredGear({ multitrack_device: null, multitrack_names: { "1": "Room L" } })).toEqual(["recording"]);
+    expect(configuredGear({ multitrack_device: null, multitrack_names: {}, multitrack_sources: {} })).toEqual([]);
   });
 
   it("fills the list in from settings, dashboards, lights, TVs and a Planning Center sign-in", () => {
