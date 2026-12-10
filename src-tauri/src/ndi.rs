@@ -251,6 +251,26 @@ pub type NdiState = Arc<tokio::sync::Mutex<NdiManager>>;
 
 type FrameSlot = Arc<Mutex<Option<Arc<Vec<u8>>>>>;
 
+/// How long a receiver nobody is watching stays up, so moving between pages
+/// picks the same feed back up instead of starting over.
+const IDLE_GRACE: Duration = Duration::from_secs(20);
+/// With no picture for this long, let go of the camera and find it again.
+const STALL: Duration = Duration::from_secs(8);
+/// Between tries to find a camera that isn't on the network yet.
+const RETRY: Duration = Duration::from_secs(2);
+
+/// Wait `d`, waking early if the receiver is stopped. True when still running.
+fn wait_running(running: &AtomicBool, d: Duration) -> bool {
+    let until = Instant::now() + d;
+    while Instant::now() < until {
+        if !running.load(Ordering::Acquire) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    running.load(Ordering::Acquire)
+}
+
 // ---------------------------------------------------------------- Commands
 
 #[tauri::command]
@@ -391,9 +411,27 @@ pub(crate) async fn stop_receiver(
             if let Some(r) = mgr.receivers.get_mut(&name) {
                 r.refs = r.refs.saturating_sub(1);
                 if r.refs == 0 {
-                    if let Some(r) = mgr.receivers.remove(&name) {
-                        r.running.store(false, Ordering::Release);
-                    }
+                    // Keep it a little while before tearing it down. Leaving
+                    // the dashboard for another page and coming back used to
+                    // stop the receiver and build a new one, which had to find
+                    // the camera on the network again; when that missed, the
+                    // tile stayed dark until the source was picked again.
+                    let running = r.running.clone();
+                    let state = state.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(IDLE_GRACE).await;
+                        let mut mgr = state.lock().await;
+                        let idle = mgr
+                            .receivers
+                            .get(&name)
+                            .map(|r| r.refs == 0 && Arc::ptr_eq(&r.running, &running))
+                            .unwrap_or(false);
+                        if idle {
+                            if let Some(r) = mgr.receivers.remove(&name) {
+                                r.running.store(false, Ordering::Release);
+                            }
+                        }
+                    });
                 }
             }
         }
@@ -417,100 +455,93 @@ fn capture_loop(source_name: String, running: Arc<AtomicBool>, latest: FrameSlot
         }
     };
 
-    // Resolve the source descriptor (name + url) via NDI find. On failure, mark
-    // the receiver dead so start_receiver treats the map entry as stale and a
-    // retry reconnects (instead of returning this dead port forever).
-    let (name_c, url_c) = match find_source(ndi, &source_name) {
-        Some(v) => v,
-        None => {
-            app.emit("ndi:error", format!("NDI source not found: {source_name}"))
-                .ok();
-            running.store(false, Ordering::Release);
-            return;
-        }
+    // Find the camera, receive from it, and when it goes quiet (unplugged,
+    // the sender restarted, the network dropped) let go and find it again,
+    // for as long as someone is watching. This used to give up for good the
+    // first time the camera couldn't be found, so a feed that missed once
+    // stayed dark until the source was picked again in the tile.
+    let mut told_missing = false;
+    let status = |alive: bool, fps: u32, stopped: bool| {
+        app.emit(
+            "ndi:status",
+            serde_json::json!({ "source": source_name, "alive": alive, "fps": fps, "stopped": stopped }),
+        )
+        .ok();
     };
-    let recv_name = CString::new("ProDeck").unwrap_or_default();
-
-    let recv = unsafe {
-        let create = NdiRecvCreateV3C {
-            source_to_connect_to: NdiSourceC {
-                p_ndi_name: name_c.as_ptr(),
-                p_url_address: url_c.as_ptr(),
-            },
-            color_format: 0, // BGRX_BGRA
-            bandwidth: 0,     // lowest (proxy resolution)
-            allow_video_fields: false,
-            p_ndi_recv_name: recv_name.as_ptr(),
-        };
-        (ndi.recv_create)(&create)
-    };
-    if recv.is_null() {
-        app.emit("ndi:error", "NDI receiver could not be created").ok();
-        running.store(false, Ordering::Release);
-        return;
-    }
-    // name_c / url_c kept alive below until the thread ends; NDI has copied them.
-
-    // Health heartbeat: count frames per second and emit alive/fps so the UI can
-    // detect a dead feed (camera unplugged, sender crashed, network drop).
-    let mut frames: u32 = 0;
-    let mut last_emit = Instant::now();
-
-    while running.load(Ordering::Acquire) {
-        let mut video: NdiVideoFrameC = unsafe { std::mem::zeroed() };
-        let ft = unsafe {
-            (ndi.recv_capture)(recv, &mut video, ptr::null_mut(), ptr::null_mut(), 200)
-        };
-        if ft == 1 {
-            // video frame
-            if !video.p_data.is_null() && video.xres > 0 && video.yres > 0 {
-                frames += 1;
-                let w = video.xres as usize;
-                let h = video.yres as usize;
-                let stride = if video.line_stride_in_bytes > 0 {
-                    video.line_stride_in_bytes as usize
-                } else {
-                    w * 4
-                };
-                let data = unsafe { std::slice::from_raw_parts(video.p_data, stride * h) };
-                if let Some(jpeg) = encode_jpeg_bgrx(data, w, h, stride) {
-                    *latest.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::new(jpeg));
+    'connect: while running.load(Ordering::Acquire) {
+        let (name_c, url_c) = match find_source(ndi, &source_name) {
+            Some(v) => v,
+            None => {
+                if !told_missing {
+                    app.emit("ndi:error", format!("NDI source not found: {source_name}")).ok();
+                    told_missing = true;
                 }
+                status(false, 0, false);
+                if !wait_running(&running, RETRY) {
+                    break 'connect;
+                }
+                continue 'connect;
             }
-            unsafe { (ndi.recv_free_video)(recv, &video) };
+        };
+        told_missing = false;
+        let recv_name = CString::new("ProDeck").unwrap_or_default();
+        let recv = unsafe {
+            let create = NdiRecvCreateV3C {
+                source_to_connect_to: NdiSourceC {
+                    p_ndi_name: name_c.as_ptr(),
+                    p_url_address: url_c.as_ptr(),
+                },
+                color_format: 0, // BGRX_BGRA
+                bandwidth: 0,     // lowest (proxy resolution)
+                allow_video_fields: false,
+                p_ndi_recv_name: recv_name.as_ptr(),
+            };
+            (ndi.recv_create)(&create)
+        };
+        if recv.is_null() {
+            app.emit("ndi:error", "NDI receiver could not be created").ok();
+            if !wait_running(&running, RETRY) {
+                break 'connect;
+            }
+            continue 'connect;
         }
-        // ft == 0 (no frame / timeout) or other types: just loop.
 
-        if last_emit.elapsed() >= Duration::from_millis(1000) {
-            app.emit(
-                "ndi:status",
-                serde_json::json!({
-                    "source": source_name,
-                    "alive": frames > 0,
-                    "fps": frames,
-                    "stopped": false,
-                }),
-            )
-            .ok();
-            frames = 0;
-            last_emit = Instant::now();
+        // Health heartbeat: frames per second, so the UI can tell a dead feed.
+        let mut frames: u32 = 0;
+        let mut last_emit = Instant::now();
+        let mut last_frame = Instant::now();
+        while running.load(Ordering::Acquire) {
+            let mut video: NdiVideoFrameC = unsafe { std::mem::zeroed() };
+            let ft = unsafe { (ndi.recv_capture)(recv, &mut video, ptr::null_mut(), ptr::null_mut(), 200) };
+            if ft == 1 {
+                if !video.p_data.is_null() && video.xres > 0 && video.yres > 0 {
+                    frames += 1;
+                    last_frame = Instant::now();
+                    let w = video.xres as usize;
+                    let h = video.yres as usize;
+                    let stride = if video.line_stride_in_bytes > 0 { video.line_stride_in_bytes as usize } else { w * 4 };
+                    let data = unsafe { std::slice::from_raw_parts(video.p_data, stride * h) };
+                    if let Some(jpeg) = encode_jpeg_bgrx(data, w, h, stride) {
+                        *latest.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::new(jpeg));
+                    }
+                }
+                unsafe { (ndi.recv_free_video)(recv, &video) };
+            }
+            if last_emit.elapsed() >= Duration::from_millis(1000) {
+                status(frames > 0, frames, false);
+                frames = 0;
+                last_emit = Instant::now();
+            }
+            if last_frame.elapsed() >= STALL {
+                break;
+            }
         }
+        unsafe { (ndi.recv_destroy)(recv) };
+        drop(name_c);
+        drop(url_c);
     }
-
-    unsafe { (ndi.recv_destroy)(recv) };
     // Final status so the UI knows this was an intentional stop (no alarm).
-    app.emit(
-        "ndi:status",
-        serde_json::json!({
-            "source": source_name,
-            "alive": false,
-            "fps": 0,
-            "stopped": true,
-        }),
-    )
-    .ok();
-    drop(name_c);
-    drop(url_c);
+    status(false, 0, true);
 }
 
 fn find_source(ndi: &NdiLib, name: &str) -> Option<(CString, CString)> {
