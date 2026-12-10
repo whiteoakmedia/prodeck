@@ -425,7 +425,7 @@ export function ChecklistsPage() {
 
                     <div className="cl-card-foot">
                       <span className="cl-next muted small">
-                        {recurring && due ? `Next: ${fmtDue(due)}` : ""}
+                        {recurring && due ? `Next: ${fmtDue(due)}` : !recurring && !c.due ? "Unchecks itself the day after it's used" : ""}
                       </span>
                       <div className="cl-card-actions">
                         <button

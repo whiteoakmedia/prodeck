@@ -31,6 +31,10 @@ export interface Checklist {
   due: string | null; // one-time due (datetime-local) when not recurring
   schedule: Slot[]; // weekly recurrence slots; empty = one-time
   activeDue: number | null; // epoch ms of the current target occurrence (recurring)
+  /** A list with no weekly repeat and no due date: the day (3 AM to 3 AM,
+   *  local) its steps were checked. It unchecks itself once that day is over,
+   *  so it's fresh for the next service. */
+  usedOn?: string;
   /** Who this list is for. Explicit, because the old free-text role box
    *  conflated a POSITION with a PERMISSION — "ADMIN" was a magic string that
    *  looked exactly like "Audio". */
@@ -120,6 +124,30 @@ function nextOccurrence(schedule: Slot[], after: number): number | null {
     }
   }
   return Number.isFinite(best) ? best : null;
+}
+
+/** The checklist day a moment belongs to: a day runs 3 AM to 3 AM, so a late
+ *  Saturday night setup still counts as Saturday. Local date, YYYY-MM-DD. */
+export function checklistDay(at: number): string {
+  const d = new Date(at - 3 * HOUR);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** A list with no weekly repeat and no due date unchecks itself the day after
+ *  it was used. Before this it kept last Sunday's ticks forever, and crew
+ *  opened a fully checked list the next week. Returns the list unchanged when
+ *  there's nothing to do. */
+export function rollUnscheduled(c: Checklist, now: number): Checklist {
+  if (c.schedule?.length || c.due) return c.usedOn ? (({ usedOn: _u, ...rest }) => rest)(c) : c;
+  const today = checklistDay(now);
+  const any = c.items.some((it) => it.done && !it.header);
+  if (c.usedOn && c.usedOn !== today) {
+    const { usedOn: _u, ...rest } = c;
+    return { ...rest, items: c.items.map((it) => ({ ...it, done: false })) };
+  }
+  if (any && !c.usedOn) return { ...c, usedOn: today };
+  if (!any && c.usedOn) return (({ usedOn: _u, ...rest }) => rest)(c);
+  return c;
 }
 
 // When the current occurrence "rolls" to the next (and the list resets): the
@@ -310,7 +338,11 @@ export function ChecklistProvider({ children }: { children: ReactNode }) {
       setChecklists((prev) => {
         let changed = false;
         const next = prev.map((c) => {
-          if (!c.schedule || c.schedule.length === 0) return c;
+          if (!c.schedule || c.schedule.length === 0) {
+            const r = rollUnscheduled(c, now);
+            if (r !== c) changed = true;
+            return r;
+          }
           let activeDue = c.activeDue;
           let items = c.items;
           let mutated = false;
