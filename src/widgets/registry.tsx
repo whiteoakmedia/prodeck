@@ -3624,6 +3624,11 @@ function ServiceTimelineWidget() {
 // Big countdown to a target time (service start, segment, etc.).
 function ServiceClockWidget({ widget, editing, update }: WidgetProps) {
   const { serviceTimes } = usePco();
+  // Like the phone's Home screen: while ProPresenter runs a timer (the
+  // pre-service countdown, a sermon clock), show that, since it's the number
+  // the room is watching. Off in Edit for a plain service countdown.
+  const proTimer = useLiveTimers().find((t) => t.state === "running");
+  const followPro = widget.config.followPro !== false;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -3656,6 +3661,19 @@ function ServiceClockWidget({ widget, editing, update }: WidgetProps) {
           )}
         </div>
         <span className="muted small">Leave the time empty to follow the plan's service times automatically.</span>
+        <label className="field-row" onMouseDown={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={followPro} onChange={(e) => update({ followPro: e.target.checked })} />
+          <span className="small">Show ProPresenter's timer while one is running</span>
+        </label>
+      </div>
+    );
+  }
+  if (followPro && proTimer) {
+    return (
+      <div className="w-svcclock">
+        <span className="sc-label">{proTimer.name.toUpperCase()}</span>
+        <span className="sc-big live">{proTimer.time}</span>
+        <span className="sc-wall muted small">{wall}</span>
       </div>
     );
   }
@@ -4552,7 +4570,7 @@ export const WIDGETS: WidgetDef[] = [
   { type: "health_strip", label: "System Health", group: "Mission Control", w: 12, h: 2, component: HealthStripWidget },
   { type: "run_order", label: "Run Order (Now/Next)", group: "Mission Control", w: 4, h: 4, component: RunOrderWidget },
   { type: "service_timeline", label: "Run-of-Show Timing", group: "Mission Control", w: 6, h: 2, component: ServiceTimelineWidget },
-  { type: "service_clock", label: "Service Countdown", group: "Mission Control", w: 3, h: 3, component: ServiceClockWidget },
+  { type: "service_clock", label: "Service Timer", group: "Mission Control", w: 3, h: 3, component: ServiceClockWidget },
   { type: "service_tracking", label: "Service Tracking", group: "Mission Control", w: 6, h: 6, component: ServiceTrackingWidget },
   // ProPresenter
   { type: "openlp", label: "OpenLP", group: "OpenLP", w: 5, h: 6, component: OpenLpWidget },

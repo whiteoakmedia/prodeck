@@ -896,7 +896,7 @@ Only an **Organization Administrator** can create one (Planning Center's rule si
 - If the service runs past its planned end the call stays up and shows *over by* how much.
 - Change the lead time (3, 5, 7 or 10 minutes) in the tile's edit mode.
 
-Pair it with **Service Countdown**, **Show Flow** and **Song Leaders**, and turn on **Room audio** for the dashboard so the room hears the service without a tile. The **Green Room** template is exactly this layout, and it works well on a TV screen.`,
+Pair it with **Service Timer**, **Show Flow** and **Song Leaders**, and turn on **Room audio** for the dashboard so the room hears the service without a tile. The **Green Room** template is exactly this layout, and it works well on a TV screen.`,
     related: ["tv-screens", "kiosk", "dashboards-widgets", "pco-connect"],
   },
 
