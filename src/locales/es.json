@@ -1055,7 +1055,7 @@
  "Comms needs the microphone, and phones only allow that on the secure (https) address. Open ProDeck from that address to use comms.": "Las comunicaciones necesitan el micrófono y los celulares solo lo permiten en una dirección segura (https). Abrí ProDeck desde esa dirección para usarlas.",
  "Comms is turned off at the booth.": "Las comunicaciones están desactivadas en Control.",
  "The microphone was blocked. Allow it for this site in the phone's settings, then try again.": "El micrófono está bloqueado. Permití su uso para este sitio en la configuración del celular y volvé a intentar.",
- "Stream ended. Tap Listen to reconnect": "La transmisión terminó. Tocá Listen para volver a conectarte",
+ "Stream ended. Tap Listen to reconnect": "La transmisión terminó. Tocá Escuchar para volver a conectarte",
  "Open ProDeck in a browser on a phone or tablet (on the church network) to listen.": "Abrí ProDeck en el navegador de un celular o tablet conectado a la red de la iglesia para escuchar.",
  "on": "activado",
  "setting up": "configurando",
