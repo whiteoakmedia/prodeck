@@ -3654,6 +3654,10 @@ select.input {
 .ro-tag.live {
   color: var(--live);
 }
+/* SIGUIENTE and EN CURSO need more room than NEXT and NOW */
+:lang(es) .ro-tag {
+  width: 68px;
+}
 .ro-title {
   flex: 1;
   min-width: 0;
@@ -6432,10 +6436,12 @@ select.input {
   .pb-wrap {
     position: relative;
     display: flex;
+    min-width: 0;
     align-items: center;
   }
   .pb-cell {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: 9px;
     max-width: 260px;
@@ -6487,6 +6493,8 @@ select.input {
     text-transform: uppercase;
     color: var(--faint);
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pb-chev {
     display: flex;
@@ -6515,6 +6523,8 @@ select.input {
   .pb-live {
     display: flex;
     align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
     gap: 8px;
     padding: 8px 12px;
     border: 1px solid var(--good-soft);
