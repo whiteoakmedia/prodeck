@@ -132,6 +132,7 @@ import { isBoothScreen, isResiMedia, liveSeekTarget, pickVariant, playlistEnded,
 import { phaseOf } from "../lib/chop";
 import { VistaWidget } from "./vista";
 import { LightingAtmosWidget, LightingGoWidget, LightingLevelsWidget, LightingLooksWidget, LightingRoomWidget, LightingServiceWidget, LightingStageWidget, LightingStatusWidget } from "./lighting";
+import { locale, tr, trn } from "../lib/i18n";
 
 export interface WidgetProps {
   widget: Widget;
@@ -192,7 +193,7 @@ export function WidgetTitle({ def }: { def: WidgetDef }) {
 // way to get to the setup it had never done. Same signal `isFreshInstall` uses.
 function Disconnected() {
   const { settings } = useProDeck();
-  if (!settings) return <div className="widget-empty">Not connected</div>;
+  if (!settings) return <div className="widget-empty">{tr("Not connected")}</div>;
   if (!settings.pp_auto_connect) return <NeedsPro />;
   return <NeedsPro offline />;
 }
@@ -243,9 +244,9 @@ function ObsWidget() {
   }, []);
 
   if (settings && !settings.obs_enabled) return <NeedsObs />;
-  if (!snap) return <div className="widget-empty">Connecting to OBS…</div>;
+  if (!snap) return <div className="widget-empty">{tr("Connecting to OBS…")}</div>;
   if (!snap.connected) {
-    return <NeedsObs offline hint={snap.error ?? "Can't reach OBS — reconnecting…"} />;
+    return <NeedsObs offline hint={snap.error ?? tr("Can't reach OBS — reconnecting…")} />;
   }
 
   const clock = (ms: number) => {
@@ -262,7 +263,7 @@ function ObsWidget() {
       <div className="obs-w-top">
         <span className={`obs-pill ${snap.streaming ? "live" : "off"}`}>
           <span className="obs-dot" />
-          {snap.streaming ? "LIVE" : "OFF AIR"}
+          {snap.streaming ? tr("LIVE") : tr("OFF AIR")}
         </span>
         {snap.streaming && <span className="obs-time">{clock(snap.streamMs)}</span>}
         {snap.recording && (
@@ -272,18 +273,18 @@ function ObsWidget() {
         )}
       </div>
       <div className="obs-scene">
-        <span className="obs-label">Scene</span>
+        <span className="obs-label">{tr("Scene")}</span>
         <strong>{snap.scene || "—"}</strong>
       </div>
       {snap.streaming && (
         <div className="obs-stats">
           <span className={`obs-stat ${dropState}`}>
-            {dropped.toFixed(dropped >= 1 ? 1 : 2)}% skipped (encoder)
+            {dropped.toFixed(dropped >= 1 ? 1 : 2)}{tr("% skipped (encoder)")}
           </span>
           <span className={`obs-stat ${snap.congestion === null ? "bad" : "ok"}`}>
             {snap.congestion === null
-              ? "no connection to the stream service"
-              : `${Math.round(snap.congestion * 100)}% congestion`}
+              ? tr("no connection to the stream service")
+              : tr`${Math.round(snap.congestion * 100)}% congestion`}
           </span>
         </div>
       )}
@@ -327,13 +328,13 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
   const dnd = useDragReorder((_g, from, to) => update({ order: moveSource(shown.map((b) => b.id), from, to) }), "x");
 
   if (settings && !settings.atem_enabled) return <NeedsAtem />;
-  if (!snap) return <div className="widget-empty">Connecting to the switcher…</div>;
+  if (!snap) return <div className="widget-empty">{tr("Connecting to the switcher…")}</div>;
   // Never connected this run (or a new address): nothing to show yet.
   const known = snap.inputs.length > 0;
   if (!snap.connected && !known) {
-    return <NeedsAtem offline hint={snap.error ?? "Can't reach the switcher. Reconnecting…"} />;
+    return <NeedsAtem offline hint={snap.error ?? tr("Can't reach the switcher. Reconnecting…")} />;
   }
-  if (snap.connected && !snap.ready && !known) return <div className="widget-empty">Reading the switcher…</div>;
+  if (snap.connected && !snap.ready && !known) return <div className="widget-empty">{tr("Reading the switcher…")}</div>;
   // The link dropped (or is re-reading): keep the last known tally, greyed.
   const stale = !snap.connected || !snap.ready;
   const me = tileMe(snap, cfg);
@@ -355,7 +356,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
   const cols = typeof cfg.cols === "number" && cfg.cols > 0 ? cfg.cols : 0;
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
   const rename = async (id: number, current: string) => {
-    const t = await askText("Label for this button (leave empty for the switcher's own name)", cfg.labels?.[String(id)] ?? current);
+    const t = await askText(tr("Label for this button (leave empty for the switcher's own name)"), cfg.labels?.[String(id)] ?? current);
     if (t !== null) update({ labels: withLabel(cfg, id, t) });
   };
 
@@ -387,17 +388,17 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
             </label>
           )}
           <label className="atem-w-opt">
-            <span>Cut and Auto</span>
+            <span>{tr("Cut and Auto")}</span>
             <select className="input small" value={at} onChange={(e) => update({ actions: e.target.value as AtemActionsAt })}>
-              <option value="below">Below</option>
-              <option value="above">Above</option>
-              <option value="side">On the side</option>
+              <option value="below">{tr("Below")}</option>
+              <option value="above">{tr("Above")}</option>
+              <option value="side">{tr("On the side")}</option>
             </select>
           </label>
           <label className="atem-w-opt">
-            <span>Per row</span>
+            <span>{tr("Per row")}</span>
             <select className="input small" value={cols} onChange={(e) => update({ cols: Number(e.target.value) })}>
-              <option value={0}>As many as fit</option>
+              <option value={0}>{tr("As many as fit")}</option>
               {[2, 3, 4, 5, 6, 8].map((n) => (
                 <option key={n} value={n}>
                   {n}
@@ -408,7 +409,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
           {(snap.dsks?.length ?? 0) > 0 && (
             <label className="atem-w-opt check">
               <input type="checkbox" checked={cfg.keys !== false} onChange={(e) => update({ keys: e.target.checked })} />
-              <span>Key buttons</span>
+              <span>{tr("Key buttons")}</span>
             </label>
           )}
           <label className="atem-w-opt check">
@@ -416,20 +417,20 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
             <span>Fade to Black</span>
           </label>
           <button type="button" className="btn small ghost" onClick={() => update({ order: [], hidden: [], show: [], labels: {}, actions: "below", cols: 0 })}>
-            Reset
+            {tr("Reset")}
           </button>
-          <span className="muted small">Drag to reorder. Tap the eye to hide, the pencil to rename.</span>
+          <span className="muted small">{tr("Drag to reorder. Tap the eye to hide, the pencil to rename.")}</span>
         </div>
       )}
       <div className="atem-w-top">
         <span className="atem-tag pgm">PROGRAM</span>
         <strong className="atem-now">{atemName(snap, bus.program, cfg)}</strong>
         {snap.mes > 1 && <span className="atem-tag moving">M/E {me + 1}</span>}
-        {bus.inTransition && <span className="atem-tag moving">TRANSITION</span>}
+        {bus.inTransition && <span className="atem-tag moving">{tr("TRANSITION")}</span>}
       </div>
       {stale && (
         <p className="hint atem-w-stale">
-          {snap.connected ? "Re-reading the switcher." : "Reconnecting to the switcher."} Showing what it last said.
+          {snap.connected ? tr("Re-reading the switcher.") : tr("Reconnecting to the switcher.")}{tr(" Showing what it last said.")}
         </p>
       )}
       {at === "above" && actions}
@@ -437,7 +438,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
         <div
           className="atem-grid"
           role="group"
-          aria-label="Sources"
+          aria-label={tr("Sources")}
           style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
         >
           {shown.map((b, i) =>
@@ -451,19 +452,19 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
                 <span className="atem-src-short">{b.short}</span>
                 <span className="atem-src-name">{b.label}</span>
                 <span className="atem-src-tools">
-                  <button type="button" className="atem-tool" title="Move earlier" aria-label={`Move ${b.label} earlier`} disabled={i === 0}
+                  <button type="button" className="atem-tool" title={tr("Move earlier")} aria-label={tr`Move ${b.label} earlier`} disabled={i === 0}
                     onClick={() => update({ order: moveSource(shown.map((x) => x.id), i, i - 1) })}>
                     <Icon name="prev" size={12} />
                   </button>
-                  <button type="button" className="atem-tool" title="Move later" aria-label={`Move ${b.label} later`} disabled={i === shown.length - 1}
+                  <button type="button" className="atem-tool" title={tr("Move later")} aria-label={tr`Move ${b.label} later`} disabled={i === shown.length - 1}
                     onClick={() => update({ order: moveSource(shown.map((x) => x.id), i, i + 1) })}>
                     <Icon name="next" size={12} />
                   </button>
-                  <button type="button" className="atem-tool" title={b.hidden ? "Show this source" : "Hide this source"} aria-label={b.hidden ? `Show ${b.label}` : `Hide ${b.label}`}
+                  <button type="button" className="atem-tool" title={b.hidden ? tr("Show this source") : tr("Hide this source")} aria-label={b.hidden ? tr`Show ${b.label}` : tr`Hide ${b.label}`}
                     onClick={() => update(toggleHidden(cfg, b.id, b.hidden))}>
                     <Icon name={b.hidden ? "eyeOff" : "eye"} size={12} />
                   </button>
-                  <button type="button" className="atem-tool" title="Rename" aria-label={`Rename ${b.label}`} onClick={() => rename(b.id, b.label)}>
+                  <button type="button" className="atem-tool" title={tr("Rename")} aria-label={tr`Rename ${b.label}`} onClick={() => rename(b.id, b.label)}>
                     <Icon name="edit" size={12} />
                   </button>
                 </span>
@@ -473,7 +474,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
                 key={b.id}
                 type="button"
                 className={`atem-src${b.program ? " pgm" : ""}${b.preview ? " pvw" : ""}`}
-                title={`${b.label}${b.program ? " (on Program)" : b.preview ? " (on Preview)" : live ? ". Tap to put it on Preview" : ""}`}
+                title={`${b.label}${b.program ? tr(" (on Program)") : b.preview ? tr(" (on Preview)") : live ? tr(". Tap to put it on Preview") : ""}`}
                 aria-pressed={b.preview}
                 disabled={!live || busy}
                 onClick={() => act(() => atemSetPreview(b.id, me))}
@@ -483,12 +484,12 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
               </button>
             ),
           )}
-          {shown.length === 0 && <p className="muted small">Every source is hidden. Edit the tile to show some.</p>}
+          {shown.length === 0 && <p className="muted small">{tr("Every source is hidden. Edit the tile to show some.")}</p>}
         </div>
         {at === "side" && actions}
       </div>
       {!editing && ((cfg.keys !== false && (snap.dsks?.length ?? 0) > 0) || cfg.ftb !== false) && (
-        <div className="atem-w-keys" role="group" aria-label="Keys and Fade to Black">
+        <div className="atem-w-keys" role="group" aria-label={tr("Keys and Fade to Black")}>
           {cfg.keys !== false &&
             (snap.dsks ?? []).map((k) => {
               const l = dskLabel(snap, k.index);
@@ -498,7 +499,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
                   type="button"
                   className={`atem-key${k.onAir ? " on" : ""}${k.inTransition ? " moving" : ""}`}
                   aria-pressed={k.onAir}
-                  title={`${l.name}${l.source ? ` (${l.source})` : ""}: ${k.onAir ? "on air, tap to take it off" : "off, tap to put it on air"} with its transition`}
+                  title={tr`${l.name}${l.source ? ` (${l.source})` : ""}: ${k.onAir ? tr("on air, tap to take it off") : tr("off, tap to put it on air")} with its transition`}
                   disabled={!live || busy}
                   onClick={() => act(() => atemDskAuto(k.index))}
                 >
@@ -512,15 +513,15 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
               type="button"
               className={`atem-key ftb${snap.ftb?.[me]?.black ? " on" : ""}${snap.ftb?.[me]?.inTransition ? " moving" : ""}`}
               aria-pressed={!!snap.ftb?.[me]?.black}
-              title={snap.ftb?.[me]?.black ? "Fade to Black is on: the output is black. Tap to fade back." : "Fade the output to black"}
+              title={snap.ftb?.[me]?.black ? tr("Fade to Black is on: the output is black. Tap to fade back.") : tr("Fade the output to black")}
               disabled={!live || busy}
               onClick={async () => {
-                if (!snap.ftb?.[me]?.black && !(await askConfirm("Fade the room and the stream to black?"))) return;
+                if (!snap.ftb?.[me]?.black && !(await askConfirm(tr("Fade the room and the stream to black?")))) return;
                 act(() => atemFtb(me));
               }}
             >
               <span className="atem-key-name">FTB</span>
-              <span className="atem-key-src">{snap.ftb?.[me]?.black ? "Black" : "Fade to Black"}</span>
+              <span className="atem-key-src">{snap.ftb?.[me]?.black ? tr("Black") : "Fade to Black"}</span>
             </button>
           )}
         </div>
@@ -530,7 +531,7 @@ function AtemWidget({ widget, editing, update }: WidgetProps) {
         <strong className="atem-next-name">{atemName(snap, bus.preview, cfg)}</strong>
       </div>
       {at === "below" && actions}
-      {!canSwitch && !editing && <p className="muted small">View only. Switching needs the control permission.</p>}
+      {!canSwitch && !editing && <p className="muted small">{tr("View only. Switching needs the control permission.")}</p>}
       {err && <p className="hint">{err}</p>}
     </div>
   );
@@ -563,9 +564,9 @@ function AtemMacrosWidget({ widget, editing, update }: WidgetProps) {
   const dnd = useDragReorder((_g, from, to) => update({ order: moveSource(shown.map((m) => m.index), from, to) }), "x");
 
   if (settings && !settings.atem_enabled) return <NeedsAtem />;
-  if (!snap) return <div className="widget-empty">Connecting to the switcher…</div>;
+  if (!snap) return <div className="widget-empty">{tr("Connecting to the switcher…")}</div>;
   if (!snap.connected && !(snap.macros?.length)) {
-    return <NeedsAtem offline hint={snap.error ?? "Can't reach the switcher. Reconnecting…"} />;
+    return <NeedsAtem offline hint={snap.error ?? tr("Can't reach the switcher. Reconnecting…")} />;
   }
   const live = canRun && snap.connected && snap.ready && !editing;
   const run = (f: () => Promise<void>) => {
@@ -576,30 +577,30 @@ function AtemMacrosWidget({ widget, editing, update }: WidgetProps) {
   };
   const stopEv = (e: { stopPropagation: () => void }) => e.stopPropagation();
   if ((snap.macros?.length ?? 0) === 0) {
-    return <div className="widget-empty">No macros on the switcher yet. Record them in ATEM Software Control and they appear here.</div>;
+    return <div className="widget-empty">{tr("No macros on the switcher yet. Record them in ATEM Software Control and they appear here.")}</div>;
   }
   return (
     <div className={`atem-w${snap.connected ? "" : " stale"}`}>
       {snap.macroRunning != null && (
         <div className="atem-w-top">
-          <span className="atem-tag moving">{snap.macroWaiting ? "WAITING" : "RUNNING"}</span>
+          <span className="atem-tag moving">{snap.macroWaiting ? tr("WAITING") : tr("RUNNING")}</span>
           <strong className="atem-now">{shown.find((m) => m.running)?.name ?? `Macro ${snap.macroRunning + 1}`}</strong>
           {canRun && snap.macroWaiting && (
-            <button type="button" className="btn small primary" onClick={() => run(atemMacroContinue)}>Continue</button>
+            <button type="button" className="btn small primary" onClick={() => run(atemMacroContinue)}>{tr("Continue")}</button>
           )}
           {canRun && (
-            <button type="button" className="btn small" onClick={() => run(atemMacroStop)}>Stop</button>
+            <button type="button" className="btn small" onClick={() => run(atemMacroStop)}>{tr("Stop")}</button>
           )}
         </div>
       )}
-      {editing && <p className="muted small" onMouseDown={stopEv}>Drag to reorder. Tap the eye to hide a macro.</p>}
+      {editing && <p className="muted small" onMouseDown={stopEv}>{tr("Drag to reorder. Tap the eye to hide a macro.")}</p>}
       <div className="atem-grid" role="group" aria-label="Macros">
         {shown.map((m, i) =>
           editing ? (
             <div key={m.index} className={`atem-src edit${m.hidden ? " off" : ""} ${dnd.dropClass("mac", i)}`} {...dnd.rowProps("mac", i)} onMouseDown={stopEv}>
               <span className="atem-src-short">{m.name}</span>
               <span className="atem-src-tools">
-                <button type="button" className="atem-tool" title={m.hidden ? "Show this macro" : "Hide this macro"} aria-label={m.hidden ? `Show ${m.name}` : `Hide ${m.name}`}
+                <button type="button" className="atem-tool" title={m.hidden ? tr("Show this macro") : tr("Hide this macro")} aria-label={m.hidden ? tr`Show ${m.name}` : tr`Hide ${m.name}`}
                   onClick={() => {
                     const h = new Set(cfg.hidden ?? []);
                     if (h.has(m.index)) h.delete(m.index);
@@ -615,7 +616,7 @@ function AtemMacrosWidget({ widget, editing, update }: WidgetProps) {
               key={m.index}
               type="button"
               className={`atem-src${m.running ? " pvw" : ""}`}
-              title={m.description || `Run macro ${m.index + 1}`}
+              title={m.description || tr`Run macro ${m.index + 1}`}
               disabled={!live}
               onClick={() => run(() => atemMacroRun(m.index))}
             >
@@ -625,7 +626,7 @@ function AtemMacrosWidget({ widget, editing, update }: WidgetProps) {
           ),
         )}
       </div>
-      {!canRun && !editing && <p className="muted small">View only. Running macros needs the control permission.</p>}
+      {!canRun && !editing && <p className="muted small">{tr("View only. Running macros needs the control permission.")}</p>}
       {err && <p className="hint">{err}</p>}
     </div>
   );
@@ -663,8 +664,8 @@ function ProMacrosWidget({ widget, editing, update }: WidgetProps) {
   const dnd = useDragReorder((_g, from, to) => update({ order: moveTo(shown.map((m) => m.uuid), from, to) }), "x");
 
   if (!connected) return <Disconnected />;
-  if (list === null) return <div className="widget-empty">Reading macros…</div>;
-  if (list.length === 0) return <div className="widget-empty">No macros in ProPresenter yet.</div>;
+  if (list === null) return <div className="widget-empty">{tr("Reading macros…")}</div>;
+  if (list.length === 0) return <div className="widget-empty">{tr("No macros in ProPresenter yet.")}</div>;
   const run = (m: ProMacro) => {
     if (!canControl || editing) return;
     setErr("");
@@ -678,15 +679,15 @@ function ProMacrosWidget({ widget, editing, update }: WidgetProps) {
   const stopEv = (e: { stopPropagation: () => void }) => e.stopPropagation();
   return (
     <div className="pm-w">
-      {editing && <p className="muted small" onMouseDown={stopEv}>Drag to reorder. Tap the eye to hide a macro.</p>}
-      <div className="atem-grid pm-grid" role="group" aria-label="ProPresenter macros">
+      {editing && <p className="muted small" onMouseDown={stopEv}>{tr("Drag to reorder. Tap the eye to hide a macro.")}</p>}
+      <div className="atem-grid pm-grid" role="group" aria-label={tr("ProPresenter macros")}>
         {shown.map((m, i) => {
           const style = m.color ? { background: m.color, borderColor: m.color, color: textOn(m.color) } : undefined;
           return editing ? (
             <div key={m.uuid} className={`atem-src edit${m.hidden ? " off" : ""} ${dnd.dropClass("pm", i)}`} style={style} {...dnd.rowProps("pm", i)} onMouseDown={stopEv}>
               <span className="atem-src-short">{m.name}</span>
               <span className="atem-src-tools">
-                <button type="button" className="atem-tool" title={m.hidden ? "Show this macro" : "Hide this macro"} aria-label={m.hidden ? `Show ${m.name}` : `Hide ${m.name}`}
+                <button type="button" className="atem-tool" title={m.hidden ? tr("Show this macro") : tr("Hide this macro")} aria-label={m.hidden ? tr`Show ${m.name}` : tr`Hide ${m.name}`}
                   onClick={() => {
                     const h = new Set(cfg.hidden ?? []);
                     if (h.has(m.uuid)) h.delete(m.uuid);
@@ -703,7 +704,7 @@ function ProMacrosWidget({ widget, editing, update }: WidgetProps) {
               type="button"
               className={`atem-src pm-btn${flash === m.uuid ? " pm-flash" : ""}`}
               style={style}
-              title={canControl ? `Run "${m.name}" in ProPresenter` : viewOnly ? "ProPresenter is view only on this ProDeck" : "Running macros needs the control permission"}
+              title={canControl ? tr`Run "${m.name}" in ProPresenter` : viewOnly ? tr("ProPresenter is view only on this ProDeck") : tr("Running macros needs the control permission")}
               disabled={!canControl}
               onClick={() => run(m)}
             >
@@ -713,7 +714,7 @@ function ProMacrosWidget({ widget, editing, update }: WidgetProps) {
         })}
       </div>
       {!canControl && !editing && (
-        <p className="muted small">{viewOnly ? "View only: ProPresenter is view only on this ProDeck." : "View only. Running macros needs the control permission."}</p>
+        <p className="muted small">{viewOnly ? tr("View only: ProPresenter is view only on this ProDeck.") : tr("View only. Running macros needs the control permission.")}</p>
       )}
       {err && <p className="hint">{err}</p>}
     </div>
@@ -742,17 +743,17 @@ function WalkInMusicWidget() {
   if ((settings && !settings.music_app) || m?.state === "off")
     return (
       <NeedsConnection
-        what="walk-in music"
-        hint={IS_WEB ? "Walk-in music is set up on the booth computer" : "Choose Spotify or Music in Settings to control walk-in music from here"}
+        what={tr("walk-in music")}
+        hint={IS_WEB ? tr("Walk-in music is set up on the booth computer") : tr("Choose Spotify or Music in Settings to control walk-in music from here")}
         page="settings"
         anchor="set-music"
         icon="mic"
-        action={IS_WEB ? null : "Set up walk-in music"}
+        action={IS_WEB ? null : tr("Set up walk-in music")}
       />
     );
-  if (!m) return <div className="widget-empty">Loading…</div>;
+  if (!m) return <div className="widget-empty">{tr("Loading…")}</div>;
 
-  const appName = m.app === "spotify" ? "Spotify" : "Music";
+  const appName = m.app === "spotify" ? "Spotify" : tr("Music");
   const act = (a: MusicAction, v?: number) => {
     setErr("");
     musicControl(a, v).catch((e) => setErr(String(e)));
@@ -768,7 +769,7 @@ function WalkInMusicWidget() {
     const next = serviceTimesOnly(serviceTimes).find((t) => t.ts > now);
     if (next) {
       const at = new Date(silentAt(next.ts, settings?.music_fade_lead_secs ?? 0) - (settings?.music_fade_secs ?? 15) * 1000);
-      fadeLine = `Fades out by itself at ${at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} for the ${new Date(next.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} service.`;
+      fadeLine = tr`Fades out by itself at ${at.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", second: "2-digit" })} for the ${new Date(next.ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })} service.`;
     }
   }
 
@@ -778,7 +779,7 @@ function WalkInMusicWidget() {
         {m.artwork ? <img className="music-art" src={m.artwork} alt="" /> : <div className="music-art music-art-ph" />}
         <div className="music-meta">
           <span className={`music-state ${m.state}${m.fading ? " fading" : ""}`}>
-            {m.fading ? "Fading" : playing ? "Playing" : m.state === "paused" ? "Paused" : m.state === "stopped" ? "Stopped" : m.state === "not_running" ? `${appName} isn't open` : "Unavailable"}
+            {m.fading ? tr("Fading") : playing ? tr("Playing") : m.state === "paused" ? tr("Paused") : m.state === "stopped" ? tr("Stopped") : m.state === "not_running" ? tr`${appName} isn't open` : tr("Unavailable")}
           </span>
           {m.track ? (
             <>
@@ -786,7 +787,7 @@ function WalkInMusicWidget() {
               <span className="muted small music-artist">{m.artist}</span>
             </>
           ) : (
-            <span className="muted small">{m.error || (m.state === "not_running" ? `Open ${appName} on the booth computer.` : "Nothing playing")}</span>
+            <span className="muted small">{m.error || (m.state === "not_running" ? tr`Open ${appName} on the booth computer.` : tr("Nothing playing"))}</span>
           )}
         </div>
       </div>
@@ -798,9 +799,9 @@ function WalkInMusicWidget() {
       {canControl && running && (
         <>
           <div className="music-btns">
-            <button className="btn small ghost" aria-label="Previous" onClick={() => act("previous")}><Icon name="prev" size={13} /></button>
-            <button className="btn small primary music-play" onClick={() => act(playing ? "pause" : "play")}>{playing ? "Pause" : "Play"}</button>
-            <button className="btn small ghost" aria-label="Next" onClick={() => act("next")}><Icon name="next" size={13} /></button>
+            <button className="btn small ghost" aria-label={tr("Previous")} onClick={() => act("previous")}><Icon name="prev" size={13} /></button>
+            <button className="btn small primary music-play" onClick={() => act(playing ? "pause" : "play")}>{playing ? tr("Pause") : tr("Play")}</button>
+            <button className="btn small ghost" aria-label={tr("Next")} onClick={() => act("next")}><Icon name="next" size={13} /></button>
             <label className="music-vol">
               <span className="muted small">Vol</span>
               <input
@@ -817,8 +818,8 @@ function WalkInMusicWidget() {
             </label>
           </div>
           <div className="music-btns">
-            <button className="btn small" onClick={() => act("start", 5)} disabled={m.fading}>Start walk-in</button>
-            <button className="btn small" onClick={() => act("fade_out", settings?.music_fade_secs ?? 15)} disabled={!playing || m.fading}>Fade out</button>
+            <button className="btn small" onClick={() => act("start", 5)} disabled={m.fading}>{tr("Start walk-in")}</button>
+            <button className="btn small" onClick={() => act("fade_out", settings?.music_fade_secs ?? 15)} disabled={!playing || m.fading}>{tr("Fade out")}</button>
           </div>
         </>
       )}
@@ -851,7 +852,7 @@ function BoothStream({ id }: { id: string }) {
         }
         const master = await (await fetch(ev.hlsUrl)).text();
         const v = pickVariant(videoVariants(master, ev.hlsUrl));
-        if (!v || !isResiMedia(v.url)) throw new Error("Resi's stream had no picture to show.");
+        if (!v || !isResiMedia(v.url)) throw new Error(tr("Resi's stream had no picture to show."));
         const media = await (await fetch(v.url)).text();
         if (alive) setSt({ name: ev.name, url: playlistEnded(media) ? null : v.url, error: "" });
       } catch (e) {
@@ -905,9 +906,9 @@ function BoothStream({ id }: { id: string }) {
       </div>
     </div>
   );
-  if (!canHls) return note("This computer can't play the stream silently yet. It shows on phones and kiosks.");
-  if (!st) return <div className="widget-empty">Loading…</div>;
-  if (!st.url) return note(st.error || (st.name ? `Not live right now. Last stream: ${st.name}.` : "Not live right now."));
+  if (!canHls) return note(tr("This computer can't play the stream silently yet. It shows on phones and kiosks."));
+  if (!st) return <div className="widget-empty">{tr("Loading…")}</div>;
+  if (!st.url) return note(st.error || (st.name ? tr`Not live right now. Last stream: ${st.name}.` : tr("Not live right now.")));
   return (
     <div className="w-stream">
       <div className="stream-frame">
@@ -924,8 +925,7 @@ function BoothStream({ id }: { id: string }) {
         />
       </div>
       <span className="muted small">
-        {st.name ? `${st.name}. ` : ""}Picture only: on this computer ProDeck plays the stream without its sound. As
-        viewers see it, about 20 to 40 seconds behind the room.
+        {st.name ? `${st.name}. ` : ""}{tr("Picture only: on this computer ProDeck plays the stream without its sound. As viewers see it, about 20 to 40 seconds behind the room.")}
       </span>
     </div>
   );
@@ -946,22 +946,22 @@ function StreamMonitorWidget({ widget, editing, update }: WidgetProps) {
     return (
       <div className="w-config" onMouseDown={(e) => e.stopPropagation()}>
         <span className="muted small">
-          Paste your Resi embed code (Resi Studio, Web Channels, your channel, Embed) or the player link.
+          {tr("Paste your Resi embed code (Resi Studio, Web Channels, your channel, Embed) or the player link.")}
         </span>
         <textarea
           className="input"
           id={`stream-embed-${widget.id}`}
           rows={4}
-          placeholder={id ? `Showing Resi player ${id.slice(0, 8)}…. Paste new code to change it.` : '<div …><iframe … src="https://control.resi.io/webplayer/video.html?id=…">'}
+          placeholder={id ? tr`Showing Resi player ${id.slice(0, 8)}…. Paste new code to change it.` : '<div …><iframe … src="https://control.resi.io/webplayer/video.html?id=…">'}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        {draft.trim() && !parsed && <span className="error small">That isn't a Resi player. Copy the embed code from Resi Studio.</span>}
+        {draft.trim() && !parsed && <span className="error small">{tr("That isn't a Resi player. Copy the embed code from Resi Studio.")}</span>}
         <div className="field-row">
           <button className="btn small primary" disabled={!parsed} onClick={() => { update({ resiId: parsed }); setDraft(""); }}>
-            Use this stream
+            {tr("Use this stream")}
           </button>
-          {id && <button className="btn small ghost" onClick={() => update({ resiId: "" })}>Remove</button>}
+          {id && <button className="btn small ghost" onClick={() => update({ resiId: "" })}>{tr("Remove")}</button>}
         </div>
       </div>
     );
@@ -970,7 +970,7 @@ function StreamMonitorWidget({ widget, editing, update }: WidgetProps) {
     return (
       <div className="widget-empty needs-conn">
         <div className="needs-conn-inner">
-          <p className="needs-conn-hint">Edit this tile and paste your Resi embed code to watch the stream here.</p>
+          <p className="needs-conn-hint">{tr("Edit this tile and paste your Resi embed code to watch the stream here.")}</p>
         </div>
       </div>
     );
@@ -981,7 +981,7 @@ function StreamMonitorWidget({ widget, editing, update }: WidgetProps) {
         <iframe
           key={id}
           src={resiPlayerUrl(id)}
-          title="Live stream"
+          title={tr("Live stream")}
           allow="autoplay; fullscreen"
           allowFullScreen
           sandbox="allow-scripts allow-same-origin allow-presentation"
@@ -989,7 +989,7 @@ function StreamMonitorWidget({ widget, editing, update }: WidgetProps) {
         />
       </div>
       <span className="muted small">
-        As viewers see it, usually 20 to 40 seconds behind the room. Muted to start; unmute on this device if you need to hear it.
+        {tr("As viewers see it, usually 20 to 40 seconds behind the room. Muted to start; unmute on this device if you need to hear it.")}
       </span>
     </div>
   );
@@ -998,7 +998,7 @@ function StreamMonitorWidget({ widget, editing, update }: WidgetProps) {
 /** "4:05", "1:02:30", or "3 days" for a service further off. */
 function untilText(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s >= 2 * 86400) return `${Math.round(s / 86400)} days`;
+  if (s >= 2 * 86400) return tr`${Math.round(s / 86400)} days`;
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
@@ -1024,32 +1024,32 @@ function ChurchOnlineWidget() {
     return (
       <NeedsConnection
         what="Church Online"
-        hint="Connect Church Online Platform to see your online service here"
+        hint={tr("Connect Church Online Platform to see your online service here")}
         page="settings"
         anchor="set-chop"
         icon="captions"
       />
     );
-  if (!chop) return <div className="widget-empty">Loading…</div>;
+  if (!chop) return <div className="widget-empty">{tr("Loading…")}</div>;
 
   const svc = chop.service;
   const phase = phaseOf(svc, now);
   const t = chop.tally;
   const sameService = !!t && !!svc && t.serviceId === svc.id;
-  const at = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const at = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
   return (
     <div className="w-chop">
       <div className="chop-head">
         <span className={`chop-phase ${phase}`}>
-          {phase === "live" ? "Live online" : phase === "upcoming" ? `Starts in ${untilText(svc!.start - now)}` : phase === "ended" ? "Ended" : "Nothing scheduled"}
+          {phase === "live" ? tr("Live online") : phase === "upcoming" ? tr`Starts in ${untilText(svc!.start - now)}` : phase === "ended" ? tr("Ended") : tr("Nothing scheduled")}
         </span>
         {svc && (
           <span className="chop-title">
             {svc.title}
             <span className="muted small">
               {" "}
-              {phase === "live" ? `until ${at(svc.end)}` : new Date(svc.start).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}
+              {phase === "live" ? tr`until ${at(svc.end)}` : new Date(svc.start).toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" })}
             </span>
           </span>
         )}
@@ -1058,20 +1058,20 @@ function ChurchOnlineWidget() {
 
       {t ? (
         <>
-          {!sameService && <span className="muted small">From the last service with activity</span>}
+          {!sameService && <span className="muted small">{tr("From the last service with activity")}</span>}
           <div className="chop-stats">
-            <div className="chop-stat"><b>{t.attendees}</b><span>watched</span></div>
-            <div className="chop-stat" title={`${t.messages} messages`}><b>{t.chatters}</b><span>chatted</span></div>
-            <div className="chop-stat"><b>{t.prayers}</b><span>prayer</span></div>
-            <div className="chop-stat"><b>{t.salvations}</b><span>salvations</span></div>
+            <div className="chop-stat"><b>{t.attendees}</b><span>{tr("watched")}</span></div>
+            <div className="chop-stat" title={tr`${t.messages} messages`}><b>{t.chatters}</b><span>{tr("chatted")}</span></div>
+            <div className="chop-stat"><b>{t.prayers}</b><span>{tr("prayer")}</span></div>
+            <div className="chop-stat"><b>{t.salvations}</b><span>{tr("salvations")}</span></div>
           </div>
           {t.recent.length > 0 && (
             <ul className="chop-recent">
               {t.recent.slice(0, 6).map((m, i) => (
                 <li key={`${m.at}-${i}`}>
                   <span className={`chop-dot ${m.kind}`} />
-                  {m.kind === "prayer" ? "Prayer request" : "Salvation response"}
-                  {m.who ? ` from ${m.who}` : ""}
+                  {m.kind === "prayer" ? tr("Prayer request") : tr("Salvation response")}
+                  {m.who ? tr` from ${m.who}` : ""}
                   <span className="muted small"> {at(m.at)}</span>
                 </li>
               ))}
@@ -1079,11 +1079,11 @@ function ChurchOnlineWidget() {
           )}
         </>
       ) : chop.webhooks.connected ? (
-        <p className="muted small">Waiting for the first activity from Church Online.</p>
+        <p className="muted small">{tr("Waiting for the first activity from Church Online.")}</p>
       ) : (
         <p className="muted small">
           {chop.webhooks.error ||
-            "Connect webhooks in Settings, Church Online, to see who's watching, chatting, asking for prayer and responding."}
+            tr("Connect webhooks in Settings, Church Online, to see who's watching, chatting, asking for prayer and responding.")}
         </p>
       )}
     </div>
@@ -1119,7 +1119,7 @@ function LiveViewersWidget() {
   // on "Loading…" until the first tick. The backend's `configured` flag stays
   // authoritative (it also needs the key file, which browsers never see).
   if (settings && !(settings.ga4_property_id ?? "").trim()) return <NeedsGa4 />;
-  if (!snap) return <div className="widget-empty">Loading…</div>;
+  if (!snap) return <div className="widget-empty">{tr("Loading…")}</div>;
   if (!snap.configured) return <NeedsGa4 />;
   if (snap.error && snap.viewers === null)
     return <div className="widget-empty lv-err">{snap.error}</div>;
@@ -1133,7 +1133,7 @@ function LiveViewersWidget() {
     <div className="w-liveviewers">
       <div className="metric">
         <span className={`metric-value ${n > 0 ? "is-good" : ""}`}>{n.toLocaleString()}</span>
-        <span className="metric-unit">watching</span>
+        <span className="metric-unit">{tr("watching")}</span>
       </div>
       <div className="lv-spark">
         {hist.map((h, i) => (
@@ -1146,7 +1146,7 @@ function LiveViewersWidget() {
         ))}
       </div>
       <div className="metric-cap">
-        {stale ? "stale — check the booth's connection" : "last 30 min · web player · Facebook not counted"}
+        {stale ? tr("stale — check the booth's connection") : tr("last 30 min · web player · Facebook not counted")}
       </div>
       {snap.error && <div className="lv-err small">{snap.error}</div>}
     </div>
@@ -1165,7 +1165,7 @@ function SlideGridWidget({ widget, editing, update }: WidgetProps) {
   if (editing) {
     return (
       <div className="w-config">
-        <span className="muted small">Show</span>
+        <span className="muted small">{tr("Show")}</span>
         <select
           className="input"
           id={`sg-view-${widget.id}`}
@@ -1173,8 +1173,8 @@ function SlideGridWidget({ widget, editing, update }: WidgetProps) {
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => update({ view: e.target.value })}
         >
-          <option value="playlist">The whole playlist, with pictures</option>
-          <option value="song">Only the live song, as text</option>
+          <option value="playlist">{tr("The whole playlist, with pictures")}</option>
+          <option value="song">{tr("Only the live song, as text")}</option>
         </select>
       </div>
     );
@@ -1264,9 +1264,9 @@ function SlideGridSong() {
   }, [connected, uuid, live]);
 
   if (!connected) return <Disconnected />;
-  if (!uuid) return <div className="widget-empty">Nothing live in ProPresenter</div>;
-  if (slides === null) return <div className="widget-empty">Loading slides…</div>;
-  if (slides.length === 0) return <div className="widget-empty">No slides in {pres.name ?? "this presentation"}</div>;
+  if (!uuid) return <div className="widget-empty">{tr("Nothing live in ProPresenter")}</div>;
+  if (slides === null) return <div className="widget-empty">{tr("Loading slides…")}</div>;
+  if (slides.length === 0) return <div className="widget-empty">{tr("No slides in ")}{pres.name ?? tr("this presentation")}</div>;
 
   // Group runs into sections so each gets one caps rule, matching the rundown.
   // ProPresenter groups can carry a whitespace-only name, which is not "" and
@@ -1285,7 +1285,7 @@ function SlideGridSong() {
         <div className="sg-section" key={`${sec.name}-${i}`}>
           <div className="rule-cap sg-cap">
             {sec.color && <span className="sg-dot" style={{ background: sec.color }} />}
-            {sec.name || "Slides"}
+            {sec.name || tr("Slides")}
           </div>
           <div className="sg-cards">
             {sec.slides.map((sl) => (
@@ -1293,7 +1293,7 @@ function SlideGridSong() {
                 type="button"
                 className={`sg-card ${sl.index === liveIdx ? "live" : ""}`}
                 key={sl.index}
-                title={canControl ? sl.text : "You don't have control permission"}
+                title={canControl ? sl.text : tr("You don't have control permission")}
                 disabled={!canControl}
                 // mousedown is swallowed so clicking a slide inside a dashboard
                 // tile doesn't start dragging the tile instead.
@@ -1301,7 +1301,7 @@ function SlideGridSong() {
                 onClick={() => ppTriggerActiveCue(sl.index)}
               >
                 <span className="sg-n">{sl.index + 1}</span>
-                <span className="sg-text">{sl.text || <em className="faint">no text</em>}</span>
+                <span className="sg-text">{sl.text || <em className="faint">{tr("no text")}</em>}</span>
               </button>
             ))}
           </div>
@@ -1384,7 +1384,7 @@ function SlidePreviewWidget({ widget, update }: WidgetProps) {
         const list: ScreenInfo[] = Array.isArray(j)
           ? j.map((x: any) => ({
               uuid: x?.id?.uuid ?? "",
-              name: x?.id?.name ?? "Screen",
+              name: x?.id?.name ?? tr("Screen"),
               index: x?.id?.index ?? 0,
               type: x?.screen_type ?? "audience",
             }))
@@ -1430,7 +1430,7 @@ function SlidePreviewWidget({ widget, update }: WidgetProps) {
             })
           }
         >
-          <option value="">Program — active slide</option>
+          <option value="">{tr("Program — active slide")}</option>
           {screens.map((s) => (
             <option key={s.uuid} value={s.index}>
               {s.name} · {s.type}
@@ -1440,12 +1440,12 @@ function SlidePreviewWidget({ widget, update }: WidgetProps) {
       )}
       {screen && ndiSource ? (
         <div className="slide-thumb-wrap w-video">
-          {streamUrl ? <img className="tile-stream" src={streamUrl} alt={`${screen.name} (NDI)`} /> : <span className="muted small">Connecting to {ndiSource}…</span>}
+          {streamUrl ? <img className="tile-stream" src={streamUrl} alt={`${screen.name} (NDI)`} /> : <span className="muted small">{tr("Connecting to ")}{ndiSource}…</span>}
           {streamUrl && (
             <div className="tile-overlay">
               <span className="tile-chip live">
                 <span className="rec-dot" />
-                LIVE · NDI
+                {tr("LIVE · NDI")}
               </span>
             </div>
           )}
@@ -1457,32 +1457,32 @@ function SlidePreviewWidget({ widget, update }: WidgetProps) {
             index={live === undefined ? null : idx}
             playlistId={live?.playlistId ?? null}
             itemIndex={live?.itemIndex ?? null}
-            label="Live slide"
+            label={tr("Live slide")}
           />
           {slideOff && (
-            <div className="slide-off-overlay">Slide layer off on {screen?.name}</div>
+            <div className="slide-off-overlay">{tr("Slide layer off on ")}{screen?.name}</div>
           )}
         </div>
       )}
       {screen && !ndiSource && (
         <p className="muted small" style={{ margin: "4px 0 0" }}>
-          Showing the live slide — ProPresenter can't report what {screen.name} itself displays. Turn on NDI output for
-          {" "}{screen.name} in ProPresenter (Screens → {screen.name} → NDI) and it appears here live.{" "}
+          {tr("Showing the live slide — ProPresenter can't report what ")}{screen.name}{tr(" itself displays. Turn on NDI output for")}
+          {" "}{screen.name}{tr(" in ProPresenter (Screens → ")}{screen.name}{tr(" → NDI) and it appears here live.")}{" "}
           <button className="btn small ghost" onMouseDown={(e) => e.stopPropagation()} onClick={() => ndiSourcesCached(true).then(setNdiList)}>
-            Look again
+            {tr("Look again")}
           </button>
         </p>
       )}
       <div className="w-slide-meta">
         <span className="muted small">
-          {screen ? screen.name : pres.name ?? "No presentation"}
+          {screen ? screen.name : pres.name ?? tr("No presentation")}
         </span>
         {(() => {
           // "Slide 6 of 25 · 19 to go", so a transition can be seen coming.
           const p = slideProgress(idx, currentTotalCues(status));
           return (
             <span className={`small ${p?.last ? "slide-last" : "muted"}`}>
-              {p ? `Slide ${slideProgressText(p)}` : "Slide —"}
+              {p ? tr`Slide ${slideProgressText(p)}` : tr("Slide —")}
             </span>
           );
         })()}
@@ -1495,7 +1495,7 @@ function SlidePreviewWidget({ widget, update }: WidgetProps) {
             </span>
           ))}
           {LAYER_KEYS.every((k) => !layerState[k]) && (
-            <span className="muted small">Screen cleared</span>
+            <span className="muted small">{tr("Screen cleared")}</span>
           )}
         </div>
       )}
@@ -1514,14 +1514,14 @@ function TimerWidget({ widget, editing, update }: WidgetProps) {
   if (editing) {
     return (
       <div className="w-config">
-        <span className="muted small">Timer</span>
+        <span className="muted small">{tr("Timer")}</span>
         <select
           className="input"
           value={widget.config.timerId ?? ""}
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => update({ timerId: e.target.value || null })}
         >
-          <option value="">First active timer</option>
+          <option value="">{tr("First active timer")}</option>
           {timers.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -1534,7 +1534,7 @@ function TimerWidget({ widget, editing, update }: WidgetProps) {
 
   if (!connected) return <Disconnected />;
   if (timers.length === 0)
-    return <div className="widget-empty">No active timers</div>;
+    return <div className="widget-empty">{tr("No active timers")}</div>;
 
   // A specific timer is featured (big + controls); otherwise show all synced
   // ProPresenter timers as a compact live list.
@@ -1545,13 +1545,13 @@ function TimerWidget({ widget, editing, update }: WidgetProps) {
         <span className={`w-timer-time ${selected.state}`}>{selected.time}</span>
         {canControl && <div className="w-timer-btns" onMouseDown={(e) => e.stopPropagation()}>
           <button className="btn small" onClick={() => ppTimerOp(selected.id, "start")}>
-            Start
+            {tr("Start")}
           </button>
           <button className="btn small ghost" onClick={() => ppTimerOp(selected.id, "stop")}>
-            Stop
+            {tr("Stop")}
           </button>
           <button className="btn small ghost" onClick={() => ppTimerOp(selected.id, "reset")}>
-            Reset
+            {tr("Reset")}
           </button>
         </div>}
       </div>
@@ -1576,13 +1576,13 @@ function ClockWidget({ widget, update, editing }: WidgetProps) {
     const t = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-  const time = now.toLocaleTimeString([], {
+  const time = now.toLocaleTimeString(locale(), {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     hour12: !h24,
   });
-  const date = now.toLocaleDateString([], {
+  const date = now.toLocaleDateString(locale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -1597,7 +1597,7 @@ function ClockWidget({ widget, update, editing }: WidgetProps) {
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => update({ h24: !h24 })}
         >
-          {h24 ? "24-hour" : "12-hour"}
+          {h24 ? tr("24-hour") : tr("12-hour")}
         </button>
       )}
     </div>
@@ -1664,14 +1664,14 @@ function VideoInputWidget({ widget, editing, update }: WidgetProps) {
   if (editing) {
     return (
       <div className="w-config">
-        <span className="muted small">NDI source</span>
+        <span className="muted small">{tr("NDI source")}</span>
         <select
           className="input"
           value={source ?? ""}
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => update({ source: e.target.value || null })}
         >
-          <option value="">{source ?? "Select a source"}</option>
+          <option value="">{source ?? tr("Select a source")}</option>
           {pickSources.map((s) => (
             <option key={s.name} value={s.name}>
               {s.name}
@@ -1679,7 +1679,7 @@ function VideoInputWidget({ widget, editing, update }: WidgetProps) {
           ))}
         </select>
         {isClient ? (
-          <span className="muted small">Sources are provided by the relay host.</span>
+          <span className="muted small">{tr("Sources are provided by the relay host.")}</span>
         ) : (
           <button
             className="btn small"
@@ -1687,7 +1687,7 @@ function VideoInputWidget({ widget, editing, update }: WidgetProps) {
             onClick={scan}
             disabled={scanning}
           >
-            {scanning ? "Scanning…" : "Scan NDI"}
+            {scanning ? tr("Scanning…") : tr("Scan NDI")}
           </button>
         )}
         {!isClient && scanErr && <p className="error small">{scanErr}</p>}
@@ -1707,13 +1707,13 @@ function VideoInputWidget({ widget, editing, update }: WidgetProps) {
       {streamUrl ? (
         <img className="tile-stream" src={streamUrl} alt={source} />
       ) : (
-        <span className="muted small">{isClient ? "Waiting for host feed…" : "Connecting…"}</span>
+        <span className="muted small">{isClient ? tr("Waiting for host feed…") : tr("Connecting…")}</span>
       )}
       <div className="tile-overlay">
         {streamUrl && (
           <span className="tile-chip live">
             <span className="rec-dot" />
-            LIVE
+            {tr("LIVE")}
           </span>
         )}
         <span className="tile-chip">
@@ -1753,26 +1753,26 @@ export function ListenWidget() {
   // The stream is served by the booth's web gateway, so on the booth itself
   // this tile is only useful once browser access is on for the phones.
   if (!IS_WEB && settings && !settings.web_enabled)
-    return <NeedsWeb hint="Turn on browser access to listen to the overflow mix from a phone" />;
+    return <NeedsWeb hint={tr("Turn on browser access to listen to the overflow mix from a phone")} />;
 
   return (
     <div className="w-listen">
       <span className={`chip ${state !== "idle" ? "online" : ""}`}>
-        {state === "playing" ? "listening" : state === "loading" ? "connecting…" : "off"}
+        {state === "playing" ? tr("listening") : state === "loading" ? tr("connecting…") : tr("off")}
       </span>
       {state === "idle" ? (
         <button className="btn primary" onClick={() => startListen(kiosk)}>
-          ▶ Listen
+          {tr("▶ Listen")}
         </button>
       ) : (
         <button className="btn danger" onClick={stopListen}>
-          Stop
+          {tr("Stop")}
         </button>
       )}
       <p className="muted small">
         {kiosk
-          ? "Live booth audio — always on; set loudness on the TV."
-          : "Live booth audio, the overflow mix. It keeps playing while you use other tabs."}
+          ? tr("Live booth audio — always on; set loudness on the TV.")
+          : tr("Live booth audio, the overflow mix. It keeps playing while you use other tabs.")}
       </p>
       {err && <p className="error small">{err}</p>}
     </div>
@@ -1837,7 +1837,7 @@ function TapLinkWidget() {
         if (!p.keepalive) setLastPush({ state: p.state, at: Date.now() });
         refresh();
       }),
-      on<{ error: string }>("tap:error", (p) => setErr(`push failed: ${p.error}`)),
+      on<{ error: string }>("tap:error", (p) => setErr(tr`push failed: ${p.error}`)),
     ];
     return () => {
       alive = false;
@@ -1850,7 +1850,7 @@ function TapLinkWidget() {
     return settings ? (
       <NeedsTap />
     ) : (
-      <div className="widget-empty">TapLink is off — enable it in Settings</div>
+      <div className="widget-empty">{tr("TapLink is off — enable it in Settings")}</div>
     );
 
   const current = edge?.state ?? "default";
@@ -1877,7 +1877,7 @@ function TapLinkWidget() {
         <span
           className="muted small"
           style={{ cursor: "copy" }}
-          title={edge?.destination ? `${edge.destination} — click to copy` : ""}
+          title={edge?.destination ? tr`${edge.destination} — click to copy` : ""}
           onClick={() =>
             edge?.destination && navigator.clipboard?.writeText(edge.destination).catch(() => {})
           }
@@ -1887,9 +1887,9 @@ function TapLinkWidget() {
             if (!d) return "…";
             try {
               const u = new URL(d);
-              return `discs → ${u.hostname}${u.pathname !== "/" ? u.pathname : ""}`;
+              return tr`discs → ${u.hostname}${u.pathname !== "/" ? u.pathname : ""}`;
             } catch {
-              return `discs → ${d}`;
+              return tr`discs → ${d}`;
             }
           })()}
         </span>
@@ -1897,9 +1897,9 @@ function TapLinkWidget() {
       {(() => {
         const fmtAgo = (t: number) => {
           const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-          if (s < 60) return `${s}s ago`;
-          if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-          return `${Math.floor(s / 3600)}h ago`;
+          if (s < 60) return tr`${s}s ago`;
+          if (s < 3600) return tr`${Math.floor(s / 60)}m ago`;
+          return tr`${Math.floor(s / 3600)}h ago`;
         };
         const flash = lastPush && Date.now() - lastPush.at < 8_000;
         const revertMin =
@@ -1911,9 +1911,9 @@ function TapLinkWidget() {
           <div className="muted small">
             {flash && <span className="chip online">✓ {lastPush!.state}</span>}{" "}
             {current !== "default" && edge?.setAt
-              ? `set ${fmtAgo(edge.setAt)}${revertMin !== null ? ` · reverts in ${revertMin}m` : ""}`
+              ? tr`set ${fmtAgo(edge.setAt)}${revertMin !== null ? tr` · reverts in ${revertMin}m` : ""}`
               : flash
-                ? "pushed just now"
+                ? tr("pushed just now")
                 : ""}
           </div>
         );
@@ -1924,7 +1924,7 @@ function TapLinkWidget() {
             key={k}
             className={`btn small ${current === k ? "primary" : ""}`}
             disabled={!can("tap")}
-            title={can("tap") ? "" : "Needs the Tap discs permission"}
+            title={can("tap") ? "" : tr("Needs the Tap discs permission")}
             onClick={() => tapOverride(k).catch((e) => setErr(String(e)))}
           >
             {k}
@@ -1935,7 +1935,7 @@ function TapLinkWidget() {
           disabled={!can("tap")}
           onClick={() => tapOverride(null).catch((e) => setErr(String(e)))}
         >
-          default
+          {tr("default")}
         </button>
       </div>
       {total7 > 0 && (
@@ -1943,15 +1943,15 @@ function TapLinkWidget() {
           className="muted small"
           title={[...perDay.entries()]
             .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-            .map(([d, n]) => `${d}: ${n} tap${n === 1 ? "" : "s"}`)
+            .map(([d, n]) => `${d}: ${trn(n, "{0} tap", "{0} taps")}`)
             .join("\n")
-            .concat("\n\n(dates are UTC, as logged by the edge)")}
+            .concat(tr("\n\n(dates are UTC, as logged by the edge)"))}
         >
-          {total7} tap{total7 === 1 ? "" : "s"} · 7d — {top.map(([k, n]) => `${k} ${n}`).join(" · ")}
+          {trn(total7, "{0} tap", "{0} taps")} · 7d — {top.map(([k, n]) => `${k} ${n}`).join(" · ")}
         </div>
       )}
       <div className="muted small">
-        {err ? <span className="error">{err}</span> : hbAge !== null ? `heartbeat ${hbAge}s ago` : ""}
+        {err ? <span className="error">{err}</span> : hbAge !== null ? tr`heartbeat ${hbAge}s ago` : ""}
       </div>
     </div>
   );
@@ -1972,10 +1972,10 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
   const lists: NamedList[] = Array.isArray(widget.config.lists)
     ? widget.config.lists
     : Array.isArray(widget.config.items)
-      ? [{ name: "Checklist", items: widget.config.items }]
+      ? [{ name: tr("Checklist"), items: widget.config.items }]
       : [
-          { name: "Startup", items: [] },
-          { name: "Shutdown", items: [] },
+          { name: tr("Startup"), items: [] },
+          { name: tr("Shutdown"), items: [] },
         ];
   const active = Math.min(Math.max(0, widget.config.active ?? 0), lists.length - 1);
   const cur = lists[active] ?? lists[0];
@@ -2001,18 +2001,18 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
   const dndTabs = useDragReorder((_g, from, to) => moveList(from, to), "x");
 
   async function addList() {
-    const name = await askText("New checklist name (e.g. Startup, Shutdown, Soundcheck)");
+    const name = await askText(tr("New checklist name (e.g. Startup, Shutdown, Soundcheck)"));
     if (!name?.trim()) return;
     commit([...lists, { name: name.trim(), items: [] }], lists.length);
   }
   async function renameList() {
-    const name = await askText("Rename checklist", cur.name);
+    const name = await askText(tr("Rename checklist"), cur.name);
     if (!name?.trim()) return;
     commit(lists.map((l, i) => (i === active ? { ...l, name: name.trim() } : l)));
   }
   async function deleteList() {
     if (lists.length <= 1) return;
-    if (!(await askConfirm(`Delete checklist "${cur.name}"?`, "Delete"))) return;
+    if (!(await askConfirm(tr`Delete checklist "${cur.name}"?`, tr("Delete")))) return;
     const next = lists.filter((_, i) => i !== active);
     commit(next, Math.max(0, active - 1));
   }
@@ -2036,41 +2036,41 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
             {l.name}
           </button>
         ))}
-        <button className="cl-tab add" title="New checklist type" onClick={addList}>
+        <button className="cl-tab add" title={tr("New checklist type")} onClick={addList}>
           +
         </button>
       </div>
       <div className="cl-bar" onMouseDown={stop}>
         <span className="cl-count muted small">
-          {doneCount}/{cur.items.length} done
+          {doneCount}/{cur.items.length}{tr(" done")}
         </span>
         <div className="cl-actions">
           {editing && lists.length > 1 && (
             <>
-              <button className="btn small ghost" disabled={active === 0} onClick={() => moveList(active, active - 1)} aria-label={`Move ${cur.name} left`}>
+              <button className="btn small ghost" disabled={active === 0} onClick={() => moveList(active, active - 1)} aria-label={tr`Move ${cur.name} left`}>
                 ◂
               </button>
-              <button className="btn small ghost" disabled={active === lists.length - 1} onClick={() => moveList(active, active + 1)} aria-label={`Move ${cur.name} right`}>
+              <button className="btn small ghost" disabled={active === lists.length - 1} onClick={() => moveList(active, active + 1)} aria-label={tr`Move ${cur.name} right`}>
                 ▸
               </button>
             </>
           )}
           {(lists.length > 1 || cur.items.length > 1) && (
-            <button className={`btn small ${editing ? "primary" : "ghost"}`} onClick={() => setEditing((v) => !v)} title="Drag checklists and steps into a new order">
-              {editing ? "Done" : "Edit order"}
+            <button className={`btn small ${editing ? "primary" : "ghost"}`} onClick={() => setEditing((v) => !v)} title={tr("Drag checklists and steps into a new order")}>
+              {editing ? tr("Done") : tr("Edit order")}
             </button>
           )}
           {!editing && (
-          <button className="btn small ghost" onClick={resetChecks} title="Uncheck all">
-            Reset
+          <button className="btn small ghost" onClick={resetChecks} title={tr("Uncheck all")}>
+            {tr("Reset")}
           </button>
           )}
           <button className="btn small ghost" onClick={renameList}>
-            Rename
+            {tr("Rename")}
           </button>
           {lists.length > 1 && (
             <button className="btn small ghost" onClick={deleteList}>
-              Delete
+              {tr("Delete")}
             </button>
           )}
         </div>
@@ -2079,13 +2079,13 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
         {editing &&
           cur.items.map((it, i) => (
             <div key={i} className={`w-check-row w-check-edit ${dnd.dropClass("steps", i)}`} onMouseDown={stop} {...dnd.rowProps("steps", i)}>
-              <span className="cl-grip" aria-hidden="true" title="Drag to reorder">
+              <span className="cl-grip" aria-hidden="true" title={tr("Drag to reorder")}>
                 ⠿
               </span>
-              <button className="cl-move-btn" disabled={i === 0} aria-label={`Move ${it.text} up`} onClick={() => moveStep(i, i - 1)}>
+              <button className="cl-move-btn" disabled={i === 0} aria-label={tr`Move ${it.text} up`} onClick={() => moveStep(i, i - 1)}>
                 ↑
               </button>
-              <button className="cl-move-btn" disabled={i === cur.items.length - 1} aria-label={`Move ${it.text} down`} onClick={() => moveStep(i, i + 1)}>
+              <button className="cl-move-btn" disabled={i === cur.items.length - 1} aria-label={tr`Move ${it.text} down`} onClick={() => moveStep(i, i + 1)}>
                 ↓
               </button>
               <span className={it.done ? "done" : ""}>{it.text}</span>
@@ -2111,7 +2111,7 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
         ))}
         {cur.items.length === 0 && (
           <span className="muted small" style={{ padding: "4px 6px" }}>
-            No steps yet — add the first below.
+            {tr("No steps yet — add the first below.")}
           </span>
         )}
       </div>
@@ -2119,7 +2119,7 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
         <input
           className="input"
           value={draft}
-          placeholder={`Add to ${cur.name}…`}
+          placeholder={tr`Add to ${cur.name}…`}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && draft.trim()) {
@@ -2144,13 +2144,13 @@ function ChecklistWidget({ widget, update }: WidgetProps) {
 function PcoEmpty() {
   const { settings } = useProDeck();
   const { credsKnown, plans } = usePco();
-  if (!settings) return <div className="widget-empty">No plan selected</div>;
+  if (!settings) return <div className="widget-empty">{tr("No plan selected")}</div>;
   const configured = credsKnown || !!settings.pco_app_id || plans.length > 0;
   if (!configured) return <NeedsPco />;
   return (
     <NeedsConnection
-      what="a plan"
-      hint="Pick this week's plan to see the run of show"
+      what={tr("a plan")}
+      hint={tr("Pick this week's plan to see the run of show")}
       page="planning"
       icon="calendar"
       action="Choose a plan"
@@ -2164,7 +2164,7 @@ function ShowFlowWidget() {
     serviceTimes, selectedServiceTimeId,
   } = usePco();
   if (!selectedPlanId) return <PcoEmpty />;
-  if (items.length === 0) return <div className="widget-empty">No items</div>;
+  if (items.length === 0) return <div className="widget-empty">{tr("No items")}</div>;
   const heldByOther = !!controller?.controllerId && !hasControl;
 
   // Running clock time per item: service start + the sum of everything before
@@ -2181,7 +2181,7 @@ function ShowFlowWidget() {
   const startAt = new Map<string, string>();
   if (base > 0) {
     for (const [id, ts] of itemStartTimes(items, base)) {
-      startAt.set(id, new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+      startAt.set(id, new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }));
     }
   }
   return (
@@ -2189,23 +2189,23 @@ function ShowFlowWidget() {
       <div className="sf-controls">
         {liveItemId && (
           <span className="live-badge">
-            <span className="rec-dot" /> LIVE
+            <span className="rec-dot" />{tr(" LIVE")}
           </span>
         )}
         {heldByOther && (
           <button
             className="btn small"
             disabled={liveBusy}
-            title={`${controller?.controllerName ?? "Someone else"} is controlling PCO Live. Take control to drive it from here.`}
+            title={tr`${controller?.controllerName ?? tr("Someone else")} is controlling PCO Live. Take control to drive it from here.`}
             onClick={() => liveAction("toggle_control")}
           >
-            Take control
+            {tr("Take control")}
           </button>
         )}
         <button
           className="btn small"
           disabled={liveBusy}
-          title="Previous item"
+          title={tr("Previous item")}
           onClick={() => liveAction("go_to_previous_item")}
         >
           <Icon name="prev" size={13} />
@@ -2213,7 +2213,7 @@ function ShowFlowWidget() {
         <button
           className="btn small primary"
           disabled={liveBusy}
-          title="Next item"
+          title={tr("Next item")}
           onClick={() => liveAction("go_to_next_item")}
         >
           <Icon name="next" size={13} />
@@ -2239,7 +2239,7 @@ function ShowFlowWidget() {
             <span className={`sf-type ${it.type}`} />
             <span className="sf-title">{it.title}</span>
             <SongKeyLeader item={it} />
-            {it.id === liveItemId && <span className="sf-live">LIVE</span>}
+            {it.id === liveItemId && <span className="sf-live">{tr("LIVE")}</span>}
           </div>
         ),
         )}
@@ -2264,12 +2264,12 @@ function PlanItemWidget() {
   const detail = (it: (typeof items)[number] | null) => {
     if (!it || it.type !== "song" || !it.leader) return null;
     const mic = pco.micForLeader(it.leader);
-    return `${it.leader}${mic ? ` · Mic ${mic}` : ""}`;
+    return `${it.leader}${mic ? tr` · Mic ${mic}` : ""}`;
   };
   const row = (it: (typeof items)[number] | null, live: boolean) => (
     <div className={live ? "pi-now" : "pi-next"}>
       <div className="pi-row-main">
-        <span className={`pi-label ${live ? "live" : ""}`}>{live ? "NOW" : "NEXT"}</span>
+        <span className={`pi-label ${live ? "live" : ""}`}>{live ? tr("NOW") : tr("NEXT", "crono")}</span>
         <span className="pi-title">{it ? it.title : "—"}</span>
         {it?.key && <span className="sf-key">{it.key}</span>}
         {it && <span className={`pi-len ${live ? "" : "muted small"}`}>{fmtLen(it.length)}</span>}
@@ -2342,7 +2342,7 @@ function SwitcherCuesWidget({ widget, editing, update }: WidgetProps) {
   if (editing) {
     return (
       <div className="w-switcher-edit" onMouseDown={(e) => e.stopPropagation()}>
-        <span className="muted small">Shot calls — one per line, match = call</span>
+        <span className="muted small">{tr("Shot calls — one per line, match = call")}</span>
         <textarea
           className="w-notes"
           rows={4}
@@ -2350,7 +2350,7 @@ function SwitcherCuesWidget({ widget, editing, update }: WidgetProps) {
           onChange={(e) => update({ shotRules: e.target.value })}
         />
         <span className="muted small">
-          Macro cues — match = cue (`@start` shows before the service begins)
+          {tr("Macro cues — match = cue (`@start` shows before the service begins)")}
         </span>
         <textarea
           className="w-notes"
@@ -2359,7 +2359,7 @@ function SwitcherCuesWidget({ widget, editing, update }: WidgetProps) {
           onChange={(e) => update({ macroRules: e.target.value })}
         />
         <span className="muted small">
-          Tip: a "shots: …" line in a PCO item description overrides these.
+          {tr("Tip: a \"shots: …\" line in a PCO item description overrides these.")}
         </span>
       </div>
     );
@@ -2379,7 +2379,7 @@ function SwitcherCuesWidget({ widget, editing, update }: WidgetProps) {
   const block = (it: typeof current, live: boolean) => (
     <div className={`sw-block ${live ? "sw-now" : "sw-next"}`}>
       <div className="pi-row-main">
-        <span className={`pi-label ${live ? "live" : ""}`}>{live ? "NOW" : "NEXT"}</span>
+        <span className={`pi-label ${live ? "live" : ""}`}>{live ? tr("NOW") : tr("NEXT", "crono")}</span>
         <span className="pi-title" style={{ fontSize: live ? undefined : "1.25em" }}>
           {it ? it.title : "—"}
         </span>
@@ -2438,20 +2438,20 @@ function CrewQrWidget() {
   // worse than none: phones need browser access on AND a public URL.
   if (!IS_WEB && settings) {
     if (!settings.web_enabled)
-      return <NeedsWeb hint="Turn on browser access so the crew can join from their phones" />;
+      return <NeedsWeb hint={tr("Turn on browser access so the crew can join from their phones")} />;
     // The crew address works from anywhere too, with nothing to set up.
     if (!(settings.public_url ?? "").trim() && !crewJoinUrl(settings, ""))
       return (
         <NeedsWeb
-          hint="Set a public URL so the join QR works away from the booth"
+          hint={tr("Set a public URL so the join QR works away from the booth")}
           action="Set a public URL"
         />
       );
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, height: "100%", justifyContent: "center" }}>
-      {qr && <img src={qr} alt="Join ProDeck Crew" style={{ maxWidth: "80%", maxHeight: "75%", borderRadius: 8 }} />}
-      <span className="muted small">Join ProDeck Crew — scan</span>
+      {qr && <img src={qr} alt={tr("Join ProDeck Crew")} style={{ maxWidth: "80%", maxHeight: "75%", borderRadius: 8 }} />}
+      <span className="muted small">{tr("Join ProDeck Crew — scan")}</span>
     </div>
   );
 }
@@ -2459,7 +2459,7 @@ function CrewQrWidget() {
 function PeopleWidget({ widget, editing, update }: WidgetProps) {
   const { team, selectedPlanId } = usePco();
   if (!selectedPlanId) return <PcoEmpty />;
-  if (team.length === 0) return <div className="widget-empty">No one scheduled</div>;
+  if (team.length === 0) return <div className="widget-empty">{tr("No one scheduled")}</div>;
 
   const allTeams = Array.from(new Set(team.map((m) => m.team).filter(Boolean))).sort();
   const picked: string[] = widget.config.teams ?? [];
@@ -2473,7 +2473,7 @@ function PeopleWidget({ widget, editing, update }: WidgetProps) {
       });
     return (
       <div className="w-config">
-        <span className="muted small">Show teams</span>
+        <span className="muted small">{tr("Show teams")}</span>
         <div className="team-filter">
           {allTeams.map((t) => (
             <label
@@ -2490,14 +2490,14 @@ function PeopleWidget({ widget, editing, update }: WidgetProps) {
             </label>
           ))}
         </div>
-        <span className="muted small">None checked → show all teams</span>
+        <span className="muted small">{tr("None checked → show all teams")}</span>
       </div>
     );
   }
 
   const visible = showAll ? team : team.filter((m) => picked.includes(m.team));
   if (visible.length === 0)
-    return <div className="widget-empty">No one on the selected teams</div>;
+    return <div className="widget-empty">{tr("No one on the selected teams")}</div>;
   const rank = (s: string) =>
     ({ confirmed: 0, unconfirmed: 1, declined: 3 } as Record<string, number>)[
       s.toLowerCase()
@@ -2516,8 +2516,8 @@ function PeopleWidget({ widget, editing, update }: WidgetProps) {
             <div className="team-name">
               <span>{name}</span>
               <span className="team-counts">
-                {inC > 0 && <span className="tc-ok">{inC} in</span>}
-                {outC > 0 && <span className="tc-no">{outC} out</span>}
+                {inC > 0 && <span className="tc-ok">{inC}{tr(" in")}</span>}
+                {outC > 0 && <span className="tc-no">{outC}{tr(" out", "call time")}</span>}
               </span>
             </div>
             {members.map((m) => (
@@ -2542,7 +2542,7 @@ function SongLeadersWidget() {
   const { items, liveItemId, selectedPlanId } = usePco();
   if (!selectedPlanId) return <PcoEmpty />;
   const songs = items.filter((i) => i.type === "song");
-  if (songs.length === 0) return <div className="widget-empty">No songs in this plan</div>;
+  if (songs.length === 0) return <div className="widget-empty">{tr("No songs in this plan")}</div>;
   return (
     <div className="w-leaders">
       {songs.map((s) => (
@@ -2561,7 +2561,7 @@ function MicAssignmentWidget() {
   if (!selectedPlanId) return <PcoEmpty />;
   const roster = micRoster();
   if (roster.length === 0)
-    return <div className="widget-empty">No one on a mic</div>;
+    return <div className="widget-empty">{tr("No one on a mic")}</div>;
   // Conflicts count unique PEOPLE per mic — PCO schedules the same person as
   // several team entries (per position/time), and one human on one mic twice
   // is not a conflict.
@@ -2675,21 +2675,21 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
   if (editing) {
     return (
       <div className="w-config">
-        <span className="muted small">Input device</span>
+        <span className="muted small">{tr("Input device")}</span>
         <select
           className="input"
           value={device ?? ""}
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => update({ device: e.target.value || null })}
         >
-          <option value="">System default</option>
+          <option value="">{tr("System default")}</option>
           {inputs.map((i) => (
             <option key={i} value={i}>
               {i}
             </option>
           ))}
         </select>
-        <span className="muted small">Calibration — dB SPL at 0 dBFS (global)</span>
+        <span className="muted small">{tr("Calibration — dB SPL at 0 dBFS (global)")}</span>
         <input
           className="input"
           type="number"
@@ -2697,7 +2697,7 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => setSplCalibration(parseFloat(e.target.value) || 0)}
         />
-        <span className="muted small">Green up to (dB SPL)</span>
+        <span className="muted small">{tr("Green up to (dB SPL)")}</span>
         <input
           className="input"
           type="number"
@@ -2705,7 +2705,7 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
           onMouseDown={(e) => e.stopPropagation()}
           onChange={(e) => update({ greenMax: parseFloat(e.target.value) || 0 })}
         />
-        <span className="muted small">Yellow up to — louder is red (dB SPL)</span>
+        <span className="muted small">{tr("Yellow up to — louder is red (dB SPL)")}</span>
         <input
           className="input"
           type="number"
@@ -2722,9 +2722,9 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
   // watch (the gateway has no start_audio_capture route), so no button there.
   if (!audioRunning)
     return IS_WEB ? (
-      <NeedsAudio hint="Audio monitoring is off — start it on the booth computer" action={null} />
+      <NeedsAudio hint={tr("Audio monitoring is off — start it on the booth computer")} action={null} />
     ) : (
-      <NeedsAudio hint={audioError ?? undefined} action="Start monitoring" onAction={() => startAudio(device)} />
+      <NeedsAudio hint={audioError ?? undefined} action={tr("Start monitoring")} onAction={() => startAudio(device)} />
     );
 
   const fill = Math.max(0, Math.min(100, ((dbfs + 60) / 60) * 100));
@@ -2742,7 +2742,7 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
     settings?.spl_freq_weighting === "c"
       ? "dB(C) SPL"
       : settings?.spl_freq_weighting === "z"
-        ? "dB SPL (unweighted)"
+        ? tr("dB SPL (unweighted)")
         : "dB(A) SPL";
   function applyCal() {
     const m = parseFloat(measured);
@@ -2775,7 +2775,7 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
           {spread !== null && audioRunning && (
             <span
               className={`spl-spread ${spread > 15 ? "hot" : ""}`}
-              title="C minus A — how much of the level is low end. Roughly 10-15 dB is a balanced full-range mix; above that the bottom is running away."
+              title={tr("C minus A — how much of the level is low end. Roughly 10-15 dB is a balanced full-range mix; above that the bottom is running away.")}
             >
               C−A {spread}
             </span>
@@ -2785,19 +2785,19 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
           {audioRunning && (
             <button
               className={`btn small ${calibrating ? "primary" : "ghost"}`}
-              title="Match this meter to a real SPL meter — changes readings on every screen"
+              title={tr("Match this meter to a real SPL meter — changes readings on every screen")}
               onClick={() => setCalibrating((c) => !c)}
             >
-              Calibrate…
+              {tr("Calibrate…")}
             </button>
           )}
           {audioRunning ? (
             <button className="btn small ghost" onClick={() => stopAudioCapture()}>
-              Stop
+              {tr("Stop")}
             </button>
           ) : (
             <button className="btn small primary" onClick={() => startAudio(device)}>
-              Monitor
+              {tr("Monitor")}
             </button>
           )}
         </div>
@@ -2808,39 +2808,39 @@ function AudioMeterWidget({ widget, editing, update }: WidgetProps) {
       </div>
       {calibrating && audioRunning && (
         <div className="spl-cal" onMouseDown={(e) => e.stopPropagation()}>
-          <span className="muted small">Read your real SPL meter, enter it:</span>
+          <span className="muted small">{tr("Read your real SPL meter, enter it:")}</span>
           <div className="spl-cal-row">
             <input
               className="input"
               type="number"
-              placeholder="e.g. 85"
+              placeholder={tr("e.g. 85")}
               value={measured}
               onChange={(e) => setMeasured(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && applyCal()}
             />
             <span className="muted small">dB SPL</span>
             <button className="btn small primary" onClick={applyCal}>
-              Calibrate
+              {tr("Calibrate")}
             </button>
           </div>
         </div>
       )}
       <div className="am-rta">
         {!audioRunning || bands.length === 0 ? (
-          <div className="rta-idle">{audioRunning ? "Analyzing…" : "Monitoring off"}</div>
+          <div className="rta-idle">{audioRunning ? tr("Analyzing…") : tr("Monitoring off")}</div>
         ) : (
           <RtaGraph bands={bands} />
         )}
       </div>
       <div
         className="am-foot muted small"
-        title={audioRunning ? `raw input level ${Math.round(dbfs)} dBFS` : undefined}
+        title={audioRunning ? tr`raw input level ${Math.round(dbfs)} dBFS` : undefined}
       >
         {audioRunning
           ? dbfs <= -59
-            ? "quiet"
-            : `peak ${Math.round(hold + cal)} dB`
-          : "idle"}
+            ? tr("quiet")
+            : tr`peak ${Math.round(hold + cal)} dB`
+          : tr("idle")}
       </div>
     </div>
   );
@@ -2892,8 +2892,8 @@ function ReadinessWidget() {
   const [pushingNames, setPushingNames] = useState(false);
   async function pushWeeklyNames() {
     const total = staleNames.reduce((n, p) => n + p.targets.length, 0);
-    const summary = staleNames.map((p) => `Mic ${p.mic} → ${p.label}`).join(" · ");
-    if (!(await askConfirm(`Rename ${total} desk channels for this week?\n${summary}`))) return;
+    const summary = staleNames.map((p) => tr`Mic ${p.mic} → ${p.label}`).join(" · ");
+    if (!(await askConfirm(tr`Rename ${total} desk channels for this week?\n${summary}`))) return;
     setPushingNames(true);
     try {
       for (const p of staleNames)
@@ -2922,51 +2922,51 @@ function ReadinessWidget() {
     {
       label: "Pro",
       ok: pl.connected,
-      detail: pl.connected ? pl.host || "connected" : "not connected",
+      detail: pl.connected ? pl.host || tr("connected") : tr("not connected"),
     },
     {
-      label: "Plan",
+      label: tr("Plan", "planning center"),
       ok: planOk,
       detail: planOk
-        ? pco.plans.find((p) => p.id === pco.selectedPlanId)?.date ?? "selected"
+        ? pco.plans.find((p) => p.id === pco.selectedPlanId)?.date ?? tr("selected")
         : targetPlan
-          ? `should be ${targetPlan.date}`
-          : "no plan selected",
+          ? tr`should be ${targetPlan.date}`
+          : tr("no plan selected"),
     },
-    { label: "Sync", ok: pco.syncing, detail: pco.syncing ? "live" : "off" },
+    { label: tr("Sync"), ok: pco.syncing, detail: pco.syncing ? tr("live") : tr("off") },
     {
       label: "Audio",
       ok: pl.audioRunning,
-      detail: pl.audioRunning ? "listening" : "off",
+      detail: pl.audioRunning ? tr("listening") : tr("off"),
     },
     ...(pl.settings?.avantis_enabled
       ? [
           {
-            label: "Desk",
+            label: tr("Desk"),
             ok: deskUp,
-            detail: deskUp ? "mirroring" : "check power / network",
+            detail: deskUp ? tr("mirroring") : tr("check power / network"),
           },
           ...(deskUp && mappedMics.length > 0
             ? [
                 {
-                  label: "Mic states",
+                  label: tr("Mic states"),
                   ok: knownMics === mappedMics.length,
                   detail:
                     knownMics === mappedMics.length
-                      ? `all ${mappedMics.length} tracked`
-                      : `${knownMics}/${mappedMics.length} known — tap each vocal mute once; ProDeck remembers from then on`,
+                      ? tr`all ${mappedMics.length} tracked`
+                      : tr`${knownMics}/${mappedMics.length} known — tap each vocal mute once; ProDeck remembers from then on`,
                 },
               ]
             : []),
           ...(deskUp && weeklyNames.length > 0
             ? [
                 {
-                  label: "Names",
+                  label: tr("Names"),
                   ok: staleNames.length === 0,
                   detail:
                     staleNames.length === 0
-                      ? "match this week"
-                      : `${staleNames.length} stale`,
+                      ? tr("match this week")
+                      : tr`${staleNames.length} stale`,
                 },
               ]
             : []),
@@ -2977,7 +2977,7 @@ function ReadinessWidget() {
           {
             label: "TapLink",
             ok: tap?.state === "default",
-            detail: tap ? (tap.state === "default" ? "on default" : `on "${tap.state}"`) : "unreachable",
+            detail: tap ? (tap.state === "default" ? tr("on default") : tr`on "${tap.state}"`) : tr("unreachable"),
           },
         ]
       : []),
@@ -3021,15 +3021,15 @@ function ReadinessWidget() {
         ))}
       </div>
       <div className="w-ready-actions">
-        {allOk && <span className="w-ready-all">✓ Ready for service</span>}
+        {allOk && <span className="w-ready-all">{tr("✓ Ready for service")}</span>}
         {!allOk && !IS_WEB && (
           <button className="btn small primary" disabled={busy} onClick={getReady}>
-            {busy ? "Getting ready…" : "Get ready"}
+            {busy ? tr("Getting ready…") : tr("Get ready")}
           </button>
         )}
         {staleNames.length > 0 && !IS_WEB && deskControlSupported(deskSnap?.model) && (
           <button className="btn small" disabled={pushingNames} onClick={pushWeeklyNames}>
-            {pushingNames ? "Renaming…" : `Write ${staleNames.length} mic name${staleNames.length === 1 ? "" : "s"} to console`}
+            {pushingNames ? tr("Renaming…") : trn(staleNames.length, "Write {0} mic name to console", "Write {0} mic names to console")}
           </button>
         )}
       </div>
@@ -3052,8 +3052,8 @@ const AVANTIS_COLORS: Record<number, string> = {
   7: "#eef3fa", // white
 };
 const KIND_LABEL: Record<string, string> = {
-  input: "In", dca: "DCA", main: "Main", grp: "Grp", sgrp: "Grp",
-  aux: "Aux", saux: "Aux", mtx: "Matrix", smtx: "Matrix", fxs: "FX", sfxs: "FX", fxr: "FXr", mgrp: "MGrp",
+  input: tr("In"), dca: "DCA", main: tr("Main"), grp: tr("Grp"), sgrp: tr("Grp"),
+  aux: "Aux", saux: "Aux", mtx: tr("Matrix"), smtx: tr("Matrix"), fxs: "FX", sfxs: "FX", fxr: "FXr", mgrp: "MGrp",
   ufxs: "UFX", ufxr: "UFXr",
 };
 /** Output buses: picked by hand, never part of "show all". */
@@ -3126,12 +3126,12 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
         <div className="w-avantis-head">
           <span className="muted small">
             {picked.length === 0
-              ? "Showing every named channel. Check some to watch only those, or pick Aux and Matrix outputs like the lobby and outside feeds."
-              : `Watching ${picked.length} channel${picked.length === 1 ? "" : "s"}.`}
+              ? tr("Showing every named channel. Check some to watch only those, or pick Aux and Matrix outputs like the lobby and outside feeds.")
+              : trn(picked.length, "Watching {0} channel.", "Watching {0} channels.")}
           </span>
           {picked.length > 0 && (
             <button className="btn small ghost" onClick={() => update({ channels: [] })}>
-              Show all
+              {tr("Show all")}
             </button>
           )}
         </div>
@@ -3142,12 +3142,11 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
             onChange={(e) => update({ allowControl: e.target.checked })}
           />
           <span>
-            Allow mute control from this tile (admin only — taps press the
-            desk's mute keys)
+            {tr("Allow mute control from this tile (admin only — taps press the desk's mute keys)")}
           </span>
         </label>
         {named.length === 0 ? (
-          <p className="muted small">Connect the desk to load channel names.</p>
+          <p className="muted small">{tr("Connect the desk to load channel names.")}</p>
         ) : (
           [...groups.entries()].map(([g, rows]) => (
             <div key={g}>
@@ -3176,10 +3175,10 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
     return settings ? (
       <NeedsDesk />
     ) : (
-      <div className="widget-empty">The sound desk is off. Turn it on in Settings, Connections, Sound Console.</div>
+      <div className="widget-empty">{tr("The sound desk is off. Turn it on in Settings, Connections, Sound Console.")}</div>
     );
   if (!snap || !snap.connected)
-    return <NeedsDesk offline hint="Can't reach the console — check it's on and networked" />;
+    return <NeedsDesk offline hint={tr("Can't reach the console — check it's on and networked")} />;
 
   // "Show all" means the mixing channels. Aux and matrix outputs (monitor,
   // lobby and outside feeds) show once someone picks them.
@@ -3188,12 +3187,12 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
   return (
     <div className="w-avantis">
       <div className="w-avantis-head">
-        <span className="chip online" title={allowControl && !deskWritable ? "ProDeck can only watch this desk for now" : undefined}>
-          {canControl ? "control" : allowControl && !deskWritable ? "view only" : "mirroring"}
+        <span className="chip online" title={allowControl && !deskWritable ? tr("ProDeck can only watch this desk for now") : undefined}>
+          {canControl ? tr("control") : allowControl && !deskWritable ? tr("view only") : tr("mirroring")}
         </span>
         {snap.scene != null && (
           <span className="muted small">
-            Scene {snap.scene}
+            {tr("Scene ")}{snap.scene}
             {settings?.avantis_scene_labels?.[String(snap.scene)]
               ? ` — ${settings.avantis_scene_labels[String(snap.scene)]}`
               : snap.sceneName
@@ -3206,7 +3205,7 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
           const ws = wavesState(snap.scene, settings?.avantis_waves_on_scene ?? 0, settings?.avantis_waves_off_scene ?? 0);
           if (ws === "unknown") return null;
           return (
-            <span className={`chip ${ws === "on" ? "online" : "warn"}`} title="From the last scene recall the desk announced">
+            <span className={`chip ${ws === "on" ? "online" : "warn"}`} title={tr("From the last scene recall the desk announced")}>
               Waves {ws.toUpperCase()}
             </span>
           );
@@ -3215,26 +3214,26 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
           <select
             className="input av-scene-pick"
             value=""
-            title="Recall a scene on the desk"
+            title={tr("Recall a scene on the desk")}
             onChange={async (e) => {
               const v = e.target.value;
               e.target.value = "";
               const n =
                 v === "other"
-                  ? parseInt((await askText("Recall which scene? (1-500)", "")) ?? "")
+                  ? parseInt((await askText(tr("Recall which scene? (1-500)"), "")) ?? "")
                   : parseInt(v);
               if (!Number.isFinite(n) || n < 1 || n > 500) return;
               const label = settings?.avantis_scene_labels?.[String(n)];
               // A scene resets the whole console — never one accidental tap.
               if (
                 await askConfirm(
-                  `Recall scene ${n}${label ? ` — ${label}` : ""} on the Avantis? This changes the entire desk state.`,
+                  tr`Recall scene ${n}${label ? ` — ${label}` : ""} on the Avantis? This changes the entire desk state.`,
                 )
               )
                 avantisRecallScene(n).catch(() => {});
             }}
           >
-            <option value="">Recall scene…</option>
+            <option value="">{tr("Recall scene…")}</option>
             {Object.entries(settings?.avantis_scene_labels ?? {})
               .sort((a, b) => parseInt(a[0]) - parseInt(b[0]))
               .map(([n, l]) => (
@@ -3242,14 +3241,13 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
                   {n} — {l}
                 </option>
               ))}
-            <option value="other">Scene number…</option>
+            <option value="other">{tr("Scene number…")}</option>
           </select>
         )}
       </div>
       {rows.length === 0 ? (
         <p className="muted small">
-          Listening… channel names load on connect; mutes and faders appear as
-          the desk transmits changes.
+          {tr("Listening… channel names load on connect; mutes and faders appear as the desk transmits changes.")}
         </p>
       ) : (
         <>
@@ -3265,11 +3263,11 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
                     <button
                       key={r.id}
                       className={`av-mgrp ${active ? "active" : ""}`}
-                      title={`Mute Group ${r.idx} — ${active ? "release" : "engage"}`}
+                      title={tr`Mute Group ${r.idx} — ${active ? tr("release") : tr("engage")}`}
                       onClick={() => avantisSetMute(r.id, !active).catch(() => {})}
                     >
                       {r.name}
-                      <span className="av-mgrp-state">{active ? "MUTED" : "open"}</span>
+                      <span className="av-mgrp-state">{active ? tr("MUTED") : tr("open")}</span>
                     </button>
                   );
                 })}
@@ -3286,7 +3284,7 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
                 const cls = `av-chan ${muted === true ? "muted" : muted === false ? "live" : ""} ${conf === "remembered" ? "remembered" : ""}`;
                 const rememberedTitle =
                   conf === "remembered"
-                    ? ` — remembered${snap.muteSeen?.[r.id] ? ` from ${fmtSince(snap.muteSeen[r.id], Date.now())}` : ""}, not confirmed since the desk connected. Tap its mute on the desk to confirm.`
+                    ? tr` — remembered${snap.muteSeen?.[r.id] ? tr` from ${fmtSince(snap.muteSeen[r.id], Date.now())}` : ""}, not confirmed since the desk connected. Tap its mute on the desk to confirm.`
                     : "";
                 // ±1 dB per press (the protocol maps 64 dB across 127 steps).
                 const nudge = (d: number) => {
@@ -3303,7 +3301,7 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
                   >
                     <span className="av-name">{r.name}</span>
                     <span className="av-sub">
-                      {muted === true ? (conf === "remembered" ? "MUTED?" : "MUTED") : muted === false ? (conf === "remembered" ? "live?" : "live") : "—"}
+                      {muted === true ? (conf === "remembered" ? tr("MUTED?") : tr("MUTED")) : muted === false ? (conf === "remembered" ? tr("live?") : tr("live", "channel")) : "—"}
                       {fader !== undefined ? ` · ${faderDb(fader)}` : ""}
                     </span>
                     {canControl && (
@@ -3312,12 +3310,12 @@ function AvantisWidget({ widget, editing, update }: WidgetProps) {
                           className={`btn small ${muted === true ? "" : "danger"}`}
                           title={
                             muted === true
-                              ? "Unmute on the desk"
-                              : "Mute on the desk (unknown state mutes — the safe direction)"
+                              ? tr("Unmute on the desk")
+                              : tr("Mute on the desk (unknown state mutes — the safe direction)")
                           }
                           onClick={() => avantisSetMute(r.id, muted !== true).catch(() => {})}
                         >
-                          {muted === true ? "Unmute" : "Mute"}
+                          {muted === true ? tr("Unmute") : tr("Mute")}
                         </button>
                         {fader !== undefined && (
                           <>
@@ -3359,37 +3357,37 @@ function ServiceTrackingWidget() {
   if (loadError)
     return (
       <div className="widget-empty">
-        <span className="error">Not recording — {loadError}</span>
+        <span className="error">{tr("Not recording — ")}{loadError}</span>
       </div>
     );
   // Tracking rows come from the selected PCO plan — no plan, nothing to track.
   if (!selectedPlanId) return <PcoEmpty />;
-  if (rows.length === 0) return <div className="widget-empty">No plan loaded</div>;
+  if (rows.length === 0) return <div className="widget-empty">{tr("No plan loaded")}</div>;
   const plannedTotal = rows.reduce((s, r) => s + r.planned, 0);
   const actualTotal = rows.reduce((s, r) => s + (r.tracked ? r.actual : 0), 0);
   return (
     <div className="w-track">
       <div className="track-bar">
-        <span className="muted small">planned {fmtSec(plannedTotal)} · actual {fmtSec(actualTotal)}</span>
+        <span className="muted small">{tr("planned ")}{fmtSec(plannedTotal)}{tr(" · actual ")}{fmtSec(actualTotal)}</span>
         <button
           className={`btn small ${rehearsal ? "primary" : "ghost"}`}
           title={
             rehearsalAuto
-              ? "Set from the scheduled service time — rehearsals are tracked separately so they never mix into the service's report. Click to override."
-              : "Manually set — click to switch, or press auto to follow the service time again."
+              ? tr("Set from the scheduled service time — rehearsals are tracked separately so they never mix into the service's report. Click to override.")
+              : tr("Manually set — click to switch, or press auto to follow the service time again.")
           }
           onClick={() => setRehearsal(!rehearsal)}
         >
-          {rehearsal ? "Rehearsal" : "Service"}
+          {rehearsal ? tr("Rehearsal") : tr("Service")}
         </button>
         {!rehearsalAuto && (
-          <button className="btn small ghost" title="Follow the scheduled service time" onClick={() => setRehearsal(null)}>
-            auto
+          <button className="btn small ghost" title={tr("Follow the scheduled service time")} onClick={() => setRehearsal(null)}>
+            {tr("auto")}
           </button>
         )}
         <button
           className="btn small ghost"
-          title="Erase this service's tracked times and SPL. Saved reports are untouched."
+          title={tr("Erase this service's tracked times and SPL. Saved reports are untouched.")}
           onClick={async () => {
             // One unlabelled click used to wipe a whole service. Name what's
             // about to go, and where it still survives.
@@ -3399,24 +3397,28 @@ function ServiceTrackingWidget() {
             );
             if (
               await askConfirm(
-                `Erase tracking for this ${rehearsal ? "rehearsal" : "service"} — ${tracked} item${
-                  tracked === 1 ? "" : "s"
-                }, ${mins} min recorded? This can't be undone. Reports you've already saved are not affected.`,
-                "Erase",
+                trn(
+                  tracked,
+                  "Erase tracking for this {1} — {0} item, {2} min recorded? This can't be undone. Reports you've already saved are not affected.",
+                  "Erase tracking for this {1} — {0} items, {2} min recorded? This can't be undone. Reports you've already saved are not affected.",
+                  rehearsal ? tr("rehearsal") : tr("service", "event"),
+                  mins,
+                ),
+                tr("Erase"),
               )
             )
               resetPlan();
           }}
         >
-          Reset
+          {tr("Reset")}
         </button>
       </div>
       <div className="track-head">
-        <span className="tc-title">Item</span>
-        <span className="tc">Plan</span>
-        <span className="tc">Actual</span>
+        <span className="tc-title">{tr("Item")}</span>
+        <span className="tc">{tr("Plan")}</span>
+        <span className="tc">{tr("Actual")}</span>
         <span className="tc">Δ</span>
-        <span className="tc">SPL pk/avg</span>
+        <span className="tc">{tr("SPL pk/avg")}</span>
       </div>
       <div className="track-rows">
         {rows.map((r) => {
@@ -3448,7 +3450,7 @@ function ServiceTrackingWidget() {
 
 /* ----------------------------------------------------------- OpenLP */
 
-const OPENLP_SCREEN: Record<string, string> = { live: "On screen", blank: "Blank", theme: "Theme only", desktop: "Desktop" };
+const OPENLP_SCREEN: Record<string, string> = { live: tr("On screen"), blank: tr("Blank"), theme: tr("Theme only"), desktop: tr("Desktop") };
 
 // What OpenLP has live, the slide on screen and the next one, and the
 // service order. With the control grant: move slides and items, blank, and
@@ -3460,7 +3462,7 @@ function OpenLpWidget() {
   const snap = useOpenLp(!!settings?.openlp_enabled);
   const [err, setErr] = useState("");
   if (!settings?.openlp_enabled) return <NeedsOpenLp />;
-  if (!snap?.connected) return <NeedsOpenLp offline hint={snap?.error || "Can't reach OpenLP. Is it open, with its Remote on?"} />;
+  if (!snap?.connected) return <NeedsOpenLp offline hint={snap?.error || tr("Can't reach OpenLP. Is it open, with its Remote on?")} />;
   const { now, next } = currentAndNext(snap);
   const screen = screenState(snap);
   const act = (a: OpenLpAction) => {
@@ -3474,7 +3476,7 @@ function OpenLpWidget() {
   return (
     <div className="w-openlp">
       <div className="olp-head">
-        <span className="olp-title">{snap.item?.title || "Nothing live"}</span>
+        <span className="olp-title">{snap.item?.title || tr("Nothing live")}</span>
         <span className={`olp-screen ${screen}`}>{OPENLP_SCREEN[screen]}</span>
       </div>
       <div className="olp-slides">
@@ -3485,12 +3487,12 @@ function OpenLpWidget() {
               <span className="olp-text">{now.text || "(picture)"}</span>
             </>
           ) : (
-            <span className="muted small">No slide live</span>
+            <span className="muted small">{tr("No slide live")}</span>
           )}
         </div>
         {next && (
           <div className="olp-next">
-            <span className="olp-next-label">Next</span>
+            <span className="olp-next-label">{tr("Next")}</span>
             {next.tag && <span className="olp-tag">{next.tag}</span>}
             <span className="olp-text">{next.text || "(picture)"}</span>
           </div>
@@ -3498,14 +3500,14 @@ function OpenLpWidget() {
       </div>
       {canControl && (
         <div className="olp-ctl">
-          <button className="btn small" onClick={() => act("prev_item")} title="Previous service item">Item back</button>
-          <button className="btn small" onClick={() => act("prev_slide")} title="Previous slide">Slide back</button>
-          <button className="btn small primary" onClick={() => act("next_slide")} title="Next slide">Next slide</button>
-          <button className="btn small" onClick={() => act("next_item")} title="Next service item">Next item</button>
+          <button className="btn small" onClick={() => act("prev_item")} title={tr("Previous service item")}>{tr("Item back")}</button>
+          <button className="btn small" onClick={() => act("prev_slide")} title={tr("Previous slide")}>{tr("Slide back")}</button>
+          <button className="btn small primary" onClick={() => act("next_slide")} title={tr("Next slide")}>{tr("Next slide")}</button>
+          <button className="btn small" onClick={() => act("next_item")} title={tr("Next service item")}>{tr("Next item")}</button>
           {screen === "live" ? (
-            <button className="btn small danger" onClick={() => act("blank")} title="Blank the screens">Blank</button>
+            <button className="btn small danger" onClick={() => act("blank")} title={tr("Blank the screens")}>{tr("Blank")}</button>
           ) : (
-            <button className="btn small primary" onClick={() => act("show")} title="Show the slides again">Show</button>
+            <button className="btn small primary" onClick={() => act("show")} title={tr("Show the slides again")}>{tr("Show")}</button>
           )}
         </div>
       )}
@@ -3517,7 +3519,7 @@ function OpenLpWidget() {
             return (
               <li key={it.id} className={live ? "live" : ""}>
                 {canControl && !live ? (
-                  <button className="olp-item-btn" onClick={() => go(it.id)} title="Put this item live">
+                  <button className="olp-item-btn" onClick={() => go(it.id)} title={tr("Put this item live")}>
                     {it.title}
                   </button>
                 ) : (
@@ -3567,19 +3569,19 @@ function RunOrderWidget() {
   return (
     <div className="w-runorder">
       <div className="ro-now">
-        <span className="ro-tag live">NOW</span>
+        <span className="ro-tag live">{tr("NOW")}</span>
         <span className="ro-title">{cur ? cur.title : "—"}</span>
         {cur?.key && <span className="sf-key">{cur.key}</span>}
         {cur && <span className="ro-len">{fmtLen(cur.length)}</span>}
       </div>
       <div className="ro-line">
-        <span className="ro-tag">NEXT</span>
+        <span className="ro-tag">{tr("NEXT")}</span>
         <span className="ro-title">{next ? next.title : "—"}</span>
         {next?.key && <span className="sf-key">{next.key}</span>}
         {next && <span className="ro-len muted small">{fmtLen(next.length)}</span>}
       </div>
       <div className="ro-line dim">
-        <span className="ro-tag">IN 2</span>
+        <span className="ro-tag">{tr("IN 2")}</span>
         <span className="ro-title">{in2 ? in2.title : "—"}</span>
         {in2?.key && <span className="sf-key">{in2.key}</span>}
         {in2 && <span className="ro-len muted small">{fmtLen(in2.length)}</span>}
@@ -3593,7 +3595,7 @@ function ServiceTimelineWidget() {
   const { rows } = useTracking();
   const { selectedPlanId } = usePco();
   if (!selectedPlanId) return <PcoEmpty />;
-  if (rows.length === 0) return <div className="widget-empty">No plan loaded</div>;
+  if (rows.length === 0) return <div className="widget-empty">{tr("No plan loaded")}</div>;
   const plannedTotal = rows.reduce((s, r) => s + r.planned, 0);
   const reached = rows.filter((r) => r.tracked);
   const plannedSoFar = reached.reduce((s, r) => s + r.planned, 0);
@@ -3603,19 +3605,19 @@ function ServiceTimelineWidget() {
   const state = Math.abs(delta) <= 15 ? "ontime" : delta > 0 ? "over" : "under";
   const label =
     state === "ontime"
-      ? "ON TIME"
-      : `${delta > 0 ? "+" : "−"}${fmtSec(Math.abs(delta))} ${delta > 0 ? "OVER" : "UNDER"}`;
+      ? tr("ON TIME")
+      : `${delta > 0 ? "+" : "−"}${fmtSec(Math.abs(delta))} ${delta > 0 ? tr("OVER") : tr("UNDER")}`;
   return (
     <div className="w-timeline">
       <div className="tl-head">
-        <span className="muted small">Run of show</span>
+        <span className="muted small">{tr("Run of show")}</span>
         <span className={`tl-delta ${state}`}>{label}</span>
       </div>
       <div className="tl-bar">
         <div className={`tl-fill ${state}`} style={{ width: `${pct}%` }} />
       </div>
       <div className="tl-foot muted small">
-        elapsed {fmtSec(actualSoFar)} · planned {fmtSec(plannedTotal)}
+        {tr("elapsed ")}{fmtSec(actualSoFar)}{tr(" · planned ")}{fmtSec(plannedTotal)}
       </div>
     </div>
   );
@@ -3638,13 +3640,13 @@ function ServiceClockWidget({ widget, editing, update }: WidgetProps) {
   // source, which meant a fixed time all morning — wrong for every service
   // but one, and "Set a target time in Edit" on every fresh kiosk.
   const manual: string = widget.config.target ?? "";
-  const wall = new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const wall = new Date(now).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 
   if (editing) {
     return (
       <div className="w-config">
         <span className="muted small">
-          {manual ? "Counting to a fixed time each day." : "Following Planning Center: the next service time on this plan."}
+          {manual ? tr("Counting to a fixed time each day.") : tr("Following Planning Center: the next service time on this plan.")}
         </span>
         <div className="field-row">
           <input
@@ -3656,14 +3658,14 @@ function ServiceClockWidget({ widget, editing, update }: WidgetProps) {
           />
           {manual && (
             <button className="btn small ghost" onMouseDown={(e) => e.stopPropagation()} onClick={() => update({ target: "" })}>
-              Follow Planning Center
+              {tr("Follow Planning Center")}
             </button>
           )}
         </div>
-        <span className="muted small">Leave the time empty to follow the plan's service times automatically.</span>
+        <span className="muted small">{tr("Leave the time empty to follow the plan's service times automatically.")}</span>
         <label className="field-row" onMouseDown={(e) => e.stopPropagation()}>
           <input type="checkbox" checked={followPro} onChange={(e) => update({ followPro: e.target.checked })} />
-          <span className="small">Show ProPresenter's timer while one is running</span>
+          <span className="small">{tr("Show ProPresenter's timer while one is running")}</span>
         </label>
       </div>
     );
@@ -3694,24 +3696,24 @@ function ServiceClockWidget({ widget, editing, update }: WidgetProps) {
     tgt.setHours(h, m, 0, 0);
     const diff = Math.round((tgt.getTime() - now) / 1000);
     const before = diff > 0;
-    label = before ? "ON AIR IN" : "ON AIR";
+    label = before ? tr("ON AIR IN") : tr("ON AIR");
     big = before ? mmss(diff) : `+${mmss(diff)}`;
     cls = before ? (diff <= 60 ? "urgent" : "") : "live";
   } else {
     const p = servicePhase(serviceTimes, now);
     if (p.phase === "before") {
-      label = `ON AIR IN${p.time.name ? ` · ${p.time.name}` : ""}`;
+      label = tr`ON AIR IN${p.time.name ? ` · ${p.time.name}` : ""}`;
       big = mmss(p.secondsUntil);
       cls = p.secondsUntil <= 60 ? "urgent" : "";
     } else if (p.phase === "live") {
-      label = `ON AIR${p.time.name ? ` · ${p.time.name}` : ""}`;
+      label = tr`ON AIR${p.time.name ? ` · ${p.time.name}` : ""}`;
       big = `+${mmss(p.secondsSince)}`;
       cls = "live";
     } else {
       return (
         <div className="w-svcclock">
           <span className="muted small">
-            {serviceTimes.length === 0 ? "No service times on this plan" : "No more services today"}
+            {serviceTimes.length === 0 ? tr("No service times on this plan") : tr("No more services today")}
           </span>
           <span className="sc-wall muted small">{wall}</span>
         </div>
@@ -3840,8 +3842,8 @@ function LobbyTvWidget(_: WidgetProps) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, height: "100%" }}>
       <div>
-        <span className="muted small">On lobby TVs: </span>
-        <strong>{active ?? "nothing"}</strong>
+        <span className="muted small">{tr("On lobby TVs: ")}</span>
+        <strong>{active ?? tr("nothing")}</strong>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
         {buttons.map((b) => (
@@ -3849,7 +3851,7 @@ function LobbyTvWidget(_: WidgetProps) {
             key={`${b.pl}:${b.index}`}
             className={`btn small ${active === b.name ? "primary" : ""}`}
             disabled={!canControl || busy === b.name}
-            title={`From playlist "${b.plName}"`}
+            title={tr`From playlist "${b.plName}"`}
             onClick={() => play(b)}
           >
             ▶ {b.name}
@@ -3857,15 +3859,14 @@ function LobbyTvWidget(_: WidgetProps) {
         ))}
         {buttons.length === 0 && !err && (
           <span className="muted small">
-            No announcement loops found — mark a playlist item's destination
-            as Announcements in Pro and it shows up here.
+            {tr("No announcement loops found — mark a playlist item's destination as Announcements in Pro and it shows up here.")}
           </span>
         )}
       </div>
       <button
         className="btn small ghost"
         disabled={!canControl || !active}
-        title={auto ? "Also turns off auto-restore — otherwise the watchdog would relight the TVs within a minute" : undefined}
+        title={auto ? tr("Also turns off auto-restore — otherwise the watchdog would relight the TVs within a minute") : undefined}
         onClick={async () => {
           try {
             // Clearing while auto-restore is armed would be undone in ≤60 s —
@@ -3878,10 +3879,10 @@ function LobbyTvWidget(_: WidgetProps) {
           }
         }}
       >
-        ✕ Clear lobby TVs
+        {tr("✕ Clear lobby TVs")}
       </button>
       <label className="muted small" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        Auto-restore
+        {tr("Auto-restore")}
         <select
           className="input"
           style={{ flex: 1 }}
@@ -3891,10 +3892,10 @@ function LobbyTvWidget(_: WidgetProps) {
             saveAuto(b ? { pl: b.pl, index: b.index, name: b.name } : null);
           }}
         >
-          <option value="">Off — manual only</option>
+          <option value="">{tr("Off — manual only")}</option>
           {buttons.map((b) => (
             <option key={`${b.pl}:${b.index}`} value={`${b.pl}:${b.index}`}>
-              Keep "{b.name}" on the TVs
+              {tr("Keep \"")}{b.name}{tr("\" on the TVs")}
             </option>
           ))}
         </select>
@@ -3949,12 +3950,11 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
   }, [connected, load]);
 
   if (!connected) return <Disconnected />;
-  if (list === null) return <div className="widget-empty">Reading ProPresenter's messages…</div>;
+  if (list === null) return <div className="widget-empty">{tr("Reading ProPresenter's messages…")}</div>;
   if (list.length === 0)
     return (
       <div className="widget-empty">
-        No messages in ProPresenter yet. Make one in Pro's Messages panel, like "Parent of {"{Number}"}, please come to
-        the nursery".
+        {tr("No messages in ProPresenter yet. Make one in Pro's Messages panel, like \"Parent of ")}{"{Number}"}{tr(", please come to the nursery\".")}
       </div>
     );
 
@@ -3964,7 +3964,7 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
   const missing = missingTokens(msg, values);
 
   async function show() {
-    if (missing.length) return setErr(`Fill in ${missing.join(" and ")} first.`);
+    if (missing.length) return setErr(tr`Fill in ${missing.join(tr(" and "))} first.`);
     setErr("");
     setBusy(true);
     try {
@@ -3987,10 +3987,10 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
   // Pro only fills in a {blank}; a message without one can't carry a code.
   // One tap makes a Child Call message with a Code blank in Pro itself.
   async function makeChildCall() {
-    const text = await askText("What the screens say. {Code} is where the code goes.", DEFAULT_CHILD_CALL);
+    const text = await askText(tr("What the screens say. {Code} is where the code goes."), DEFAULT_CHILD_CALL);
     if (text === null) return;
     const body = childCallBody(list ?? [], text);
-    if (!body) return setErr("Make any message in ProPresenter first, so the new one can use its look.");
+    if (!body) return setErr(tr("Make any message in ProPresenter first, so the new one can use its look."));
     setErr("");
     setBusy(true);
     try {
@@ -4000,7 +4000,7 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
       const id = made?.id?.uuid || fresh.find((m) => m.name === (body.id as { name: string }).name)?.id;
       if (id) update({ messageId: id });
     } catch (e) {
-      setErr(`ProPresenter didn't make the message: ${e instanceof Error ? e.message : String(e)}`);
+      setErr(tr`ProPresenter didn't make the message: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -4014,7 +4014,7 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
           id={`childcall-msg-${widget.id}`}
           value={msg.id}
           onChange={(e) => update({ messageId: e.target.value })}
-          aria-label="ProPresenter message"
+          aria-label={tr("ProPresenter message")}
         >
           {list.map((m) => (
             <option key={m.id} value={m.id}>
@@ -4022,14 +4022,14 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
             </option>
           ))}
         </select>
-        {msg.showing && <span className="w-childcall-on">On screen</span>}
+        {msg.showing && <span className="w-childcall-on">{tr("On screen")}</span>}
       </div>
       {blanks.map((t, i) => (
         <input
           key={t.name}
           className="input w-childcall-input"
           id={`childcall-${widget.id}-${i}`}
-          placeholder={locked ? "Needs the Control permission" : t.name}
+          placeholder={locked ? tr("Needs the Control permission") : t.name}
           aria-label={t.name}
           value={values[t.name] ?? ""}
           disabled={busy || locked}
@@ -4044,12 +4044,12 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
       {blanks.length === 0 && (
         <div className="w-childcall-noblank">
           <p className="muted small">
-            This message has no blank for a code.{" "}
-            {list.some((m) => textTokens(m).length > 0) ? "Pick one that has one, or make a new one." : "Make one with a blank for the code:"}
+            {tr("This message has no blank for a code.")}{" "}
+            {list.some((m) => textTokens(m).length > 0) ? tr("Pick one that has one, or make a new one.") : tr("Make one with a blank for the code:")}
           </p>
           {isAdmin && (
             <button className="btn small" disabled={busy || locked} onClick={makeChildCall}>
-              Make a child call message
+              {tr("Make a child call message")}
             </button>
           )}
         </div>
@@ -4057,10 +4057,10 @@ function ChildCallWidget({ widget, update, editing }: WidgetProps) {
       {err && <p className="error small">{err}</p>}
       <div className="w-childcall-actions">
         <button className="btn primary" disabled={busy || locked} onClick={show}>
-          {msg.showing ? "Update" : "Show"}
+          {msg.showing ? tr("Update") : tr("Show")}
         </button>
         <button className="btn" disabled={busy || locked} onClick={clear}>
-          Clear
+          {tr("Clear")}
         </button>
       </div>
     </div>
@@ -4118,7 +4118,7 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
     <div className="w-stagemsg">
       {live ? (
         <div className="w-stagemsg-live">
-          <span className="w-stagemsg-label">On stage now</span>
+          <span className="w-stagemsg-label">{tr("On stage now")}</span>
           <strong>{live}</strong>
           <div className="w-stagemsg-liveactions">
             <button
@@ -4127,30 +4127,30 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => ppClearStageMessage()}
             >
-              Clear
+              {tr("Clear")}
             </button>
             {left !== null && (
               <>
-                <span className="muted small">clears in {left}s</span>
+                <span className="muted small">{tr("clears in ")}{left}s</span>
                 <button
                   className="btn small ghost"
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={() => setLeft(null)}
                 >
-                  Keep up
+                  {tr("Keep up")}
                 </button>
               </>
             )}
           </div>
         </div>
       ) : (
-        <div className="w-stagemsg-idle muted small">Nothing on the stage displays.</div>
+        <div className="w-stagemsg-idle muted small">{tr("Nothing on the stage displays.")}</div>
       )}
 
       <div className="w-stagemsg-send">
         <input
           className="input"
-          placeholder={locked ? "Needs the Stage permission" : "Message for the stage…"}
+          placeholder={locked ? tr("Needs the Stage permission") : tr("Message for the stage…")}
           value={text}
           disabled={busy || locked}
           onMouseDown={(e) => e.stopPropagation()}
@@ -4165,7 +4165,7 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => send(text)}
         >
-          Send
+          {tr("Send")}
         </button>
       </div>
 
@@ -4192,7 +4192,7 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
             onMouseDown={(e) => e.stopPropagation()}
             onClick={async () => {
               const next = await askText(
-                "Quick buttons — one per line",
+                tr("Quick buttons — one per line"),
                 presets.join("\n"),
               );
               if (next === null) return;
@@ -4204,7 +4204,7 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
               });
             }}
           >
-            Edit quick buttons
+            {tr("Edit quick buttons")}
           </button>
           <button
             className="btn small ghost"
@@ -4215,11 +4215,11 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
               update({ autoClearSec: cycle[(i + 1) % cycle.length] });
             }}
           >
-            {autoClearSec === 0 ? "No auto-clear" : `Auto-clear after ${autoClearSec}s`}
+            {autoClearSec === 0 ? tr("No auto-clear") : tr`Auto-clear after ${autoClearSec}s`}
           </button>
           {autoClearSec > 0 && (
             <span className="muted small">
-              Counts down only while a dashboard showing this widget is open.
+              {tr("Counts down only while a dashboard showing this widget is open.")}
             </span>
           )}
         </div>
@@ -4230,10 +4230,10 @@ function StageMessageWidget({ widget, update, editing }: WidgetProps) {
 
 /** Child alerts are the reason this widget was asked for, so they lead. */
 const DEFAULT_STAGE_PRESETS = [
-  "Parent needed in Kids Ministry",
-  "Please see the check-in desk",
-  "5 minutes",
-  "Wrap up",
+  tr("Parent needed in Kids Ministry"),
+  tr("Please see the check-in desk"),
+  tr("5 minutes"),
+  tr("Wrap up"),
 ];
 
 /**
@@ -4285,8 +4285,7 @@ function ConfidenceWidget({ widget }: WidgetProps) {
     return (
       <div className="w-confidence idle">
         <span className="muted small">
-          Nothing on the confidence screens. Send to <strong>Confidence</strong> from team
-          chat to put a message here.
+          {tr("Nothing on the confidence screens. Send to ")}<strong>{tr("Confidence")}</strong>{tr(" from team chat to put a message here.")}
         </span>
       </div>
     );
@@ -4336,19 +4335,19 @@ function StageCallWidget({ widget, update, editing }: WidgetProps) {
     mode === "service"
       ? stageCallServiceState(items, liveItemId, serviceEndsAt(items, svcStart || null), now, leadMin * 60)
       : stageCallState(items, liveItemId, liveEndsAt, now, leadMin * 60);
-  const endLabel = mode === "service" ? "service ends" : "item ends";
+  const endLabel = mode === "service" ? tr("service ends") : tr("item ends");
   const calling = st.phase === "call" || st.phase === "over";
 
-  if (items.length === 0) return <NeedsPco hint="Pick this week's plan to see the closing set and its keys" />;
+  if (items.length === 0) return <NeedsPco hint={tr("Pick this week's plan to see the closing set and its keys")} />;
 
   return (
     <div className={`w-stagecall ${calling ? "call" : ""}`}>
       {calling ? (
         <>
           <div className="w-stagecall-head">
-            <span className="w-stagecall-eyebrow">To the stage</span>
+            <span className="w-stagecall-eyebrow">{tr("To the stage")}</span>
             <span className="w-stagecall-clock">
-              {st.phase === "over" ? `over by ${fmtClock(st.remaining!)}` : fmtClock(st.remaining!)}
+              {st.phase === "over" ? tr`over by ${fmtClock(st.remaining!)}` : fmtClock(st.remaining!)}
             </span>
           </div>
           <div className="w-stagecall-songs big">
@@ -4365,20 +4364,20 @@ function StageCallWidget({ widget, update, editing }: WidgetProps) {
         <>
           <div className="w-stagecall-head">
             <span className="w-stagecall-eyebrow">
-              {st.live ? `Now · ${st.live.title}` : mode === "service" && st.remaining !== null ? "Service running" : "Waiting for the service"}
+              {st.live ? tr`Now · ${st.live.title}` : mode === "service" && st.remaining !== null ? tr("Service running") : tr("Waiting for the service")}
             </span>
             {st.remaining !== null && (
               <span className="w-stagecall-clock small">
-                {fmtClock(st.remaining)} until the {endLabel}
+                {fmtClock(st.remaining)}{tr(" until the ")}{endLabel}
               </span>
             )}
           </div>
           <div className="w-stagecall-songs">
             {st.next.length === 0 ? (
-              <span className="muted small">No songs coming up next.</span>
+              <span className="muted small">{tr("No songs coming up next.")}</span>
             ) : (
               <>
-                <span className="muted small">{st.live ? "Up next" : "Opening set"}</span>
+                <span className="muted small">{st.live ? tr("Up next") : tr("Opening set")}</span>
                 {st.next.map((sng) => (
                   <div key={sng.id} className="w-stagecall-song">
                     <span className="w-stagecall-key">{sng.key || "—"}</span>
@@ -4391,12 +4390,12 @@ function StageCallWidget({ widget, update, editing }: WidgetProps) {
           </div>
           {st.next.length > 0 && st.remaining !== null && (
             <span className="muted small w-stagecall-foot">
-              Calls the team {leadMin} min before the {endLabel}
-              {mode === "service" && svcStart ? ` (planned ${new Date(serviceEndsAt(items, svcStart) ?? 0).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` : ""}.
+              {tr("Calls the team ")}{leadMin}{tr(" min before the ")}{endLabel}
+              {mode === "service" && svcStart ? tr` (planned ${new Date(serviceEndsAt(items, svcStart) ?? 0).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })})` : ""}.
             </span>
           )}
           {mode === "service" && !svcStart && (
-            <span className="muted small w-stagecall-foot">No service time on this plan to count to.</span>
+            <span className="muted small w-stagecall-foot">{tr("No service time on this plan to count to.")}</span>
           )}
         </>
       )}
@@ -4410,14 +4409,14 @@ function StageCallWidget({ widget, update, editing }: WidgetProps) {
               update({ leadMin: cycle[(i + 1) % cycle.length] });
             }}
           >
-            Call {leadMin} min before
+            {tr("Call ")}{leadMin}{tr(" min before")}
           </button>
           <button
             className="btn small ghost"
-            title="Service end: PCO start time + the plan's total length (back-to-back services). Item end: the live item's own countdown."
+            title={tr("Service end: PCO start time + the plan's total length (back-to-back services). Item end: the live item's own countdown.")}
             onClick={() => update({ mode: mode === "service" ? "item" : "service" })}
           >
-            {mode === "service" ? "…the service ends" : "…the live item ends"}
+            {mode === "service" ? tr("…the service ends") : tr("…the live item ends")}
           </button>
         </div>
       )}
@@ -4444,28 +4443,28 @@ function AutomixWidget() {
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
-  if (!am) return <div className="muted small">Automix runs on the booth.</div>;
+  if (!am) return <div className="muted small">{tr("Automix runs on the booth.")}</div>;
   const feed = [...am.log.map((l) => ({ ...l, tag: "mix" })), ...ap.log.map((l) => ({ ...l, tag: "mic" }))].sort((a, b) => b.at - a.at).slice(0, 40);
   return (
     <div className="w-automix">
       <div className="w-automix-top">
         {am.armed ? (
           <button className="btn danger w-automix-arm" onClick={am.disarm}>
-            Automix ON — disarm
+            {tr("Automix ON — disarm")}
           </button>
         ) : (
           <button className="btn primary w-automix-arm" onClick={am.arm}>
-            Arm automix
+            {tr("Arm automix")}
           </button>
         )}
         {!am.armed && !IS_WEB && (
           <button className="btn" onClick={() => requestWizard("automix")}>
-            Set up
+            {tr("Set up")}
           </button>
         )}
         {am.armed && (
           <button className={`btn ${am.held ? "primary" : ""}`} onClick={am.toggleHold}>
-            {am.held ? "Release" : "Hold"}
+            {am.held ? tr("Release") : tr("Hold")}
           </button>
         )}
         {am.armed && (
@@ -4475,30 +4474,30 @@ function AutomixWidget() {
         )}
       </div>
       <div className="w-automix-status small">
-        <span className={`chip ${am.bpm ? "online" : ""}`}>{am.bpm ? `clock ${Math.round(am.bpm)} BPM` : "no clock"}</span>
-        <span className="chip">{am.last ? `guide: ${am.last}` : "no guide call yet"}</span>
-        {am.pending && <span className="chip online">{am.pending.key} lands in {Math.max(0, (am.pending.at - now) / 1000).toFixed(1)} s</span>}
-        {am.held && <span className="chip warn">held</span>}
-        {am.armed && am.bgv.on && am.bgv.lead && <span className={`chip ${am.bgv.singing ? "online" : ""}`}>BGVs {am.bgv.singing ? "singing" : "tucked"}</span>}
+        <span className={`chip ${am.bpm ? "online" : ""}`}>{am.bpm ? tr`clock ${Math.round(am.bpm)} BPM` : tr("no clock")}</span>
+        <span className="chip">{am.last ? tr`guide: ${am.last}` : tr("no guide call yet")}</span>
+        {am.pending && <span className="chip online">{am.pending.key}{tr(" lands in ")}{Math.max(0, (am.pending.at - now) / 1000).toFixed(1)} s</span>}
+        {am.held && <span className="chip warn">{tr("held")}</span>}
+        {am.armed && am.bgv.on && am.bgv.lead && <span className={`chip ${am.bgv.singing ? "online" : ""}`}>{tr("BGVs ")}{am.bgv.singing ? tr("singing") : tr("tucked")}</span>}
         {am.nudges.map((n) => (
           <span key={n} className="chip">{n}</span>
         ))}
-        {am.suggestions.length > 0 && <span className="chip warn" title="Settings → Automix → Learned from you">{am.suggestions.length} to review</span>}
+        {am.suggestions.length > 0 && <span className="chip warn" title={tr("Settings → Automix → Learned from you")}>{am.suggestions.length}{tr(" to review")}</span>}
       </div>
       <div className="w-automix-dcas small">
         {am.dcas.map((d) => (
-          <span key={d.id} className={`chip ${d.letGo ? "warn" : d.now == null ? "" : "online"}`} title={d.now == null ? "Move this DCA once so ProDeck knows where it is" : d.letGo ? "You have this one for the rest of the song" : ""}>
+          <span key={d.id} className={`chip ${d.letGo ? "warn" : d.now == null ? "" : "online"}`} title={d.now == null ? tr("Move this DCA once so ProDeck knows where it is") : d.letGo ? tr("You have this one for the rest of the song") : ""}>
             {d.name} {d.now != null ? `${d.now.toFixed(1)}` : "?"}
             {am.armed && d.home != null && d.now != null && Math.abs(d.now - d.home) >= 0.5 ? ` (${(d.now - d.home > 0 ? "+" : "") + (d.now - d.home).toFixed(1)})` : ""}
-            {d.letGo ? " · yours" : ""}
+            {d.letGo ? tr(" · yours") : ""}
           </span>
         ))}
       </div>
       <ul className="w-automix-feed small">
-        {feed.length === 0 && <li className="muted">Nothing yet — arm it and play a song with the guide.</li>}
+        {feed.length === 0 && <li className="muted">{tr("Nothing yet — arm it and play a song with the guide.")}</li>}
         {feed.map((l) => (
           <li key={l.at + l.text}>
-            <span className="mono muted">{new Date(l.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>{" "}
+            <span className="mono muted">{new Date(l.at).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>{" "}
             <span className={`w-automix-tag ${l.tag}`}>{l.tag === "mix" ? "MIX" : "MIC"}</span> {l.text}
           </li>
         ))}
@@ -4511,38 +4510,38 @@ function AutomixWidget() {
 function RecorderWidget() {
   const rec = useRecorder();
   const [note, setNote] = useState("");
-  if (!rec) return <div className="muted small">Recording runs on the booth.</div>;
+  if (!rec) return <div className="muted small">{tr("Recording runs on the booth.")}</div>;
   const l = rec.live;
   return (
     <div className="w-rec">
       <div className="w-rec-top">
         <button className={`btn w-rec-btn ${rec.recording ? "on" : ""}`} onClick={rec.recording ? rec.stop : rec.start}>
           <span className="w-rec-dot" aria-hidden="true" />
-          {rec.recording ? "Stop" : "Record"}
+          {rec.recording ? tr("Stop") : tr("Record")}
         </button>
         <div className="w-rec-clock mono">{rec.recording ? fmtRecClock(l?.secs ?? 0) : "0:00:00"}</div>
       </div>
       {rec.recording && l ? (
         <div className="w-rec-stats small">
-          <span className="chip online">{l.withSignal ?? 0}/{l.channels ?? 0} with signal</span>
-          <span className={`chip ${(l.hoursLeft ?? 99) < 3 ? "warn" : ""}`}>{l.freeGb} GB · ~{l.hoursLeft} h left</span>
-          {!!l.dropped && <span className="chip bad">{l.dropped} dropped</span>}
+          <span className="chip online">{l.withSignal ?? 0}/{l.channels ?? 0}{tr(" with signal")}</span>
+          <span className={`chip ${(l.hoursLeft ?? 99) < 3 ? "warn" : ""}`}>{l.freeGb} GB · ~{l.hoursLeft}{tr(" h left")}</span>
+          {!!l.dropped && <span className="chip bad">{l.dropped}{tr(" dropped")}</span>}
         </div>
       ) : rec.last ? (
         <div className="w-rec-stats small muted">
-          Last: {rec.last.label} · {fmtRecClock(rec.last.secs)} · {rec.last.tracks} tracks
+          {tr("Last: ")}{rec.last.label} · {fmtRecClock(rec.last.secs)} · {rec.last.tracks}{tr(" tracks")}
           <button className="btn small ghost" onClick={rec.reveal}>
-            Show
+            {tr("Show")}
           </button>
         </div>
       ) : (
-        <div className="w-rec-stats small muted">Nothing recorded yet.</div>
+        <div className="w-rec-stats small muted">{tr("Nothing recorded yet.")}</div>
       )}
       {rec.error && <div className="error small">{rec.error}</div>}
       {rec.recording && l?.levels && (
-        <div className="w-rec-meters" aria-label="Input levels">
+        <div className="w-rec-meters" aria-label={tr("Input levels")}>
           {l.levels.map((db, i) => (
-            <span key={i} className="w-rec-m" title={`In ${i + 1}: ${db.toFixed(0)} dBFS`} style={{ ["--h" as string]: `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%` }} />
+            <span key={i} className="w-rec-m" title={tr`In ${i + 1}: ${db.toFixed(0)} dBFS`} style={{ ["--h" as string]: `${Math.max(0, Math.min(100, ((db + 60) / 60) * 100))}%` }} />
           ))}
         </div>
       )}
@@ -4555,9 +4554,9 @@ function RecorderWidget() {
             setNote("");
           }}
         >
-          <input className="input" id="w-rec-note" placeholder="Marker (e.g. great take)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input className="input" id="w-rec-note" placeholder={tr("Marker (e.g. great take)")} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn small" type="submit">
-            Mark
+            {tr("Mark")}
           </button>
         </form>
       )}
@@ -4567,61 +4566,61 @@ function RecorderWidget() {
 
 export const WIDGETS: WidgetDef[] = [
   // Mission Control — director overview
-  { type: "health_strip", label: "System Health", group: "Mission Control", w: 12, h: 2, component: HealthStripWidget },
-  { type: "run_order", label: "Run Order (Now/Next)", group: "Mission Control", w: 4, h: 4, component: RunOrderWidget },
-  { type: "service_timeline", label: "Run-of-Show Timing", group: "Mission Control", w: 6, h: 2, component: ServiceTimelineWidget },
-  { type: "service_clock", label: "Service Timer", group: "Mission Control", w: 3, h: 3, component: ServiceClockWidget },
-  { type: "service_tracking", label: "Service Tracking", group: "Mission Control", w: 6, h: 6, component: ServiceTrackingWidget },
+  { type: "health_strip", label: tr("System Health"), group: "Mission Control", w: 12, h: 2, component: HealthStripWidget },
+  { type: "run_order", label: tr("Run Order (Now/Next)"), group: "Mission Control", w: 4, h: 4, component: RunOrderWidget },
+  { type: "service_timeline", label: tr("Run-of-Show Timing"), group: "Mission Control", w: 6, h: 2, component: ServiceTimelineWidget },
+  { type: "service_clock", label: tr("Service Timer"), group: "Mission Control", w: 3, h: 3, component: ServiceClockWidget },
+  { type: "service_tracking", label: tr("Service Tracking"), group: "Mission Control", w: 6, h: 6, component: ServiceTrackingWidget },
   // ProPresenter
   { type: "openlp", label: "OpenLP", group: "OpenLP", w: 5, h: 6, component: OpenLpWidget },
-  { type: "slide_preview", label: "Slide Preview", group: "ProPresenter", w: 5, h: 5, component: SlidePreviewWidget },
-  { type: "slide_grid", label: "Slide Grid", group: "ProPresenter", w: 4, h: 8, component: SlideGridWidget },
-  { type: "timer", label: "Timer", group: "ProPresenter", w: 4, h: 3, component: TimerWidget },
+  { type: "slide_preview", label: tr("Slide Preview"), group: "ProPresenter", w: 5, h: 5, component: SlidePreviewWidget },
+  { type: "slide_grid", label: tr("Slide Grid"), group: "ProPresenter", w: 4, h: 8, component: SlideGridWidget },
+  { type: "timer", label: tr("Timer"), group: "ProPresenter", w: 4, h: 3, component: TimerWidget },
   { type: "tap_link", label: "TapLink (NFC)", group: "ProPresenter", w: 4, h: 3, component: TapLinkWidget },
-  { type: "lobby_tv", label: "Lobby TVs (Announcements)", group: "ProPresenter", w: 4, h: 3, component: LobbyTvWidget },
-  { type: "stage_message", label: "Stage Message (Alerts)", group: "ProPresenter", w: 4, h: 4, component: StageMessageWidget },
-  { type: "child_call", label: "Child Call (Pro Messages)", group: "ProPresenter", w: 4, h: 4, component: ChildCallWidget },
-  { type: "confidence", label: "Confidence Banner", group: "ProPresenter", w: 6, h: 3, component: ConfidenceWidget },
+  { type: "lobby_tv", label: tr("Lobby TVs (Announcements)"), group: "ProPresenter", w: 4, h: 3, component: LobbyTvWidget },
+  { type: "stage_message", label: tr("Stage Message (Alerts)"), group: "ProPresenter", w: 4, h: 4, component: StageMessageWidget },
+  { type: "child_call", label: tr("Child Call (Pro Messages)"), group: "ProPresenter", w: 4, h: 4, component: ChildCallWidget },
+  { type: "confidence", label: tr("Confidence Banner"), group: "ProPresenter", w: 6, h: 3, component: ConfidenceWidget },
   // Planning Center
-  { type: "show_flow", label: "Show Flow", group: "Planning Center", w: 4, h: 6, component: ShowFlowWidget },
-  { type: "plan_item", label: "Now / Next", group: "Planning Center", w: 4, h: 3, component: PlanItemWidget },
-  { type: "people", label: "Team", group: "Planning Center", w: 3, h: 5, component: PeopleWidget },
-  { type: "song_leaders", label: "Song Leaders", group: "Planning Center", w: 4, h: 4, component: SongLeadersWidget },
-  { type: "mic_assignment", label: "Mic Assignments", group: "Planning Center", w: 4, h: 5, component: MicAssignmentWidget },
-  { type: "stage_call", label: "Keys to the Stage", group: "Planning Center", w: 6, h: 4, component: StageCallWidget },
+  { type: "show_flow", label: tr("Show Flow"), group: "Planning Center", w: 4, h: 6, component: ShowFlowWidget },
+  { type: "plan_item", label: tr("Now / Next"), group: "Planning Center", w: 4, h: 3, component: PlanItemWidget },
+  { type: "people", label: tr("Team"), group: "Planning Center", w: 3, h: 5, component: PeopleWidget },
+  { type: "song_leaders", label: tr("Song Leaders"), group: "Planning Center", w: 4, h: 4, component: SongLeadersWidget },
+  { type: "mic_assignment", label: tr("Mic Assignments"), group: "Planning Center", w: 4, h: 5, component: MicAssignmentWidget },
+  { type: "stage_call", label: tr("Keys to the Stage"), group: "Planning Center", w: 6, h: 4, component: StageCallWidget },
   // Audio
   { type: "audio_meter", label: "SPL + RTA", group: "Audio", w: 5, h: 5, component: AudioMeterWidget },
-  { type: "listen", label: "Overflow Listen", group: "Audio", w: 3, h: 3, component: ListenWidget },
-  { type: "avantis", label: "Sound Desk", title: (s) => `Sound Desk (${consoleLabel(s?.avantis_model)})`, group: "Audio", w: 6, h: 4, component: AvantisWidget },
-  { type: "key_change", label: "Song Key → Waves", group: "Audio", w: 6, h: 2, component: KeyChangeWidget },
-  { type: "automix", label: "Automix", group: "Audio", w: 4, h: 6, component: AutomixWidget },
-  { type: "recorder", label: "Multitrack Recorder", group: "Audio", w: 4, h: 4, component: RecorderWidget },
-  { type: "readiness", label: "Sunday Readiness", group: "General", w: 4, h: 4, component: ReadinessWidget },
+  { type: "listen", label: tr("Overflow Listen"), group: "Audio", w: 3, h: 3, component: ListenWidget },
+  { type: "avantis", label: tr("Sound Desk"), title: (s) => tr`Sound Desk (${consoleLabel(s?.avantis_model)})`, group: "Audio", w: 6, h: 4, component: AvantisWidget },
+  { type: "key_change", label: tr("Song Key → Waves"), group: "Audio", w: 6, h: 2, component: KeyChangeWidget },
+  { type: "automix", label: tr("Automix"), group: "Audio", w: 4, h: 6, component: AutomixWidget },
+  { type: "recorder", label: tr("Multitrack Recorder"), group: "Audio", w: 4, h: 4, component: RecorderWidget },
+  { type: "readiness", label: tr("Sunday Readiness"), group: "General", w: 4, h: 4, component: ReadinessWidget },
   // Video & Switcher
-  { type: "obs", label: "OBS — Live & Scene", group: "Video", w: 4, h: 3, component: ObsWidget },
-  { type: "atem", label: "ATEM Switcher", group: "Video", w: 5, h: 5, component: AtemWidget },
-  { type: "atem-macros", label: "ATEM Macros", group: "Video", w: 4, h: 4, component: AtemMacrosWidget },
-  { type: "pro_macros", label: "ProPresenter Macros", group: "ProPresenter", w: 4, h: 4, component: ProMacrosWidget },
-  { type: "video_input", label: "Stage Feed (NDI)", group: "Video", w: 4, h: 4, component: VideoInputWidget },
+  { type: "obs", label: tr("OBS — Live & Scene"), group: "Video", w: 4, h: 3, component: ObsWidget },
+  { type: "atem", label: tr("ATEM Switcher"), group: "Video", w: 5, h: 5, component: AtemWidget },
+  { type: "atem-macros", label: tr("ATEM Macros"), group: "Video", w: 4, h: 4, component: AtemMacrosWidget },
+  { type: "pro_macros", label: tr("ProPresenter Macros"), group: "ProPresenter", w: 4, h: 4, component: ProMacrosWidget },
+  { type: "video_input", label: tr("Stage Feed (NDI)"), group: "Video", w: 4, h: 4, component: VideoInputWidget },
   { type: "church_online", label: "Church Online", group: "Video", w: 4, h: 4, component: ChurchOnlineWidget },
-  { type: "stream_monitor", label: "Stream Monitor (Resi)", group: "Video", w: 5, h: 5, component: StreamMonitorWidget },
-  { type: "walk_in_music", label: "Walk-in Music", group: "Audio", w: 4, h: 4, component: WalkInMusicWidget },
-  { type: "live_viewers", label: "Live Viewers (Online)", group: "ProPresenter", w: 3, h: 4, component: LiveViewersWidget },
-  { type: "switcher_cues", label: "Switcher Cues (What's Next)", group: "Video", w: 5, h: 5, component: SwitcherCuesWidget },
-  { type: "crew_qr", label: "Join QR (Crew Signup)", group: "General", w: 3, h: 3, component: CrewQrWidget },
+  { type: "stream_monitor", label: tr("Stream Monitor (Resi)"), group: "Video", w: 5, h: 5, component: StreamMonitorWidget },
+  { type: "walk_in_music", label: tr("Walk-in Music"), group: "Audio", w: 4, h: 4, component: WalkInMusicWidget },
+  { type: "live_viewers", label: tr("Live Viewers (Online)"), group: "ProPresenter", w: 3, h: 4, component: LiveViewersWidget },
+  { type: "switcher_cues", label: tr("Switcher Cues (What's Next)"), group: "Video", w: 5, h: 5, component: SwitcherCuesWidget },
+  { type: "crew_qr", label: tr("Join QR (Crew Signup)"), group: "General", w: 3, h: 3, component: CrewQrWidget },
   // Lighting
-  { type: "lx_go", label: "Lighting GO", group: "Lighting", w: 4, h: 3, component: LightingGoWidget },
-  { type: "lx_looks", label: "Lighting Looks", group: "Lighting", w: 4, h: 6, component: LightingLooksWidget },
-  { type: "lx_stage", label: "Stage Lights (Live)", group: "Lighting", w: 6, h: 5, component: LightingStageWidget },
-  { type: "lx_levels", label: "Lighting Levels", group: "Lighting", w: 4, h: 4, component: LightingLevelsWidget },
-  { type: "lx_room", label: "Blackout and House Lights", group: "Lighting", w: 3, h: 3, component: LightingRoomWidget },
-  { type: "lx_atmos", label: "Haze, Tempo and Effects", group: "Lighting", w: 3, h: 4, component: LightingAtmosWidget },
-  { type: "lx_service", label: "Lighting Through the Service", group: "Lighting", w: 8, h: 2, component: LightingServiceWidget },
-  { type: "lx_status", label: "Lighting Status", group: "Lighting", w: 3, h: 3, component: LightingStatusWidget },
-  { type: "vista", label: "Vista Lighting Desk", group: "Lighting", w: 5, h: 4, component: VistaWidget },
+  { type: "lx_go", label: tr("Lighting GO"), group: "Lighting", w: 4, h: 3, component: LightingGoWidget },
+  { type: "lx_looks", label: tr("Lighting Looks"), group: "Lighting", w: 4, h: 6, component: LightingLooksWidget },
+  { type: "lx_stage", label: tr("Stage Lights (Live)"), group: "Lighting", w: 6, h: 5, component: LightingStageWidget },
+  { type: "lx_levels", label: tr("Lighting Levels"), group: "Lighting", w: 4, h: 4, component: LightingLevelsWidget },
+  { type: "lx_room", label: tr("Blackout and House Lights"), group: "Lighting", w: 3, h: 3, component: LightingRoomWidget },
+  { type: "lx_atmos", label: tr("Haze, Tempo and Effects"), group: "Lighting", w: 3, h: 4, component: LightingAtmosWidget },
+  { type: "lx_service", label: tr("Lighting Through the Service"), group: "Lighting", w: 8, h: 2, component: LightingServiceWidget },
+  { type: "lx_status", label: tr("Lighting Status"), group: "Lighting", w: 3, h: 3, component: LightingStatusWidget },
+  { type: "vista", label: tr("Vista Lighting Desk"), group: "Lighting", w: 5, h: 4, component: VistaWidget },
   // General
-  { type: "clock", label: "Clock", group: "General", w: 4, h: 2, component: ClockWidget },
-  { type: "checklist", label: "Checklist", group: "General", w: 4, h: 5, component: ChecklistWidget },
+  { type: "clock", label: tr("Clock"), group: "General", w: 4, h: 2, component: ClockWidget },
+  { type: "checklist", label: tr("Checklist"), group: "General", w: 4, h: 5, component: ChecklistWidget },
 ];
 
 export const WIDGET_MAP: Record<string, WidgetDef> = Object.fromEntries(

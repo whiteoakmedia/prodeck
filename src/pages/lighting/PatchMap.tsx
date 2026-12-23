@@ -12,6 +12,7 @@ import type { FixtureProfile, PatchedFixture } from "../../lib/lighting/types";
 import { askConfirm } from "../../lib/dialogs";
 import { AddLights } from "./AddLights";
 import { MakeLight } from "./MakeLight";
+import { tr } from "../../lib/i18n";
 
 const COLS = 32;
 const ROWS = 512 / COLS;
@@ -93,8 +94,8 @@ export function PatchMap({ compact }: { compact?: boolean }) {
       setNote(why);
       return;
     }
-    L.repatch([{ id: f.id, universe, address: drag.at }], `moving ${f.name}`);
-    setNote(`${f.name} now starts at ${universe > 1 ? `universe ${universe}, ` : ""}${drag.at}. Set the light to match.`);
+    L.repatch([{ id: f.id, universe, address: drag.at }], tr`moving ${f.name}`);
+    setNote(tr`${f.name} now starts at ${universe > 1 ? tr`universe ${universe}, ` : ""}${drag.at}. Set the light to match.`);
   };
   const dragProblem = drag ? placeProblem(fixtures, sizeOf, drag.id, universe, drag.at) : null;
 
@@ -114,12 +115,12 @@ export function PatchMap({ compact }: { compact?: boolean }) {
   const tidy = async () => {
     const moves = tidyAddresses(fixtures, sizeOf, (f) => `${f.profileId}|${f.mode}`);
     if (!moves.length) {
-      setNote("The addresses are already tidy: no gaps and no overlaps.");
+      setNote(tr("The addresses are already tidy: no gaps and no overlaps."));
       return;
     }
-    if (!(await askConfirm(`Give ${moves.length === 1 ? "1 light" : `${moves.length} lights`} a new address? Each universe is packed from channel 1 in the order the lights already sit. Every light that moves has to be set to its new address by hand, so print the address sheet after.`, "Change addresses"))) return;
-    L.repatch(moves, "tidying the addresses");
-    setNote(`${moves.length === 1 ? "1 light has" : `${moves.length} lights have`} a new address. Save the address sheet and set each light to match.`);
+    if (!(await askConfirm(tr`Give ${moves.length === 1 ? tr("1 light") : tr`${moves.length} lights`} a new address? Each universe is packed from channel 1 in the order the lights already sit. Every light that moves has to be set to its new address by hand, so print the address sheet after.`, tr("Change addresses")))) return;
+    L.repatch(moves, tr("tidying the addresses"));
+    setNote(tr`${moves.length === 1 ? tr("1 light has") : tr`${moves.length} lights have`} a new address. Save the address sheet and set each light to match.`);
   };
 
   const saveSheet = () => {
@@ -141,24 +142,24 @@ export function PatchMap({ compact }: { compact?: boolean }) {
           <div>
             <div className="lx-h1">Patch</div>
             <div className="lx-muted">
-              {usedIn(fixtures, sizeOf, universe)} of 512 channels used in universe {universe}
-              {clash.length > 0 ? ` · ${clash.length === 1 ? "1 overlap" : `${clash.length} overlaps`}` : ""}
+              {usedIn(fixtures, sizeOf, universe)}{tr(" of 512 channels used in universe ")}{universe}
+              {clash.length > 0 ? ` · ${clash.length === 1 ? tr("1 overlap") : tr`${clash.length} overlaps`}` : ""}
             </div>
           </div>
           <div className="lx-actions">
             <button className="lx-btn" disabled={!fixtures.length} onClick={() => void tidy()}>
-              Tidy addresses
+              {tr("Tidy addresses")}
             </button>
             <button className="lx-btn" disabled={!fixtures.length} onClick={saveSheet}>
-              Save address sheet
+              {tr("Save address sheet")}
             </button>
           </div>
         </div>
-        <nav className="lx-seg lx-pm-unis" aria-label="Universe">
+        <nav className="lx-seg lx-pm-unis" aria-label={tr("Universe")}>
           {universes.map((u) => (
             <button key={u} className={u === universe ? "on" : ""} aria-pressed={u === universe} onClick={() => setUniverse(u)}>
-              Universe {u}
-              {clash.some((c) => c.universe === u) && <span className="lx-pm-bad" aria-label="has overlaps" />}
+              {tr("Universe ")}{u}
+              {clash.some((c) => c.universe === u) && <span className="lx-pm-bad" aria-label={tr("has overlaps")} />}
             </button>
           ))}
           {universes.length < 8 && (
@@ -169,7 +170,7 @@ export function PatchMap({ compact }: { compact?: boolean }) {
                 setUniverse(u);
               }}
             >
-              Add a universe
+              {tr("Add a universe")}
             </button>
           )}
         </nav>
@@ -180,7 +181,7 @@ export function PatchMap({ compact }: { compact?: boolean }) {
           onPointerUp={endDrag}
           onPointerCancel={() => setDrag(null)}
           role="grid"
-          aria-label={`Universe ${universe}, 512 channels`}
+          aria-label={tr`Universe ${universe}, 512 channels`}
         >
           {Array.from({ length: 512 }, (_, i) => {
             const ch = i + 1;
@@ -191,7 +192,7 @@ export function PatchMap({ compact }: { compact?: boolean }) {
                 className={`lx-pm-cell${taken ? " taken" : ""}${pick?.kind === "empty" && pick.universe === universe && pick.address === ch ? " on" : ""}`}
                 style={{ gridRow: Math.floor(i / COLS) + 1, gridColumn: (i % COLS) + 1 }}
                 tabIndex={taken ? -1 : 0}
-                aria-label={taken ? `Channel ${ch}, in use` : `Channel ${ch}, free. Add a light here`}
+                aria-label={taken ? tr`Channel ${ch}, in use` : tr`Channel ${ch}, free. Add a light here`}
                 onClick={() => !taken && setPick({ kind: "empty", universe, address: ch })}
               >
                 {ch % 8 === 1 || ch === 512 ? <span className="lx-pm-n">{ch}</span> : null}
@@ -207,14 +208,14 @@ export function PatchMap({ compact }: { compact?: boolean }) {
                 key={`${b.id}-${p.row}`}
                 className={`lx-pm-block${sel?.id === b.id ? " on" : ""}${bad ? " bad" : ""}${isDrag ? " ghosted" : ""}`}
                 style={{ gridRow: p.row + 1, gridColumn: `${p.col + 1} / span ${p.len}`, ["--c" as string]: colourOf(f) }}
-                title={`${f.name} · ${b.start} to ${b.end}`}
+                title={tr`${f.name} · ${b.start} to ${b.end}`}
                 onPointerDown={(e) => startDrag(e, f)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") setPick({ kind: "light", id: f.id });
                 }}
                 role="button"
                 tabIndex={p.first ? 0 : -1}
-                aria-label={`${f.name}, channels ${b.start} to ${b.end}${bad ? ", overlaps another light" : ""}`}
+                aria-label={tr`${f.name}, channels ${b.start} to ${b.end}${bad ? tr(", overlaps another light") : ""}`}
               >
                 {p.first && <span className="lx-pm-label">{f.name}</span>}
               </div>
@@ -231,26 +232,26 @@ export function PatchMap({ compact }: { compact?: boolean }) {
             })()}
         </div>
         {drag ? (
-          <span className={dragProblem ? "lx-err" : "lx-muted"}>{dragProblem ?? `Let go to start ${byId.get(drag.id)?.name} at ${drag.at}.`}</span>
+          <span className={dragProblem ? "lx-err" : "lx-muted"}>{dragProblem ?? tr`Let go to start ${byId.get(drag.id)?.name} at ${drag.at}.`}</span>
         ) : note ? (
           <div className="lx-notice">
             <span>{note}</span>
             <button className="lx-link" onClick={() => setNote("")}>
-              Done
+              {tr("Done")}
             </button>
           </div>
         ) : (
-          <span className="lx-muted">Drag a light to move it. Tap an empty channel to add a light there.</span>
+          <span className="lx-muted">{tr("Drag a light to move it. Tap an empty channel to add a light there.")}</span>
         )}
         {clash.length > 0 && (
           <ul className="lx-problems">
             {clash.slice(0, 6).map((c) => (
               <li key={`${c.universe}-${c.channel}`}>
-                {c.ids.map((id) => byId.get(id)?.name ?? id).join(" and ")} share channel {c.channel}
-                {c.universe > 1 ? ` in universe ${c.universe}` : ""}. Drag one of them, or use Tidy addresses.
+                {c.ids.map((id) => byId.get(id)?.name ?? id).join(" and ")}{tr(" share channel ")}{c.channel}
+                {c.universe > 1 ? tr` in universe ${c.universe}` : ""}{tr(". Drag one of them, or use Tidy addresses.")}
               </li>
             ))}
-            {clash.length > 6 && <li>And {clash.length - 6} more.</li>}
+            {clash.length > 6 && <li>{tr("And ")}{clash.length - 6}{tr(" more.")}</li>}
           </ul>
         )}
       </section>
@@ -258,9 +259,9 @@ export function PatchMap({ compact }: { compact?: boolean }) {
         {pick?.kind === "empty" && (
           <section className="lx-panel">
             <span className="lx-cap">
-              Add at {pick.universe > 1 ? `universe ${pick.universe}, ` : ""}channel {pick.address}
+              {tr("Add at ")}{pick.universe > 1 ? tr`universe ${pick.universe}, ` : ""}{tr("channel ")}{pick.address}
             </span>
-            <span className="lx-muted">{freeRun(fixtures, sizeOf, pick.universe, pick.address)} free channels from here.</span>
+            <span className="lx-muted">{freeRun(fixtures, sizeOf, pick.universe, pick.address)}{tr(" free channels from here.")}</span>
             <AddLights
               key={`${pick.universe}.${pick.address}`}
               at={{ universe: pick.universe, address: pick.address }}
@@ -274,7 +275,7 @@ export function PatchMap({ compact }: { compact?: boolean }) {
         )}
         {sel && <LightPanel key={sel.id} f={sel} onClose={() => setPick(null)} onNote={setNote} />}
         {!pick && !compact && <TypesPanel />}
-        {!pick && compact && <p className="lx-muted lx-pm-hint">Tap a light to rename it, move it, change its mode or flash it to find it.</p>}
+        {!pick && compact && <p className="lx-muted lx-pm-hint">{tr("Tap a light to rename it, move it, change its mode or flash it to find it.")}</p>}
       </aside>
     </div>
   );
@@ -310,7 +311,7 @@ function LightPanel({ f, onClose, onNote }: { f: PatchedFixture; onClose: () => 
     const end = f.address + m.channels.length - 1;
     const hit = L.show.fixtures.find((o) => o.id !== f.id && (o.universe || 1) === (f.universe || 1) && o.address <= end && o.address + sizeOf(o) - 1 >= f.address);
     L.adoptProfile([f.id], p, mode);
-    onNote(hit || end > 512 ? `${f.name} now takes ${m.channels.length} channels and ${end > 512 ? "runs past 512" : `overlaps ${hit!.name}`}. Move one of them.` : `${f.name} is in ${mode} now. Set the light's menu to match.`);
+    onNote(hit || end > 512 ? tr`${f.name} now takes ${m.channels.length} channels and ${end > 512 ? tr("runs past 512") : tr`overlaps ${hit!.name}`}. Move one of them.` : tr`${f.name} is in ${mode} now. Set the light's menu to match.`);
   };
 
   if (retype) return (
@@ -329,25 +330,25 @@ function LightPanel({ f, onClose, onNote }: { f: PatchedFixture; onClose: () => 
   return (
     <section className="lx-panel lx-pm-light">
       <div className="lx-row">
-        <span className="lx-cap">Light</span>
-        <button className="lx-x small" aria-label="Close" onClick={onClose}>
+        <span className="lx-cap">{tr("Light", "lighting")}</span>
+        <button className="lx-x small" aria-label={tr("Close")} onClick={onClose}>
           ×
         </button>
       </div>
       <label className="lx-add-field">
-        <span className="lx-cap">Name</span>
+        <span className="lx-cap">{tr("Name")}</span>
         <input className="lx-input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== f.name && L.renameLight(f.id, name)} />
       </label>
       <span className="lx-muted">
-        {p ? `${p.maker} ${p.model}` : f.profileId} · {size} {size === 1 ? "channel" : "channels"}
+        {p ? `${p.maker} ${p.model}` : f.profileId} · {size} {size === 1 ? tr("channel") : tr("channels")}
       </span>
       {p && p.modes.length > 1 && (
         <label className="lx-add-field">
-          <span className="lx-cap">Mode, as set on the light</span>
+          <span className="lx-cap">{tr("Mode, as set on the light")}</span>
           <select className="lx-select" value={f.mode} onChange={(e) => setMode(e.target.value)}>
             {p.modes.map((m) => (
               <option key={m.name} value={m.name}>
-                {m.name} · {m.channels.length} {m.channels.length === 1 ? "channel" : "channels"}
+                {m.name} · {m.channels.length} {m.channels.length === 1 ? tr("channel") : tr("channels")}
               </option>
             ))}
           </select>
@@ -355,11 +356,11 @@ function LightPanel({ f, onClose, onNote }: { f: PatchedFixture; onClose: () => 
       )}
       <div className="lx-add-grid">
         <label className="lx-add-field">
-          <span className="lx-cap">Universe</span>
+          <span className="lx-cap">{tr("Universe")}</span>
           <input className="lx-input" type="number" min={1} max={8} value={uni} onChange={(e) => setUni(Math.max(1, Math.min(8, Number(e.target.value) || 1)))} />
         </label>
         <label className="lx-add-field">
-          <span className="lx-cap">Address</span>
+          <span className="lx-cap">{tr("Address")}</span>
           <input className="lx-input" type="number" min={1} max={512} value={addr} onChange={(e) => setAddr(Math.max(1, Math.min(512, Number(e.target.value) || 1)))} />
         </label>
       </div>
@@ -370,16 +371,16 @@ function LightPanel({ f, onClose, onNote }: { f: PatchedFixture; onClose: () => 
             className="lx-btn primary"
             disabled={!!why}
             onClick={() => {
-              L.repatch([{ id: f.id, universe: uni, address: addr }], `moving ${f.name}`);
-              onNote(`${f.name} now starts at ${uni > 1 ? `universe ${uni}, ` : ""}${addr}. Set the light to match.`);
+              L.repatch([{ id: f.id, universe: uni, address: addr }], tr`moving ${f.name}`);
+              onNote(tr`${f.name} now starts at ${uni > 1 ? tr`universe ${uni}, ` : ""}${addr}. Set the light to match.`);
             }}
           >
-            Move to {addr}
+            {tr("Move to ")}{addr}
           </button>
         </>
       )}
       <span className="lx-muted">
-        DIP switches for {f.address}: {dipSwitches(f.address).map((on, i) => (on ? i + 1 : null)).filter(Boolean).join(", ") || "none"} on.
+        {tr("DIP switches for ")}{f.address}: {dipSwitches(f.address).map((on, i) => (on ? i + 1 : null)).filter(Boolean).join(", ") || tr("none")}{tr(" on.")}
       </span>
       <div className="lx-row lx-wrap">
         <button
@@ -390,20 +391,20 @@ function LightPanel({ f, onClose, onNote }: { f: PatchedFixture; onClose: () => 
             setFlashing(!flashing);
           }}
         >
-          {flashing ? "Stop" : "Turn it on to find it"}
+          {flashing ? tr("Stop") : tr("Turn it on to find it")}
         </button>
         <button className="lx-btn" onClick={() => setRetype(true)}>
-          Different light type
+          {tr("Different light type")}
         </button>
         <button
           className="lx-link danger"
           onClick={async () => {
-            if (!(await askConfirm(`Remove ${f.name} from the rig? Undo brings it back.`, "Remove"))) return;
+            if (!(await askConfirm(tr`Remove ${f.name} from the rig? Undo brings it back.`, tr("Remove")))) return;
             L.removeLights([f.id]);
             onClose();
           }}
         >
-          Remove
+          {tr("Remove")}
         </button>
       </div>
     </section>
@@ -436,7 +437,7 @@ function TypesPanel() {
           onMade={(p) => {
             const mode = p.modes.find((m) => !editing.profile.modes.some((o) => o.name === m.name))?.name ?? editing.mode;
             L.adoptProfile(editing.ids, p, mode);
-            setDone(`${p.model} saved. ${editing.ids.length === 1 ? "Its light follows" : `All ${editing.ids.length} of its lights follow`} the change.`);
+            setDone(tr`${p.model} saved. ${editing.ids.length === 1 ? tr("Its light follows") : tr`All ${editing.ids.length} of its lights follow`} the change.`);
             setEditing(null);
           }}
         />
@@ -449,7 +450,7 @@ function TypesPanel() {
           onCancel={() => setMaking(false)}
           onMade={(p) => {
             L.addProfile(p);
-            setDone(`${p.model} is ready. Tap an empty channel on the map to add one.`);
+            setDone(tr`${p.model} is ready. Tap an empty channel on the map to add one.`);
             setMaking(false);
           }}
         />
@@ -457,8 +458,8 @@ function TypesPanel() {
     );
   return (
     <section className="lx-panel lx-pm-types">
-      <span className="lx-cap">Light types</span>
-      <span className="lx-muted">Open a type to match its channels to the manual. Your changes stay with this church and every light of that type follows.</span>
+      <span className="lx-cap">{tr("Light types")}</span>
+      <span className="lx-muted">{tr("Open a type to match its channels to the manual. Your changes stay with this church and every light of that type follows.")}</span>
       {done && <span className="lx-muted lx-strong">{done}</span>}
       <ul className="lx-pm-typelist">
         {types.map((t) => {
@@ -469,13 +470,13 @@ function TypesPanel() {
               <span className="lx-type-text">
                 <span className="lx-strong">{t.profile?.model ?? t.profileId}</span>
                 <span className="lx-muted">
-                  {t.mode} · {t.channels} ch · {t.ids.length} {t.ids.length === 1 ? "light" : "lights"}
-                  {!t.profile ? " · not known yet" : builtIn ? "" : changed === "Changed in ProDeck" ? " · changed here" : changed === "Made in ProDeck" ? " · made here" : ""}
+                  {t.mode} · {t.channels}{tr(" ch · ")}{t.ids.length} {t.ids.length === 1 ? tr("light") : tr("lights")}
+                  {!t.profile ? tr(" · not known yet") : builtIn ? "" : changed === "Changed in ProDeck" ? tr(" · changed here") : changed === "Made in ProDeck" ? tr(" · made here") : ""}
                 </span>
               </span>
               {t.profile && (
                 <button className="lx-link" onClick={() => setEditing({ profile: t.profile!, mode: t.mode, ids: t.ids })}>
-                  Channels
+                  {tr("Channels")}
                 </button>
               )}
             </li>
@@ -483,7 +484,7 @@ function TypesPanel() {
         })}
       </ul>
       <button className="lx-btn" onClick={() => setMaking(true)}>
-        Make a new light type
+        {tr("Make a new light type")}
       </button>
     </section>
   );

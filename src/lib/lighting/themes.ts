@@ -7,6 +7,7 @@
 
 import type { FixtureValues } from "./dmx";
 import type { Look } from "./show";
+import { tr } from "../i18n";
 
 export type RGB = { r: number; g: number; b: number };
 
@@ -18,13 +19,13 @@ export interface Theme {
 }
 
 export const SEASONS: Theme[] = [
-  { id: "christmas", name: "Christmas", colours: [{ r: 200, g: 16, b: 32 }, { r: 255, g: 176, b: 50 }, { r: 20, g: 140, b: 60 }] },
-  { id: "advent", name: "Advent", colours: [{ r: 110, g: 40, b: 210 }, { r: 30, g: 60, b: 220 }] },
-  { id: "lent", name: "Lent", colours: [{ r: 120, g: 40, b: 170 }, { r: 60, g: 20, b: 120 }] },
-  { id: "easter", name: "Easter", colours: [{ r: 255, g: 200, b: 90 }, { r: 255, g: 150, b: 40 }, { r: 180, g: 120, b: 255 }] },
-  { id: "pentecost", name: "Pentecost", colours: [{ r: 255, g: 30, b: 10 }, { r: 255, g: 120, b: 0 }] },
-  { id: "ocean", name: "Ocean", colours: [{ r: 20, g: 80, b: 255 }, { r: 0, g: 200, b: 190 }] },
-  { id: "sunrise", name: "Sunrise", colours: [{ r: 255, g: 110, b: 20 }, { r: 255, g: 60, b: 140 }] },
+  { id: "christmas", name: tr("Christmas"), colours: [{ r: 200, g: 16, b: 32 }, { r: 255, g: 176, b: 50 }, { r: 20, g: 140, b: 60 }] },
+  { id: "advent", name: tr("Advent"), colours: [{ r: 110, g: 40, b: 210 }, { r: 30, g: 60, b: 220 }] },
+  { id: "lent", name: tr("Lent"), colours: [{ r: 120, g: 40, b: 170 }, { r: 60, g: 20, b: 120 }] },
+  { id: "easter", name: tr("Easter"), colours: [{ r: 255, g: 200, b: 90 }, { r: 255, g: 150, b: 40 }, { r: 180, g: 120, b: 255 }] },
+  { id: "pentecost", name: tr("Pentecost"), colours: [{ r: 255, g: 30, b: 10 }, { r: 255, g: 120, b: 0 }] },
+  { id: "ocean", name: tr("Ocean"), colours: [{ r: 20, g: 80, b: 255 }, { r: 0, g: 200, b: 190 }] },
+  { id: "sunrise", name: tr("Sunrise"), colours: [{ r: 255, g: 110, b: 20 }, { r: 255, g: 60, b: 140 }] },
 ];
 
 const hueOf = ({ r, g, b }: RGB): number => {
@@ -79,7 +80,7 @@ export function recolourLook(look: Look, theme: Theme, isFront: (id: string) => 
 /** Plain words for the plan drafter: "deep red (#c81020) and gold (#ffb032)". */
 export function describeTheme(t: Theme): string {
   const names = t.colours.map((c) => `${nameOf(c)} (${hexOf(c)})`);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
+  return names.length > 1 ? tr`${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
 }
 
 const NAMES: [number, string][] = [

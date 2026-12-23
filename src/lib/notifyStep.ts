@@ -3,6 +3,7 @@
 // More and nothing ever asked. Each state says exactly what to do next.
 
 import type { PushStatus } from "./pushClient";
+import { tr } from "./i18n";
 
 export type NotifyAction = "enable" | "install" | "secure" | "none";
 
@@ -22,8 +23,8 @@ export interface NotifyStep {
  *  Haptics setting, which nothing in the app can change (first real page
  *  test, 2026-11-09: a page on silent was completely still). */
 export const HAPTICS_TIP: NotifyStep = {
-  title: "Feel pages on silent",
-  body: "On silent, an iPhone only buzzes for a page if Haptics is set to Always Play. Open Settings, tap Sounds & Haptics, then Haptics, and choose Always Play.",
+  title: tr("Feel pages on silent"),
+  body: tr("On silent, an iPhone only buzzes for a page if Haptics is set to Always Play. Open Settings, tap Sounds & Haptics, then Haptics, and choose Always Play."),
   action: "none",
   tip: true,
 };
@@ -52,47 +53,47 @@ export function notifyStep(
   switch (status) {
     case "off":
       return {
-        title: "Last step: turn on page notifications",
-        body: "Then a page from the booth buzzes your phone even when ProDeck is closed.",
+        title: tr("Last step: turn on page notifications"),
+        body: tr("Then a page from the booth buzzes your phone even when ProDeck is closed."),
         action: "enable",
-        button: "Turn on notifications",
+        button: tr("Turn on notifications"),
       };
     case "needs-install":
       return {
-        title: "Add ProDeck to your Home Screen",
-        body: "iPhones only deliver pages to ProDeck on the Home Screen: tap Share, then Add to Home Screen, then open ProDeck from there.",
+        title: tr("Add ProDeck to your Home Screen"),
+        body: tr("iPhones only deliver pages to ProDeck on the Home Screen: tap Share, then Add to Home Screen, then open ProDeck from there."),
         action: "install",
-        button: "Show me how",
+        button: tr("Show me how"),
       };
     case "denied":
       // In the ProDeck Crew app the app checks again: the page can't.
       if (o.app)
         return {
-          title: "Notifications are blocked",
+          title: tr("Notifications are blocked"),
           body: o.ios
-            ? "Open the iPhone's Settings, tap Notifications, then ProDeck Crew, and turn on Allow Notifications. Then come back and tap Check again."
-            : "Open your phone's Settings, find ProDeck Crew under Notifications, and allow them. Then come back and tap Check again.",
+            ? tr("Open the iPhone's Settings, tap Notifications, then ProDeck Crew, and turn on Allow Notifications. Then come back and tap Check again.")
+            : tr("Open your phone's Settings, find ProDeck Crew under Notifications, and allow them. Then come back and tap Check again."),
           action: "enable",
-          button: "Check again",
+          button: tr("Check again"),
         };
       return {
-        title: "Notifications are blocked",
+        title: tr("Notifications are blocked"),
         body: o.ios
-          ? "Open the iPhone's Settings, tap Notifications, then ProDeck, and turn on Allow Notifications. Then come back here."
-          : "Open your phone's Settings, find ProDeck (or Chrome) under Notifications, and allow them. Then come back here.",
+          ? tr("Open the iPhone's Settings, tap Notifications, then ProDeck, and turn on Allow Notifications. Then come back here.")
+          : tr("Open your phone's Settings, find ProDeck (or Chrome) under Notifications, and allow them. Then come back here."),
         action: "none",
       };
     case "insecure":
       return o.secureUrl
         ? {
-            title: "Pages can't reach this phone from this address",
-            body: "Notifications only work on the booth's secure address. Open it there, sign in with the same name and PIN, and add that one to your Home Screen.",
+            title: tr("Pages can't reach this phone from this address"),
+            body: tr("Notifications only work on the booth's secure address. Open it there, sign in with the same name and PIN, and add that one to your Home Screen."),
             action: "secure",
-            button: "Open the secure address",
+            button: tr("Open the secure address"),
           }
         : {
-            title: "Pages can't reach this phone from this address",
-            body: "Notifications only work on a secure (https) address. Ask at the booth for it.",
+            title: tr("Pages can't reach this phone from this address"),
+            body: tr("Notifications only work on a secure (https) address. Ask at the booth for it."),
             action: "none",
           };
   }

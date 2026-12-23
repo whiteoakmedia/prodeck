@@ -3,8 +3,9 @@ import { IS_WEB } from "../../lib/tauri";
 import { WIZARD_EVENT, type WizardKind } from "../../lib/wizards";
 import { AutomixWizard } from "./AutomixWizard";
 import { RecordingWizard } from "./RecordingWizard";
+import { tr } from "../../lib/i18n";
 
-const TITLE: Record<WizardKind, string> = { recording: "recording setup", automix: "Automix setup" };
+const TITLE: Record<WizardKind, string> = { recording: tr("recording setup"), automix: tr("Automix setup") };
 
 /** Mounted once in App: opens whichever wizard requestWizard() asks for.
  *  A wizard can step aside to let someone fix something on another page;
@@ -31,7 +32,7 @@ export function SetupWizards() {
       <div hidden={away}>{open === "recording" ? <RecordingWizard onClose={close} /> : <AutomixWizard onClose={close} onAway={stepAside} />}</div>
       {away && (
         <button className="btn primary wz-resume" onClick={() => setAway(false)}>
-          Continue {TITLE[open]}
+          {tr("Continue ")}{TITLE[open]}
         </button>
       )}
     </>

@@ -21,6 +21,7 @@ import {
   type Dashboard as Dash,
   type DashboardTemplate,
 } from "../lib/dashboards";
+import { tr } from "../lib/i18n";
 
 const Grid = WidthProvider(GridLayout);
 
@@ -270,7 +271,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
   }
 
   function newDashboard() {
-    const d: Dash = { id: newId(), name: `Dashboard ${dashboards.length + 1}`, widgets: [] };
+    const d: Dash = { id: newId(), name: tr`Dashboard ${dashboards.length + 1}`, widgets: [] };
     setDashboards((ds) => [...ds, d]);
     setActiveId(d.id);
     setEditing(true);
@@ -288,7 +289,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
   }
 
   async function renameDashboard() {
-    const name = await askText("Dashboard name", active.name);
+    const name = await askText(tr("Dashboard name"), active.name);
     if (name?.trim()) patchActive((d) => ({ ...d, name: name.trim() }));
   }
 
@@ -296,7 +297,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
     if (dashboards.length <= 1) return;
     // One mis-click sits right next to Rename — destroying a whole layout
     // (persisted 400ms later, no undo) deserves a confirm.
-    if (!(await askConfirm(`Delete dashboard "${active.name}"?`, "Delete"))) return;
+    if (!(await askConfirm(tr`Delete dashboard "${active.name}"?`, tr("Delete")))) return;
     const remaining = dashboards.filter((d) => d.id !== active.id);
     setDashboards(remaining);
     setActiveId(remaining[0].id);
@@ -306,7 +307,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
     return (
       <div className="page">
         <header className="page-head">
-          <h1>Dashboard</h1>
+          <h1>{tr("Dashboard")}</h1>
         </header>
       </div>
     );
@@ -338,13 +339,13 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
       {!connected && (
         <div className="banner dash-banner">
           {IS_WEB
-            ? "Not connected to ProPresenter — live widgets are idle. Connecting happens on the booth Mac itself."
+            ? tr("Not connected to ProPresenter — live widgets are idle. Connecting happens on the booth Mac itself.")
             : reconnectFailed
-              ? `Couldn't reach ProPresenter at ${settings?.pp_host ?? "the saved address"} — check it's open, then reconnect here.`
-              : "Not connected to ProPresenter — live widgets are idle."}
+              ? tr`Couldn't reach ProPresenter at ${settings?.pp_host ?? tr("the saved address")} — check it's open, then reconnect here.`
+              : tr("Not connected to ProPresenter — live widgets are idle.")}
           {!IS_WEB && (
             <button className="btn small" disabled={reconnecting} onClick={tryReconnect}>
-              {reconnecting ? "Connecting…" : "Connect"}
+              {reconnecting ? tr("Connecting…") : tr("Connect")}
             </button>
           )}
         </div>
@@ -352,8 +353,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
 
       {loadError && (
         <div className="banner dash-banner">
-          Your dashboards couldn't be read, so nothing has been loaded or saved —
-          this is deliberate, to avoid replacing them with blank ones.{" "}
+          {tr("Your dashboards couldn't be read, so nothing has been loaded or saved — this is deliberate, to avoid replacing them with blank ones.")}{" "}
           {loadError}
         </div>
       )}
@@ -361,10 +361,10 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
       {saveError && (
         <div className="banner dash-banner">
           {/needs admin access/i.test(saveError)
-            ? "This screen is signed in with the crew password, so its changes can't be saved. Edit dashboards on the booth computer or a browser signed in as admin."
-            : `Couldn't save this dashboard — ${saveError}`}
+            ? tr("This screen is signed in with the crew password, so its changes can't be saved. Edit dashboards on the booth computer or a browser signed in as admin.")
+            : tr`Couldn't save this dashboard — ${saveError}`}
           <button className="btn small" onClick={() => setSaveError("")}>
-            Dismiss
+            {tr("Dismiss")}
           </button>
         </div>
       )}
@@ -374,7 +374,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
           <input
             className="input wpick-search"
             autoFocus
-            placeholder="Search widgets, like slides, mic or countdown"
+            placeholder={tr("Search widgets, like slides, mic or countdown")}
             value={pickQuery}
             onChange={(e) => setPickQuery(e.target.value)}
           />
@@ -394,7 +394,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                     <span className="wpick-name">{w.label}</span>
                     {WIDGET_BLURBS[w.type] && <span className="wpick-blurb">{WIDGET_BLURBS[w.type]}</span>}
                   </span>
-                  <span className="wpick-size" title="Starting size, in grid squares">
+                  <span className="wpick-size" title={tr("Starting size, in grid squares")}>
                     {w.w}×{w.h}
                   </span>
                 </button>
@@ -406,7 +406,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                     if (items.length === 0) return null;
                     return (
                       <div key={group} className="wpick-group">
-                        <div className="wpick-gh">{group}</div>
+                        <div className="wpick-gh">{tr(group)}</div>
                         <div className="wpick-grid">{items.map(item)}</div>
                       </div>
                     );
@@ -414,7 +414,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                   {others.length > 0 && (
                     <details className="wpick-group wpick-more">
                       <summary className="wpick-gh">
-                        {others.length} more {others.length === 1 ? "tile" : "tiles"} for gear you didn't tick
+                        {others.length}{tr(" more ")}{others.length === 1 ? tr("tile") : tr("tiles")}{tr(" for gear you didn't tick")}
                       </summary>
                       <div className="wpick-grid">{others.map(item)}</div>
                     </details>
@@ -429,13 +429,13 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
       {active.widgets.length === 0 ? (
         <div className="dash-empty">
           <Icon name="dashboard" size={34} />
-          <h2>This dashboard is empty</h2>
+          <h2>{tr("This dashboard is empty")}</h2>
           <p className="muted">
-            Turn on <strong>Edit</strong> and add widgets to build your layout.
+            {tr("Turn on ")}<strong>{tr("Edit")}</strong>{tr(" and add widgets to build your layout.")}
           </p>
           {!editing && canEdit && (
             <button className="btn primary" onClick={() => { setEditing(true); setAdding(true); }}>
-              Start building
+              {tr("Start building")}
             </button>
           )}
         </div>
@@ -447,7 +447,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
               return (
                 <div key={w.id} className="widget">
                   <div className="widget-body widget-empty">
-                    Unknown widget: {w.type}
+                    {tr("Unknown widget: ")}{w.type}
                   </div>
                 </div>
               );
@@ -497,7 +497,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
               return (
                 <div key={w.id} className="widget">
                   <div className="widget-bar widget-drag">
-                    <span className="widget-title">Unknown widget</span>
+                    <span className="widget-title">{tr("Unknown widget")}</span>
                     {editing && (
                       <button
                         className="widget-remove"
@@ -509,8 +509,7 @@ export function Dashboard({ onNavigate }: { onNavigate: (p: any) => void }) {
                     )}
                   </div>
                   <div className="widget-body widget-empty">
-                    This layout uses a widget this version doesn't have
-                    ("{w.type}"). Edit the dashboard to remove it.
+                    {tr("This layout uses a widget this version doesn't have (\"")}{w.type}{tr("\"). Edit the dashboard to remove it.")}
                   </div>
                 </div>
               );

@@ -11,6 +11,7 @@ import { usePco } from "./pcoStore";
 import { IS_WEB, loadTracking, saveTracking } from "./lib/tauri";
 import { toDbfs } from "./lib/audioMeter";
 import { dayKey, slotAt } from "./lib/serviceWindow";
+import { tr } from "./lib/i18n";
 
 interface ItemStat {
   title: string;
@@ -363,7 +364,7 @@ export function TrackingProvider({ children }: { children: ReactNode }) {
       timeId: rehearsal ? "practice" : serviceTimeId,
       planTitle: metaRef.current.title,
       planDate: metaRef.current.date,
-      timeName: rehearsal ? "Practice" : serviceTimes.find((t) => t.id === serviceTimeId)?.name ?? metaRef.current.timeName,
+      timeName: rehearsal ? tr("Practice") : serviceTimes.find((t) => t.id === serviceTimeId)?.name ?? metaRef.current.timeName,
       rehearsal,
       savedAt: now,
       startedAt: prevMeta?.startedAt ?? now,
@@ -389,7 +390,7 @@ export function TrackingProvider({ children }: { children: ReactNode }) {
         }
       } else {
         planData[liveItemId] = {
-          title: it?.title ?? "Item",
+          title: it?.title ?? tr("Item"),
           type: it?.type ?? "item",
           planned: it?.length ?? 0,
           actual: 0,

@@ -3,6 +3,7 @@ import { IS_WEB, pcoGet, multitrackMarker, multitrackReveal, multitrackStart, mu
 import { useProDeck } from "./store";
 import { usePco } from "./pcoStore";
 import { decide, plansFromJson, sameLocalDay, serviceLabel, type AutoState } from "./lib/recorderAuto";
+import { tr } from "./lib/i18n";
 
 // The multitrack recorder, booth side (the recording itself is Rust:
 // src-tauri/src/multitrack.rs). Starts and stops with the service when
@@ -36,8 +37,8 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   const retryAt = useRef(0);
   const liveRef = useRef<string | null>(null);
   liveRef.current = liveItemId;
-  const [label, setLabel] = useState("Recording");
-  const labelRef = useRef("Recording");
+  const [label, setLabel] = useState(tr("Recording"));
+  const labelRef = useRef(tr("Recording"));
   labelRef.current = label;
   const autoOn = useRef(false);
   autoOn.current = !!settings?.multitrack_auto;
@@ -79,13 +80,13 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     const g = on("follow:beat", () => (clockAt.current = Date.now()));
     const d = on("follow:mstart", () => {
       clockAt.current = Date.now();
-      mark(`▶ ${songRef.current || "Playback started"}`);
+      mark(`▶ ${songRef.current || tr("Playback started")}`);
     });
-    const e = on("follow:mstop", () => mark("■ Playback stopped"));
+    const e = on("follow:mstop", () => mark(tr("■ Playback stopped")));
     const f = on<{ text: string }>("follow:cue", (c) => {
       if (!c?.text) return;
       clockAt.current = Date.now();
-      mark(`Guide: ${c.text.trim()}`);
+      mark(tr`Guide: ${c.text.trim()}`);
     });
     return () => {
       [a, b, c, d, e, f, g].forEach((u) => u.then((x) => x()));
@@ -96,7 +97,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
   // A marker at every plan item.
   useEffect(() => {
     const it = items.find((i) => i.id === liveItemId);
-    if (it) mark(`${it.type === "song" ? "Song" : "Item"}: ${it.title}`);
+    if (it) mark(`${it.type === "song" ? tr("Song") : tr("Item")}: ${it.title}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveItemId]);
 
@@ -131,7 +132,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
           /* PCO offline — keep looking, then fall back */
         }
       }
-      if (!dead) setLabel(sel ? `${serviceLabel(stName(selectedServiceTypeId), sel.title, sel.date)} (rehearsal)` : "Recording");
+      if (!dead) setLabel(sel ? tr`${serviceLabel(stName(selectedServiceTypeId), sel.title, sel.date)} (rehearsal)` : tr("Recording"));
     };
     resolve();
     const iv = setInterval(resolve, 15 * 60_000);
@@ -149,7 +150,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
       setRecording(true);
       setError(r.note ?? "");
       const it = items.find((i) => i.id === liveRef.current);
-      if (it) multitrackMarker(`${it.type === "song" ? "Song" : "Item"}: ${it.title}`).catch(() => {});
+      if (it) multitrackMarker(`${it.type === "song" ? tr("Song") : tr("Item")}: ${it.title}`).catch(() => {});
     } catch (e) {
       setError(String(e));
       // Not recording after all. An automatic start tries again in 15 s: at
@@ -196,7 +197,7 @@ export function RecorderProvider({ children }: { children: ReactNode }) {
     start: () => doStart(false),
     stop: () => doStop(true),
     marker: async (text?: string) => {
-      await multitrackMarker(text?.trim() || "Marker").catch((e) => setError(String(e)));
+      await multitrackMarker(text?.trim() || tr("Marker")).catch((e) => setError(String(e)));
     },
     reveal: () => multitrackReveal().catch((e) => setError(String(e))),
   };

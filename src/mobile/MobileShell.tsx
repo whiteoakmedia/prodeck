@@ -46,6 +46,8 @@ import { useProDeck } from "../store";
 import { disablePush, enablePush, pushState, type PushStatus } from "../lib/pushClient";
 import { listenSnapshot, onListen, stopListen } from "../lib/listen";
 import { onTrack, seekTrack, skipTrack, stopTrack, toggleTrack, trackSnapshot } from "../lib/trackPlayer";
+import { tr } from "../lib/i18n";
+import { LanguageSelect } from "../components/LanguageSelect";
 
 // ProDeck Crew — the phone shell (design/mobile). Renders instead of the
 // desktop Shell on phone-width web clients. v1 ships the frame + working
@@ -314,39 +316,39 @@ export function MobileShell() {
         {tab === "more" && (split || !moreDetail) && (
           <div className={split ? "crew-split" : "crew-split-off"}>
           <div className="crew-page crew-more">
-            <h1 className="crew-title">More</h1>
+            <h1 className="crew-title">{tr("More")}</h1>
 
             <div className="more-profile">
               <span className="more-avatar" aria-hidden>
                 {initials(chat.name)}
               </span>
               <div className="more-profile-text">
-                <div className="more-profile-name">{chat.name || "This phone"}</div>
-                {IS_WEB && <div className="mono more-profile-tier">{isAdmin ? "Admin" : "Crew member"}</div>}
+                <div className="more-profile-name">{chat.name || tr("This phone")}</div>
+                {IS_WEB && <div className="mono more-profile-tier">{isAdmin ? tr("Admin") : tr("Crew member")}</div>}
               </div>
             </div>
 
-            <MoreGroup label="Tools">
-              {commsOn && <MoreRow icon={<IconComms />} title="Comms" sub="Talk to the crew" active={split && comms} onClick={() => open("comms")} />}
+            <MoreGroup label={tr("Tools")}>
+              {commsOn && <MoreRow icon={<IconComms />} title={tr("Comms")} sub={tr("Talk to the crew")} active={split && comms} onClick={() => open("comms")} />}
               <TallyRow onStart={() => tallyOn(true)} />
-              <MoreRow icon={<IconNoSound />} title="No sound?" sub="Find the fault, step by step" active={split && walk} onClick={() => open("walk")} />
+              <MoreRow icon={<IconNoSound />} title={tr("No sound?")} sub={tr("Find the fault, step by step")} active={split && walk} onClick={() => open("walk")} />
               {(isAdmin || can("manage")) && (
-                <MoreRow icon={<IconPeople />} title="Leader board" sub="Who's here, who needs help" active={split && leader} onClick={() => open("leader")} />
+                <MoreRow icon={<IconPeople />} title={tr("Leader board")} sub={tr("Who's here, who needs help")} active={split && leader} onClick={() => open("leader")} />
               )}
             </MoreGroup>
 
-            <MoreGroup label="Notifications">
+            <MoreGroup label={tr("Notifications")}>
               <PushRow />
               <MoreRow
                 icon={<IconChime />}
-                title="Message sounds"
-                sub="While the app is open. Pages always ring."
+                title={tr("Message sounds")}
+                sub={tr("While the app is open. Pages always ring.")}
                 trailing={
                   <button
                     className={`crew-toggle ${chat.sound ? "on" : ""}`}
                     role="switch"
                     aria-checked={chat.sound}
-                    aria-label="Message sounds"
+                    aria-label={tr("Message sounds")}
                     onClick={() => chat.setSound(!chat.sound)}
                   >
                     <span className="crew-toggle-knob" />
@@ -355,20 +357,24 @@ export function MobileShell() {
               />
             </MoreGroup>
 
-            <MoreGroup label="Account">
-              {IN_CREW_APP && <MoreRow icon={<IconSwitch />} title="Switch church" onClick={() => (location.href = crewAppHome())} />}
+            <MoreGroup label={tr("Language")}>
+              <MoreRow icon={<IconScreen />} title={tr("Language")} sub={tr("On this phone")} trailing={<LanguageSelect />} />
+            </MoreGroup>
+
+            <MoreGroup label={tr("Account")}>
+              {IN_CREW_APP && <MoreRow icon={<IconSwitch />} title={tr("Switch church")} onClick={() => (location.href = crewAppHome())} />}
               {IS_WEB && wideScreen() && (
-                <MoreRow icon={<IconScreen />} title="Full view" sub="Every page and dashboard" onClick={() => switchLayout("full")} />
+                <MoreRow icon={<IconScreen />} title={tr("Full view")} sub={tr("Every page and dashboard")} onClick={() => switchLayout("full")} />
               )}
-              {chat.auth === "in" && <MoreRow icon={<IconLock />} title="Lock" sub="Ask for my PIN again" onClick={chat.signOut} />}
+              {chat.auth === "in" && <MoreRow icon={<IconLock />} title={tr("Lock")} sub={tr("Ask for my PIN again")} onClick={chat.signOut} />}
               {IS_WEB && (
                 // Without this a phone is stuck on whichever tier it first
                 // signed in as: "Lock" only clears the crew session, so you'd
                 // get the PIN screen back and never the access-password screen.
                 <MoreRow
                   icon={<IconSignOut />}
-                  title="Sign out"
-                  sub="Forget this phone"
+                  title={tr("Sign out")}
+                  sub={tr("Forget this phone")}
                   onClick={() => {
                     chat.forgetDevice();
                     clearWebToken();
@@ -391,14 +397,14 @@ export function MobileShell() {
             {IS_WEB && (
               <p className="more-foot">
                 {isAdmin
-                  ? "You can send pages from Chat."
-                  : "Members can chat, check in and confirm pages. Booth controls need an admin sign in."}
+                  ? tr("You can send pages from Chat.")
+                  : tr("Members can chat, check in and confirm pages. Booth controls need an admin sign in.")}
               </p>
             )}
           </div>
           {split && (
             <div className="crew-split-detail">
-              {moreDetail ?? <p className="crew-split-empty">Pick something on the left.</p>}
+              {moreDetail ?? <p className="crew-split-empty">{tr("Pick something on the left.")}</p>}
             </div>
           )}
           </div>
@@ -439,14 +445,12 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   if (!sure) {
-    return <MoreRow icon={<IconTrash />} title="Delete my account" danger onClick={() => setSure(true)} />;
+    return <MoreRow icon={<IconTrash />} title={tr("Delete my account")} danger onClick={() => setSure(true)} />;
   }
   return (
     <div className="crew-card danger" style={{ marginTop: 10 }}>
       <p style={{ margin: 0 }}>
-        This removes your ProDeck crew account from the booth: your sign-in, PIN and notifications. Planning
-        Center isn't changed, so you stay on the schedule, and your name is still there to tap if you join again.
-        Chat messages you sent stay.
+        {tr("This removes your ProDeck crew account from the booth: your sign-in, PIN and notifications. Planning Center isn't changed, so you stay on the schedule, and your name is still there to tap if you join again. Chat messages you sent stay.")}
       </p>
       {err && <p className="crew-join-err">{err}</p>}
       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -465,10 +469,10 @@ function DeleteAccount({ onDone }: { onDone: () => void }) {
             }
           }}
         >
-          {busy ? "Deleting…" : "Delete my account"}
+          {busy ? tr("Deleting…") : tr("Delete my account")}
         </button>
         <button className="btn ghost" disabled={busy} onClick={() => setSure(false)}>
-          Keep it
+          {tr("Keep it")}
         </button>
       </div>
     </div>
@@ -488,7 +492,7 @@ function TallyRow({ onStart }: { onStart: () => void }) {
     };
   }, []);
   if (!show) return null;
-  return <MoreRow icon={<IconTally />} title="Tally light" sub="Use this phone at a camera" onClick={onStart} />;
+  return <MoreRow icon={<IconTally />} title={tr("Tally light")} sub={tr("Use this phone at a camera")} onClick={onStart} />;
 }
 
 function PushRow() {
@@ -501,21 +505,21 @@ function PushRow() {
   }, []);
 
   const copy: Record<PushStatus, string> = {
-    on: "Pages reach you even when it's closed",
-    off: "Off: pages only show while it's open",
+    on: tr("Pages reach you even when it's closed"),
+    off: tr("Off: pages only show while it's open"),
     denied:
-      "This browser is refusing notifications for ProDeck. That also happens if the permission pop-up was dismissed. Allow notifications for this site in your browser settings, then come back.",
+      tr("This browser is refusing notifications for ProDeck. That also happens if the permission pop-up was dismissed. Allow notifications for this site in your browser settings, then come back."),
     insecure:
-      "Not available on this plain (http) address. Open ProDeck from the booth's secure address to turn them on.",
+      tr("Not available on this plain (http) address. Open ProDeck from the booth's secure address to turn them on."),
     "needs-install":
-      "Add ProDeck to your Home Screen first. iPhones send no notifications to a browser tab.",
-    unsupported: "This browser can't do push notifications.",
+      tr("Add ProDeck to your Home Screen first. iPhones send no notifications to a browser tab."),
+    unsupported: tr("This browser can't do push notifications."),
   };
   // The ProDeck Crew app: no browser, and the phone's own Settings.
   if (IN_CREW_APP) {
-    copy.on = "Pages will buzz this phone even when ProDeck Crew is closed.";
-    copy.denied = "Notifications are off for ProDeck Crew. Turn them on in the phone's Settings, under Notifications, then tap the switch.";
-    copy.unsupported = "Pages can't buzz this phone yet. Keep ProDeck Crew open during the service and pages still show.";
+    copy.on = tr("Pages will buzz this phone even when ProDeck Crew is closed.");
+    copy.denied = tr("Notifications are off for ProDeck Crew. Turn them on in the phone's Settings, under Notifications, then tap the switch.");
+    copy.unsupported = tr("Pages can't buzz this phone yet. Keep ProDeck Crew open during the service and pages still show.");
   }
 
   const toggle =
@@ -524,7 +528,7 @@ function PushRow() {
         className={`crew-toggle ${state === "on" ? "on" : ""}`}
         role="switch"
         aria-checked={state === "on"}
-        aria-label="Page notifications"
+        aria-label={tr("Page notifications")}
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -541,7 +545,7 @@ function PushRow() {
         <span className="crew-toggle-knob" />
       </button>
     ) : null;
-  return <MoreRow icon={<IconBell />} title="Page notifications" sub={err || copy[state]} trailing={toggle} />;
+  return <MoreRow icon={<IconBell />} title={tr("Page notifications")} sub={err || copy[state]} trailing={toggle} />;
 }
 
 // Floating "still listening" chip — the stream survives tab changes now
@@ -554,8 +558,8 @@ function ListenChip() {
   return (
     <button className="crew-listen-chip" onClick={stopListen}>
       <span className="pulse-dot" style={{ background: "var(--success)" }} />
-      {state === "playing" ? "Listening to booth audio" : "Connecting…"}
-      <span className="crew-listen-stop">Stop</span>
+      {state === "playing" ? tr("Listening to booth audio") : tr("Connecting…")}
+      <span className="crew-listen-stop">{tr("Stop")}</span>
     </button>
   );
 }

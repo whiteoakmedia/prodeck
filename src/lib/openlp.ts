@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { on, openlpState, type OpenLpSnapshot } from "./tauri";
+import { tr } from "./i18n";
 
 /** The live OpenLP picture, or null until the first answer. */
 export function useOpenLp(enabled = true): OpenLpSnapshot | null {
@@ -56,5 +57,5 @@ export function followSource(
 
 /** The Follow switch's name: OpenLP for a church that runs OpenLP and not Pro. */
 export function followLabel(settings: { openlp_enabled?: boolean } | null | undefined, proConnected: boolean): string {
-  return settings?.openlp_enabled && !proConnected ? "Follow OpenLP" : "Follow ProPresenter";
+  return settings?.openlp_enabled && !proConnected ? tr("Follow OpenLP") : tr("Follow ProPresenter");
 }

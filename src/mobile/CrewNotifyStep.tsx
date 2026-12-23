@@ -5,6 +5,7 @@ import { getWebToken } from "../lib/tauri";
 import { useProDeck } from "../store";
 import { IN_CREW_APP } from "../lib/crewApp";
 import { secureBase } from "../lib/lanUrl";
+import { tr } from "../lib/i18n";
 
 // Onboarding's last step, on Home until page notifications are on
 // (lib/notifyStep.ts says what to show for each state).
@@ -63,7 +64,7 @@ export function CrewNotifyStep({ onShowInstall }: { onShowInstall: () => void })
     try {
       const next = await enablePush();
       setStatus(next);
-      if (next === "off") setErr("Notifications weren't allowed. Tap the button again and choose Allow.");
+      if (next === "off") setErr(tr("Notifications weren't allowed. Tap the button again and choose Allow."));
     } catch (e) {
       setErr(String((e as Error)?.message ?? e));
     } finally {
@@ -72,12 +73,12 @@ export function CrewNotifyStep({ onShowInstall }: { onShowInstall: () => void })
   };
 
   return (
-    <div className={`crew-card ${step.tip ? "" : "warn "}crew-notify-step`} role="region" aria-label="Page notifications">
+    <div className={`crew-card ${step.tip ? "" : "warn "}crew-notify-step`} role="region" aria-label={tr("Page notifications")}>
       <div className="crew-notify-title">{step.title}</div>
       <p className="crew-notify-body">{step.body}</p>
       {step.button && (
         <button className="crew-btn primary" disabled={busy} onClick={() => void act()}>
-          {busy ? "Asking…" : step.button}
+          {busy ? tr("Asking…") : step.button}
         </button>
       )}
       {err && <p className="crew-join-err">{err}</p>}
@@ -93,7 +94,7 @@ export function CrewNotifyStep({ onShowInstall }: { onShowInstall: () => void })
             setHapticsTipSeen(true);
           }}
         >
-          Got it
+          {tr("Got it")}
         </button>
       ) : (
       <button
@@ -108,7 +109,7 @@ export function CrewNotifyStep({ onShowInstall }: { onShowInstall: () => void })
           setSnoozedUntil(until);
         }}
       >
-        Not now
+        {tr("Not now")}
       </button>
       )}
     </div>

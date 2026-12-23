@@ -6,23 +6,24 @@
 
 import type { FixtureMode, PatchedFixture } from "./types";
 import { firstChannel, hasDimmer } from "./dmx";
+import { tr } from "../i18n";
 
 export type EffectKind = "pulse" | "chase" | "bounce" | "sparkle" | "rainbow" | "colourJump" | "sweep" | "circle" | "figureEight" | "nod" | "flicker" | "lightning" | "strobe";
 
 export const EFFECTS: { kind: EffectKind; name: string; what: string; moving?: boolean; colour?: boolean }[] = [
-  { kind: "pulse", name: "Pulse", what: "Brightness breathes" },
-  { kind: "chase", name: "Chase", what: "One after another" },
-  { kind: "bounce", name: "Bounce", what: "A chase across and back" },
-  { kind: "sparkle", name: "Sparkle", what: "Random lights twinkle" },
-  { kind: "rainbow", name: "Rainbow", what: "Colour travels across", colour: true },
-  { kind: "colourJump", name: "Colour jump", what: "Colours snap round the wheel", colour: true },
-  { kind: "sweep", name: "Sweep", what: "Movers swing side to side", moving: true },
-  { kind: "circle", name: "Circle", what: "Movers trace a circle", moving: true },
-  { kind: "figureEight", name: "Figure eight", what: "Movers trace an eight", moving: true },
-  { kind: "nod", name: "Nod", what: "Movers tilt up and down", moving: true },
-  { kind: "flicker", name: "Flicker", what: "Like candles" },
-  { kind: "lightning", name: "Lightning", what: "Random flashes, 3 a second at most" },
-  { kind: "strobe", name: "Strobe", what: "Flashes, 3 a second at most" },
+  { kind: "pulse", name: tr("Pulse"), what: tr("Brightness breathes") },
+  { kind: "chase", name: tr("Chase"), what: tr("One after another") },
+  { kind: "bounce", name: tr("Bounce"), what: tr("A chase across and back") },
+  { kind: "sparkle", name: tr("Sparkle"), what: tr("Random lights twinkle") },
+  { kind: "rainbow", name: tr("Rainbow"), what: tr("Colour travels across"), colour: true },
+  { kind: "colourJump", name: tr("Colour jump"), what: tr("Colours snap round the wheel"), colour: true },
+  { kind: "sweep", name: tr("Sweep"), what: tr("Movers swing side to side"), moving: true },
+  { kind: "circle", name: tr("Circle"), what: tr("Movers trace a circle"), moving: true },
+  { kind: "figureEight", name: tr("Figure eight"), what: tr("Movers trace an eight"), moving: true },
+  { kind: "nod", name: tr("Nod"), what: tr("Movers tilt up and down"), moving: true },
+  { kind: "flicker", name: tr("Flicker"), what: tr("Like candles") },
+  { kind: "lightning", name: tr("Lightning"), what: tr("Random flashes, 3 a second at most") },
+  { kind: "strobe", name: tr("Strobe"), what: tr("Flashes, 3 a second at most") },
 ];
 
 /** An effect saved in a look. */

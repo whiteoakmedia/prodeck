@@ -5,6 +5,7 @@
 // Pure, so it's tested without a phone.
 
 import { serviceWindows, type ServiceSlot } from "./serviceWindow";
+import { locale, tr } from "./i18n";
 
 export const DIRECTOR_UNTIL_KEY = "prodeck.directorUntil";
 const NONCE_KEY = "prodeck.directorNonce";
@@ -54,8 +55,8 @@ export function appHasFaceId(ua: string = typeof navigator !== "undefined" ? nav
 /** The unlock button's words. The booth page can't tell Face ID from Touch
  *  ID, and the app's prompt handles whichever the phone has. */
 export function biometricLabel(ua: string = typeof navigator !== "undefined" ? navigator.userAgent : ""): string {
-  if (/Android/i.test(ua)) return "Open with your fingerprint";
-  return "Open with Face ID or Touch ID";
+  if (/Android/i.test(ua)) return tr("Open with your fingerprint");
+  return tr("Open with Face ID or Touch ID");
 }
 
 /**
@@ -129,5 +130,5 @@ export function readNonce(): string {
 
 /** "12:30 PM" for the header. */
 export function untilLabel(until: number): string {
-  return new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(until).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 }

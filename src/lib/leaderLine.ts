@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // The line under a song in the crew setlists.
 
 /**
@@ -8,5 +10,5 @@
 export function leaderLine(leader: string): string {
   const l = leader.trim();
   if (!l) return "";
-  return /\b(lead|leads|leading|led)\b/i.test(l) ? l : `${l} leads`;
+  return /\b(lead|leads|leading|led)\b/i.test(l) ? l : tr`${l} leads`;
 }

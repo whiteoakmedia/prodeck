@@ -6,6 +6,7 @@ import { CrewChannels, channelsFrom, type Channel } from "./CrewChannels";
 import { IS_WEB, type ChatMsg, type CrewPage } from "../lib/tauri";
 import { usePerms } from "../lib/perms";
 import { useCrewSplit } from "./useCrewWide";
+import { locale, tr } from "../lib/i18n";
 
 // S05a / S05b — chat thread (design/mobile/README.md).
 //
@@ -24,7 +25,7 @@ function initials(name: string): string {
 }
 
 const hhmm = (ts: number) =>
-  new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function CrewChat() {
   const chat = useChat();
@@ -86,10 +87,10 @@ export function CrewChat() {
 
   const placeholder =
     target === "team"
-      ? `Message ${channel?.label ?? "Sunday Team"}`
+      ? tr`Message ${channel?.label ?? tr("Sunday Team", "sentence")}`
       : target === "stage"
-        ? "Send to Stage"
-        : "Send to Confidence";
+        ? tr("Send to Stage")
+        : tr("Send to Confidence");
 
   // Wide (iPhone Duo opened and turned, an iPad): the channel list stays beside the
   // conversation, and the team thread opens rather than an empty half screen.
@@ -103,7 +104,7 @@ export function CrewChat() {
       <div className="crew-split">
         <div className="crew-split-list">{list}</div>
         <div className="crew-split-detail">
-          <p className="crew-split-empty">Pick a channel.</p>
+          <p className="crew-split-empty">{tr("Pick a channel.")}</p>
         </div>
       </div>
     ) : (
@@ -114,22 +115,22 @@ export function CrewChat() {
   const thread = (
     <div className="crew-thread">
       <header className="crew-thread-head">
-        <button className="crew-back" onClick={() => setChannel(null)} aria-label="Back">
+        <button className="crew-back" onClick={() => setChannel(null)} aria-label={tr("Back")}>
           ‹
         </button>
         <h1 className="crew-title">{channel.label}</h1>
-        {isAdmin && IS_WEB && <span className="crew-chip-admin mono">Admin</span>}
+        {isAdmin && IS_WEB && <span className="crew-chip-admin mono">{tr("Admin")}</span>}
       </header>
 
       <div className="crew-msgs" ref={listRef}>
         {shown.length === 0 && (
-          <p className="crew-hint muted">No messages yet. Say something.</p>
+          <p className="crew-hint muted">{tr("No messages yet. Say something.")}</p>
         )}
         {shown.map((m) => (
           <div key={m.id}>
             {m.id === newAtId && (
               <div className="crew-new">
-                <span className="mono">New</span>
+                <span className="mono">{tr("New")}</span>
               </div>
             )}
             {m.target !== "team" ? (
@@ -171,11 +172,11 @@ export function CrewChat() {
           .map((p) => (
             <button key={p.id} className="crew-sent-page" onClick={() => setTracking(p)}>
               <span className="mono">
-                Page → {p.recipients.length} · {hhmm(p.sent_ms)}
+                {tr("Page → ")}{p.recipients.length} · {hhmm(p.sent_ms)}
               </span>
               <span className="body">{p.body}</span>
               <span className="mono-data" style={{ color: "var(--warn)" }}>
-                {p.receipts.length}/{p.recipients.length} read
+                {p.receipts.length}/{p.recipients.length}{tr(" read", "page")}
               </span>
             </button>
           ))}
@@ -191,7 +192,7 @@ export function CrewChat() {
                 className={`crew-seg-btn ${target === t ? "on" : ""}`}
                 onClick={() => setTarget(t)}
               >
-                {t === "team" ? "Team" : t === "stage" ? "Stage" : "Confidence"}
+                {t === "team" ? tr("Team") : t === "stage" ? tr("Stage") : tr("Confidence")}
               </button>
             ))}
           </div>
@@ -206,18 +207,18 @@ export function CrewChat() {
               if (e.key === "Enter") send();
             }}
           />
-          <button className="crew-send" onClick={send} aria-label="Send">
+          <button className="crew-send" onClick={send} aria-label={tr("Send")}>
             ↑
           </button>
           {can("page") && (
             <button className="crew-page-btn" onClick={() => setComposing(true)}>
-              Page
+              {tr("Page")}
             </button>
           )}
         </div>
         {can("stage") && target === "confidence" && (
           <button className="crew-clear" onClick={chat.clearConfidence}>
-            Clear confidence banner
+            {tr("Clear confidence banner")}
           </button>
         )}
       </div>

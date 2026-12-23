@@ -7,6 +7,7 @@
 // re-addressed to match. Pure, so it's tested without a file.
 
 import type { PatchedFixture } from "./types";
+import { tr } from "../i18n";
 
 export interface PatchRow {
   universe: number;
@@ -114,17 +115,17 @@ export function importKeepingUniverses(rows: PatchRow[], nameFor: (r: PatchRow) 
   const problems: string[] = [];
   for (const r of rows) {
     if (r.universe < 1 || r.universe > max) {
-      problems.push(`${nameFor(r)} is in universe ${r.universe}; ProDeck handles universes 1 to ${max}.`);
+      problems.push(tr`${nameFor(r)} is in universe ${r.universe}; ProDeck handles universes 1 to ${max}.`);
       continue;
     }
     if (r.address + r.channels - 1 > 512) {
-      problems.push(`${nameFor(r)} at ${r.universe}.${r.address} runs past channel 512.`);
+      problems.push(tr`${nameFor(r)} at ${r.universe}.${r.address} runs past channel 512.`);
       continue;
     }
     const u = used.get(r.universe) ?? new Array(513).fill(false);
     used.set(r.universe, u);
     const clash = Array.from({ length: r.channels }, (_, i) => r.address + i).find((ch) => u[ch]);
-    if (clash) problems.push(`${nameFor(r)} at ${r.universe}.${r.address} overlaps another fixture at channel ${clash}.`);
+    if (clash) problems.push(tr`${nameFor(r)} at ${r.universe}.${r.address} overlaps another fixture at channel ${clash}.`);
     for (let ch = r.address; ch < r.address + r.channels; ch++) u[ch] = true;
     fixtures.push({ id: `f${fixtures.length + 1}`, name: nameFor(r), profileId: `${r.maker}/${r.model}`, mode: r.mode, universe: r.universe, address: r.address, x: 0, y: 0 });
   }
@@ -157,11 +158,11 @@ export function importPatch(rows: PatchRow[], nameFor: (r: PatchRow) => string =
   // Universe 1 first, where it is: those addresses are real on the rig.
   for (const r of rows.filter((r) => r.universe === 1)) {
     if (r.address + r.channels - 1 > 512) {
-      problems.push(`${nameFor(r)} at ${r.address} runs past channel 512.`);
+      problems.push(tr`${nameFor(r)} at ${r.address} runs past channel 512.`);
       continue;
     }
     const clash = Array.from({ length: r.channels }, (_, i) => r.address + i).find((ch) => used[ch]);
-    if (clash) problems.push(`${nameFor(r)} at ${r.address} overlaps another fixture at channel ${clash}.`);
+    if (clash) problems.push(tr`${nameFor(r)} at ${r.address} overlaps another fixture at channel ${clash}.`);
     place(r, r.address);
   }
   // Then everything else, into the first gap that fits, in the order given,
@@ -183,7 +184,7 @@ export function importPatch(rows: PatchRow[], nameFor: (r: PatchRow) => string =
       for (const r of block) {
         const one = firstGap(used, r.channels);
         if (!one) {
-          problems.push(`No room left in universe 1 for ${nameFor(r)} (${r.channels} channels).`);
+          problems.push(tr`No room left in universe 1 for ${nameFor(r)} (${r.channels} channels).`);
           continue;
         }
         moved.push({ name: nameFor(r), from: `${r.universe}.${r.address}`, to: `1.${one}` });

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NdiNotice } from "../components/NdiNotice";
 import { Icon } from "../components/Icon";
 import { mjpegUrl, ndiDiscover, ndiStart, ndiStop, type NdiSource } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 interface Tile {
   source: NdiSource;
@@ -71,22 +72,22 @@ export function Multiview() {
         <h1>Multiview</h1>
         <button className="btn ghost small" onClick={scan} disabled={scanning}>
           <Icon name="search" size={14} />
-          {scanning ? "Scanning…" : "Scan NDI"}
+          {scanning ? tr("Scanning…") : tr("Scan NDI")}
         </button>
       </header>
 
       <div className="multiview-layout">
         <aside className="ndi-sources">
           <div className="card-head">
-            <h3>NDI Sources</h3>
+            <h3>{tr("NDI Sources")}</h3>
             <span className="count">{sources.length}</span>
           </div>
           {err && <p className="error small">{err}</p>}
           {sources.length === 0 ? (
             <p className="muted">
               {scanning
-                ? "Searching the network…"
-                : "Nothing found yet. Camera and ProPresenter feeds shared over the network (NDI) appear here — press Scan NDI to look again."}
+                ? tr("Searching the network…")
+                : tr("Nothing found yet. Camera and ProPresenter feeds shared over the network (NDI) appear here — press Scan NDI to look again.")}
             </p>
           ) : (
             <div className="source-list">
@@ -109,7 +110,7 @@ export function Multiview() {
             <div className="viewer-empty">
               <Icon name="grid" size={32} />
               <p className="muted">
-                Select an NDI source to add it to the multiview.
+                {tr("Select an NDI source to add it to the multiview.")}
               </p>
             </div>
           ) : (
@@ -123,7 +124,7 @@ export function Multiview() {
                       alt={t.source.name}
                     />
                   ) : (
-                    <div className="tile-note">Receiver unavailable</div>
+                    <div className="tile-note">{tr("Receiver unavailable")}</div>
                   )}
                   <div className="tile-overlay">
                     <span className="rec-dot" />
@@ -136,7 +137,7 @@ export function Multiview() {
                     className="btn small ghost"
                     onClick={() => removeTile(t.source.name)}
                   >
-                    Remove
+                    {tr("Remove")}
                   </button>
                 </div>
               </div>
@@ -146,9 +147,7 @@ export function Multiview() {
       </div>
 
       <p className="hint multiview-hint">
-        These are live previews of video feeds shared over the network (NDI) —
-        low-bandwidth proxies, so they may look softer than the real output.
-        Click sources on the left to build your multiview.
+        {tr("These are live previews of video feeds shared over the network (NDI) — low-bandwidth proxies, so they may look softer than the real output. Click sources on the left to build your multiview.")}
       </p>
       <NdiNotice />
     </div>

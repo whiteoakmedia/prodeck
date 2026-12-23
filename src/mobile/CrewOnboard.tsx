@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { IN_CREW_APP } from "../lib/crewApp";
 import markColor from "../assets/prodeck-mark-color.svg";
+import { tr } from "../lib/i18n";
 
 // S01a / S01b — install onboarding.
 //
@@ -46,28 +47,28 @@ export function CrewOnboard({ onDone }: { onDone: () => void }) {
 
   const steps = ios
     ? [
-        `Tap the Share button (the square with an arrow, ${ipad ? "at the top right" : "at the bottom of Safari"})`,
-        "Scroll down, choose “Add to Home Screen”, then tap Add",
-        "Open ProDeck from your Home Screen. You'll sign in there, once",
+        tr`Tap the Share button (the square with an arrow, ${ipad ? tr("at the top right") : tr("at the bottom of Safari")})`,
+        tr("Scroll down, choose “Add to Home Screen”, then tap Add"),
+        tr("Open ProDeck from your Home Screen. You'll sign in there, once"),
       ]
     : [
         // Only promise an Install button when the browser actually gave us
         // one (beforeinstallprompt) — otherwise point at the menu.
-        prompt ? "Tap Install below" : "Open the Chrome menu (⋮), then Add to Home screen",
-        "Open ProDeck from your home screen",
-        "Sign in, then turn on notifications when ProDeck asks",
+        prompt ? tr("Tap Install below") : tr("Open the Chrome menu (⋮), then Add to Home screen"),
+        tr("Open ProDeck from your home screen"),
+        tr("Sign in, then turn on notifications when ProDeck asks"),
       ];
 
   if (ios && added) {
     return (
       <div className="crew-onboard">
         <img className="crew-mark" src={markColor} alt="" aria-hidden />
-        <h1 className="crew-onboard-title">Now open ProDeck from your Home Screen</h1>
+        <h1 className="crew-onboard-title">{tr("Now open ProDeck from your Home Screen")}</h1>
         <p className="crew-onboard-sub">
-          Find the ProDeck icon and tap it. You can close Safari: you'll sign in and get pages in that copy.
+          {tr("Find the ProDeck icon and tap it. You can close Safari: you'll sign in and get pages in that copy.")}
         </p>
         <button className="crew-link" onClick={dismiss}>
-          I don't see it, keep going in Safari
+          {tr("I don't see it, keep going in Safari")}
         </button>
       </div>
     );
@@ -77,12 +78,12 @@ export function CrewOnboard({ onDone }: { onDone: () => void }) {
     <div className="crew-onboard">
       <img className="crew-mark" src={markColor} alt="" aria-hidden />
       <h1 className="crew-onboard-title">
-        {ios ? "Add ProDeck to your Home Screen" : "Install ProDeck on this phone"}
+        {ios ? tr("Add ProDeck to your Home Screen") : tr("Install ProDeck on this phone")}
       </h1>
       <p className="crew-onboard-sub">
         {ios
-          ? "Three taps, once. Safari can't send you pages until ProDeck lives on your Home Screen."
-          : "Installing lets ProDeck reach you when the app is closed."}
+          ? tr("Three taps, once. Safari can't send you pages until ProDeck lives on your Home Screen.")
+          : tr("Installing lets ProDeck reach you when the app is closed.")}
       </p>
 
       <ol className="crew-steps">
@@ -98,8 +99,8 @@ export function CrewOnboard({ onDone }: { onDone: () => void }) {
         <span className="crew-dot" style={{ background: "var(--warn)" }} />
         <span>
           {ios
-            ? "Notifications are how pages reach you when your phone is in your pocket. Without them ProDeck is silent."
-            : "If pages seem to arrive late, allow ProDeck to run in the background in your battery settings."}
+            ? tr("Notifications are how pages reach you when your phone is in your pocket. Without them ProDeck is silent.")
+            : tr("If pages seem to arrive late, allow ProDeck to run in the background in your battery settings.")}
         </span>
       </div>
 
@@ -113,18 +114,18 @@ export function CrewOnboard({ onDone }: { onDone: () => void }) {
             setPrompt(null);
           }}
         >
-          Install
+          {tr("Install")}
         </button>
       )}
       {/* Exactly one way past this screen (plus Install when Android offers
           it) — two stacked skip actions read as a trick question. */}
       {!ios && prompt ? (
         <button className="crew-link" onClick={dismiss}>
-          Skip for now
+          {tr("Skip for now")}
         </button>
       ) : (
         <button className="crew-btn primary" onClick={ios ? () => setAdded(true) : dismiss}>
-          {ios ? "I've added it" : "Continue in the browser"}
+          {ios ? tr("I've added it") : tr("Continue in the browser")}
         </button>
       )}
     </div>

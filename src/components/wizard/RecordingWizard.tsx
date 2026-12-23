@@ -15,17 +15,18 @@ import { requestNavigate } from "../../lib/navigate";
 import { useProDeck } from "../../store";
 import { LevelBar, WizardShell } from "./WizardShell";
 import { usePeakHold, useLevels } from "./useLevels";
+import { tr } from "../../lib/i18n";
 
 // Multitrack recording, set up in five steps: where the audio comes from,
 // a level check, what each track is called, which drive, and a last look.
 // Every Next saves its step, so closing halfway keeps what was done.
 
 const STEPS = [
-  { id: "source", label: "Audio source" },
-  { id: "levels", label: "Check levels" },
-  { id: "names", label: "Name tracks" },
-  { id: "drive", label: "Where to save" },
-  { id: "done", label: "Finish" },
+  { id: "source", label: tr("Audio source") },
+  { id: "levels", label: tr("Check levels") },
+  { id: "names", label: tr("Name tracks") },
+  { id: "drive", label: tr("Where to save") },
+  { id: "done", label: tr("Finish") },
 ];
 
 const SIGNAL_DB = -60;
@@ -160,7 +161,7 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
   const chosenVol = vols.find((v) => v.path === volume);
   const perHour = gbPerHour(Math.max(1, withSignal || n), rate);
   const hours = chosenVol?.freeGb != null ? chosenVol.freeGb / Math.max(0.1, perHour) : null;
-  const sourceName = own ? `ProDeck's audio input${settings?.audio_input ? ` (${settings.audio_input})` : ""}` : device;
+  const sourceName = own ? tr`ProDeck's audio input${settings?.audio_input ? ` (${settings.audio_input})` : ""}` : device;
   const namedCount = Object.values(names).filter((v) => v.trim()).length;
 
   const steps = STEPS.map((s, i) => ({ ...s, done: i < at }));
@@ -168,7 +169,7 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
 
   return (
     <WizardShell
-      title="Set up recording"
+      title={tr("Set up recording")}
       steps={steps}
       at={at}
       onGo={setAt}
@@ -177,15 +178,15 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
       actions={
         at < STEPS.length - 1 ? (
           <button className="btn primary" disabled={busy || (at === 0 && channels === 0 && !own)} onClick={next}>
-            {busy ? "Saving…" : "Next"}
+            {busy ? tr("Saving…") : tr("Next")}
           </button>
         ) : (
           <>
             <button className="btn" disabled={busy} onClick={() => finish(false)}>
-              Save
+              {tr("Save")}
             </button>
             <button className="btn primary" disabled={busy} onClick={() => finish(true)}>
-              Save and open Recording
+              {tr("Save and open Recording")}
             </button>
           </>
         )
@@ -193,17 +194,16 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
     >
       {at === 0 && (
         <>
-          <h2>Where does the audio come from?</h2>
+          <h2>{tr("Where does the audio come from?")}</h2>
           <p className="wz-lead">
-            ProDeck records every channel of one audio device, each to its own track. That can be ProDeck's own input
-            (usually Dante Virtual Soundcard), or a console plugged in over USB.
+            {tr("ProDeck records every channel of one audio device, each to its own track. That can be ProDeck's own input (usually Dante Virtual Soundcard), or a console plugged in over USB.")}
           </p>
-          <div className="wz-choices" role="radiogroup" aria-label="Audio source">
+          <div className="wz-choices" role="radiogroup" aria-label={tr("Audio source")}>
             <label className={`wz-choice ${own ? "on" : ""}`}>
               <input type="radio" name="wz-rec-src" id="wz-rec-src-own" checked={own} onChange={() => setDevice("")} />
               <span>
-                <strong>ProDeck's audio input</strong>
-                <span className="muted small">{settings?.audio_input || "The Mac's default input"} · the same channels the meters and Automix hear</span>
+                <strong>{tr("ProDeck's audio input")}</strong>
+                <span className="muted small">{settings?.audio_input || tr("The Mac's default input")}{tr(" · the same channels the meters and Automix hear")}</span>
               </span>
             </label>
             {devices
@@ -213,7 +213,7 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
                   <input type="radio" name="wz-rec-src" id={`wz-rec-src-${d}`} checked={device === d} onChange={() => setDevice(d)} />
                   <span>
                     <strong>{d}</strong>
-                    <span className="muted small">{/usb|avantis|sq|dlive|x32|m32|qu|mixer|console/i.test(d) ? "Looks like a console over USB" : "Another audio device"}</span>
+                    <span className="muted small">{/usb|avantis|sq|dlive|x32|m32|qu|mixer|console/i.test(d) ? tr("Looks like a console over USB") : tr("Another audio device")}</span>
                   </span>
                 </label>
               ))}
@@ -221,32 +221,32 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
           <p className="wz-note">
             {channels > 0 ? (
               <>
-                <strong>{channels} channels</strong> on this source.
+                <strong>{channels}{tr(" channels")}</strong>{tr(" on this source.")}
               </>
             ) : (
-              "Checking how many channels this source has…"
+              tr("Checking how many channels this source has…")
             )}{" "}
-            Recording from a console over USB? Plug in the cable first, then on the console choose which channels go out over USB.
+            {tr("Recording from a console over USB? Plug in the cable first, then on the console choose which channels go out over USB.")}
           </p>
         </>
       )}
 
       {at === 1 && (
         <>
-          <h2>Check the levels</h2>
+          <h2>{tr("Check the levels")}</h2>
           <p className="wz-lead">
             {own
-              ? "These are live. Ask the band to play or talk into a few mics: each channel that hears something lights up and stays lit."
-              : "ProDeck listens to the device for a moment. Ask the band to play, then listen again to catch more channels."}
+              ? tr("These are live. Ask the band to play or talk into a few mics: each channel that hears something lights up and stays lit.")
+              : tr("ProDeck listens to the device for a moment. Ask the band to play, then listen again to catch more channels.")}
           </p>
           <div className="wz-summary">
             <strong>
-              {withSignal} of {n || "?"}
+              {withSignal}{tr(" of ")}{n || "?"}
             </strong>{" "}
-            channels have signal
+            {tr("channels have signal")}
             {!own && (
               <button className="btn small" disabled={probing} onClick={listen}>
-                {probing ? "Listening…" : "Listen again"}
+                {probing ? tr("Listening…") : tr("Listen again")}
               </button>
             )}
           </div>
@@ -260,7 +260,7 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
           </div>
           {n > 0 && withSignal === 0 && !probing && (
             <p className="wz-warn">
-              Nothing yet. {own ? "Is ProDeck's audio input running (Settings, Audio)?" : "Is the console sending audio over USB?"} You can still go on and check again at soundcheck.
+              {tr("Nothing yet. ")}{own ? tr("Is ProDeck's audio input running (Settings, Audio)?") : tr("Is the console sending audio over USB?")}{tr(" You can still go on and check again at soundcheck.")}
             </p>
           )}
         </>
@@ -268,30 +268,30 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
 
       {at === 2 && (
         <>
-          <h2>Name the tracks</h2>
-          <p className="wz-lead">Each track's file is named after its channel. Leave a name empty and it's saved as "In 07".</p>
+          <h2>{tr("Name the tracks")}</h2>
+          <p className="wz-lead">{tr("Each track's file is named after its channel. Leave a name empty and it's saved as \"In 07\".")}</p>
           <div className="wz-row-actions">
             <button className="btn small" onClick={fillKnown}>
-              Fill in what ProDeck knows
+              {tr("Fill in what ProDeck knows")}
             </button>
             {own && danteRx.size > 0 && (
               <button className="btn small" onClick={fillDante}>
-                Use Dante channel names
+                {tr("Use Dante channel names")}
               </button>
             )}
             <label className="field check small">
               <input type="checkbox" id="wz-rec-only" checked={onlySignal} onChange={(e) => setOnlySignal(e.target.checked)} />
-              <span>Only channels with signal</span>
+              <span>{tr("Only channels with signal")}</span>
             </label>
           </div>
           <div className="rec-table-wrap">
             <table className="rec-table wz-table">
               <thead>
                 <tr>
-                  <th>In</th>
-                  <th>Level</th>
-                  <th>Name</th>
-                  <th>Comes from</th>
+                  <th>{tr("In")}</th>
+                  <th>{tr("Level")}</th>
+                  <th>{tr("Name")}</th>
+                  <th>{tr("Comes from")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -305,14 +305,14 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
                         <LevelBar db={levels[ch - 1]} />
                       </td>
                       <td>
-                        <input className="input" id={`wz-rec-name-${ch}`} value={names[k] ?? ""} placeholder={`In ${k.padStart(2, "0")}`} onChange={(e) => setNames({ ...names, [k]: e.target.value })} />
+                        <input className="input" id={`wz-rec-name-${ch}`} value={names[k] ?? ""} placeholder={tr`In ${k.padStart(2, "0")}`} onChange={(e) => setNames({ ...names, [k]: e.target.value })} />
                       </td>
                       <td>
                         <input
                           className="input"
                           id={`wz-rec-from-${ch}`}
                           value={sources[k] ?? ""}
-                          placeholder={sub ? `${sub.txDevice} · ${sub.txChannel}` : "Stage box 3, wireless 2…"}
+                          placeholder={sub ? `${sub.txDevice} · ${sub.txChannel}` : tr("Stage box 3, wireless 2…")}
                           onChange={(e) => setSources({ ...sources, [k]: e.target.value })}
                         />
                       </td>
@@ -321,26 +321,26 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
                 })}
               </tbody>
             </table>
-            {rows.length === 0 && <p className="muted small">No channels with signal. Turn off the filter to name them all.</p>}
+            {rows.length === 0 && <p className="muted small">{tr("No channels with signal. Turn off the filter to name them all.")}</p>}
           </div>
         </>
       )}
 
       {at === 3 && (
         <>
-          <h2>Where should recordings go?</h2>
+          <h2>{tr("Where should recordings go?")}</h2>
           <p className="wz-lead">
-            Every recording gets its own folder, named for the Planning Center service and the date. An external SSD keeps the Mac's own disk free.
+            {tr("Every recording gets its own folder, named for the Planning Center service and the date. An external SSD keeps the Mac's own disk free.")}
           </p>
-          <div className="wz-choices" role="radiogroup" aria-label="Recording drive">
+          <div className="wz-choices" role="radiogroup" aria-label={tr("Recording drive")}>
             {vols.map((v) => (
               <label key={v.path || "internal"} className={`wz-choice ${volume === v.path ? "on" : ""}`}>
                 <input type="radio" name="wz-rec-vol" id={`wz-rec-vol-${v.path || "internal"}`} checked={volume === v.path} onChange={() => setVolume(v.path)} />
                 <span>
                   <strong>{v.name}</strong>
                   <span className="muted small">
-                    {v.freeGb != null ? `${v.freeGb.toFixed(0)} GB free` : "Free space unknown"}
-                    {v.freeGb != null && ` · about ${Math.floor(v.freeGb / Math.max(0.1, perHour))} hours of recording`}
+                    {v.freeGb != null ? tr`${v.freeGb.toFixed(0)} GB free` : tr("Free space unknown")}
+                    {v.freeGb != null && tr` · about ${Math.floor(v.freeGb / Math.max(0.1, perHour))} hours of recording`}
                   </span>
                 </span>
               </label>
@@ -348,40 +348,40 @@ export function RecordingWizard({ onClose }: { onClose: () => void }) {
           </div>
           <div className="wz-row-actions">
             <button className="btn small ghost" onClick={() => multitrackVolumes().then(setVols).catch(() => {})}>
-              Look for drives again
+              {tr("Look for drives again")}
             </button>
-            <span className="muted small">Just plugged one in? Look again.</span>
+            <span className="muted small">{tr("Just plugged one in? Look again.")}</span>
           </div>
-          {chosenVol?.internal && <p className="wz-note">Fine for a test. For services, record to an external drive.</p>}
-          {chosenVol?.freeGb != null && chosenVol.freeGb < 20 && <p className="wz-warn">Recording needs at least 20 GB free on this drive.</p>}
+          {chosenVol?.internal && <p className="wz-note">{tr("Fine for a test. For services, record to an external drive.")}</p>}
+          {chosenVol?.freeGb != null && chosenVol.freeGb < 20 && <p className="wz-warn">{tr("Recording needs at least 20 GB free on this drive.")}</p>}
           <p className="muted small">
-            {Math.max(1, withSignal || n)} tracks at {rate / 1000} kHz use about {perHour.toFixed(1)} GB an hour.
+            {Math.max(1, withSignal || n)}{tr(" tracks at ")}{rate / 1000}{tr(" kHz use about ")}{perHour.toFixed(1)}{tr(" GB an hour.")}
           </p>
         </>
       )}
 
       {at === 4 && (
         <>
-          <h2>Ready to record</h2>
+          <h2>{tr("Ready to record")}</h2>
           <dl className="wz-review">
-            <dt>Source</dt>
+            <dt>{tr("Source")}</dt>
             <dd>
-              {sourceName} · {n} channels, {withSignal} with signal when checked
+              {sourceName} · {n}{tr(" channels, ")}{withSignal}{tr(" with signal when checked")}
             </dd>
-            <dt>Names</dt>
-            <dd>{namedCount ? `${namedCount} tracks named` : "None yet (tracks are saved as In 01, In 02…)"}</dd>
-            <dt>Saving to</dt>
+            <dt>{tr("Names")}</dt>
+            <dd>{namedCount ? tr`${namedCount} tracks named` : tr("None yet (tracks are saved as In 01, In 02…)")}</dd>
+            <dt>{tr("Saving to")}</dt>
             <dd>
-              {chosenVol?.name ?? (volume || "This Mac")}
-              {hours != null && ` · about ${Math.floor(hours)} hours free`}
+              {chosenVol?.name ?? (volume || tr("This Mac"))}
+              {hours != null && tr` · about ${Math.floor(hours)} hours free`}
             </dd>
           </dl>
           <label className="field check">
             <input type="checkbox" id="wz-rec-drop" checked={dropSilent} onChange={(e) => setDropSilent(e.target.checked)} />
-            <span>Remove tracks that stayed silent for the whole recording</span>
+            <span>{tr("Remove tracks that stayed silent for the whole recording")}</span>
           </label>
           <p className="wz-note">
-            Recording only starts when someone presses Record, on the Recording page or the Stream Deck. Nothing records on its own.
+            {tr("Recording only starts when someone presses Record, on the Recording page or the Stream Deck. Nothing records on its own.")}
           </p>
         </>
       )}

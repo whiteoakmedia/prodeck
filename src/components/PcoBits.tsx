@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { tr } from "../lib/i18n";
 
 export function Avatar({
   src,
@@ -67,8 +68,8 @@ export function MicCard({
         {name}
       </span>
       {position && <span className="mic-card-pos">{position}</span>}
-      {deskMuted === true && <span className="mic-card-muted">MUTED on desk</span>}
-      {deskMuted === false && <span className="mic-card-live">live</span>}
+      {deskMuted === true && <span className="mic-card-muted">{tr("MUTED on desk")}</span>}
+      {deskMuted === false && <span className="mic-card-live">{tr("live")}</span>}
       <MicSelect
         value={value}
         count={count}
@@ -99,7 +100,7 @@ export function MicSelect({
       value={value}
       onMouseDown={(e) => e.stopPropagation()}
       onChange={(e) => onChange(e.target.value)}
-      title={fromTemplate ? "From template" : undefined}
+      title={fromTemplate ? tr("From template") : undefined}
     >
       <option value="">—</option>
       {Array.from({ length: count }, (_, i) => String(i + 1)).map((n) => (

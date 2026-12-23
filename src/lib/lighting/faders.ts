@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+
 // Faders on a MIDI controller: a cheap fader box (or a mixer's spare
 // faders) runs All lights, each area slider and the hazer's output, learned
 // by moving the fader once. Pure helpers; the store listens.
@@ -11,7 +13,7 @@ export interface CcKey {
 export type FaderTarget = string;
 
 export const sameCc = (a: CcKey | undefined, b: CcKey) => !!a && a.channel === b.channel && a.cc === b.cc;
-export const describeCc = (k: CcKey) => `Fader ${k.cc} on channel ${k.channel}`;
+export const describeCc = (k: CcKey) => tr`Fader ${k.cc} on channel ${k.channel}`;
 
 /** The target a control change belongs to, if any. */
 export function faderFor(faders: Record<FaderTarget, CcKey>, k: CcKey): FaderTarget | null {

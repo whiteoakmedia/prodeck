@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // "Slide 6 of 25": where the live slide sits in what ProPresenter is playing,
 // and how many are left, so the team sees a transition coming. The total is
 // ProPresenter's own cue count for the playing arrangement (the same numbering
@@ -24,5 +26,5 @@ export function slideProgress(index: number | null, total: number | null): Slide
 export function slideProgressText(p: SlideProgress | null): string {
   if (!p) return "";
   if (!p.total) return `${p.n}`;
-  return `${p.n} of ${p.total} · ${p.last ? "last slide" : p.left === 1 ? "1 to go" : `${p.left} to go`}`;
+  return tr`${p.n} of ${p.total} · ${p.last ? tr("last slide") : p.left === 1 ? tr("1 to go") : tr`${p.left} to go`}`;
 }

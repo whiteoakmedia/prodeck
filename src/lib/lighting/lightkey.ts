@@ -10,6 +10,7 @@ import type { FixtureValues } from "./dmx";
 import { newEffect, type EffectKind, type LookEffect } from "./effects";
 import { mountOf } from "./aim";
 import { fromLightkeyBeam, type BeamShape } from "./beams";
+import { tr } from "../i18n";
 
 export interface LightkeyLight {
   /** Its short name in Lightkey, which the patch list export uses too. */
@@ -50,12 +51,12 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
   try {
     a = unarchive(parseBplist(buf));
   } catch (e) {
-    throw new Error(`That isn't a Lightkey project ProDeck can read (${e instanceof Error ? e.message : String(e)}, ${buf.byteLength} bytes).`);
+    throw new Error(tr`That isn't a Lightkey project ProDeck can read (${e instanceof Error ? e.message : String(e)}, ${buf.byteLength} bytes).`);
   }
   // The stage with the most on it (a project keeps an empty second one).
   const stages = a.objects.filter((o) => a.className(o as PlistValue) === "LXStage");
   const items = stages.map((s) => a.list(a.obj(s as PlistValue)?.items)).sort((x, y) => y.length - x.length)[0] ?? [];
-  if (!items.length) throw new Error("That Lightkey project has nothing on its stage.");
+  if (!items.length) throw new Error(tr("That Lightkey project has nothing on its stage."));
 
   // Each light type's beam layout and spread, by the type's id.
   const beamOfType = new Map<string, Partial<BeamShape>>();
@@ -108,7 +109,7 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
       });
     } else if (cls?.endsWith("RectCanvasItem")) {
       const size = point(a.str(o.unrotatedSize));
-      if (size) raws.push({ kind: "thing", at, size, make: (x, y, w, h) => ({ id, kind: "platform", x: x - w / 2, y: y - h / 2, w, h, name: "Riser" }) });
+      if (size) raws.push({ kind: "thing", at, size, make: (x, y, w, h) => ({ id, kind: "platform", x: x - w / 2, y: y - h / 2, w, h, name: tr("Riser") }) });
     } else if (cls?.endsWith("ImageCanvasItem")) {
       const art = a.str(o.artworkIdentifier) ?? "";
       const who = PERSON.find(([re]) => re.test(art))?.[1];
@@ -154,7 +155,7 @@ export function readLightkeyLayout(buf: ArrayBuffer | Uint8Array): LightkeyLayou
   // The platform nearest the room is the stage.
   const plats = things.filter((t): t is Extract<RoomThing, { kind: "platform" }> => t.kind === "platform");
   const front = plats.sort((p, q) => q.y + q.h - (p.y + p.h))[0];
-  if (front) front.name = "Stage";
+  if (front) front.name = tr("Stage");
   // Platforms underneath, people and labels on top.
   things.sort((p, q) => (p.kind === "platform" ? 0 : 1) - (q.kind === "platform" ? 0 : 1));
 
@@ -248,7 +249,7 @@ export function readLightkeyLooks(
   try {
     a = unarchive(parseBplist(buf));
   } catch (e) {
-    throw new Error(`That isn't a Lightkey project ProDeck can read (${e instanceof Error ? e.message : String(e)}).`);
+    throw new Error(tr`That isn't a Lightkey project ProDeck can read (${e instanceof Error ? e.message : String(e)}).`);
   }
   const uuid = (v: PlistValue | undefined) => {
     const b = a.obj(v)?.["NS.uuidbytes"];
@@ -367,7 +368,7 @@ export function readLightkeyLooks(
           const r = presetValues(s, scale);
           look.missing = Math.max(look.missing, r.missing);
           look.effects.push(...r.effects);
-          return { name: (a.str(s.name) ?? "Step").trim(), hold: typeof s.duration === "number" && s.duration > 0 ? s.duration : 10, values: r.values };
+          return { name: (a.str(s.name) ?? tr("Step")).trim(), hold: typeof s.duration === "number" && s.duration > 0 ? s.duration : 10, values: r.values };
         });
         look.stepFade = typeof po.crossfadeDuration === "number" ? po.crossfadeDuration : 0;
         if (look.steps[0]) merge(look.values, look.steps[0].values);

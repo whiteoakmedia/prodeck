@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CREW_SESSION_KEY, realInvoke, setWebToken } from "../lib/tauri";
 import { JOIN_TICKET_KEY, joinFormProblem, joinPollMs, type JoinStatus } from "../lib/posterJoin";
 import lockupStacked from "../assets/prodeck-lockup-stacked-color.svg";
+import { tr } from "../lib/i18n";
 
 interface Ticket {
   session: string;
@@ -97,15 +98,14 @@ export function PosterJoin() {
   return (
     <div className="web-login">
       <div className="web-login-card">
-        <img className="login-lockup" src={lockupStacked} alt="ProDeck by White Oak Media" />
+        <img className="login-lockup" src={lockupStacked} alt={tr("ProDeck by White Oak Media")} />
         {ticket ? (
           <>
-            <h2 style={{ margin: "4px 0 0" }}>Thanks, {ticket.name.split(" ")[0]}</h2>
+            <h2 style={{ margin: "4px 0 0" }}>{tr("Thanks, ")}{ticket.name.split(" ")[0]}</h2>
             <p className="muted">
-              Ask whoever is at the production computer to approve you. They'll see your name under
-              Crew Members. Keep this page open and you'll be let in as soon as they do.
+              {tr("Ask whoever is at the production computer to approve you. They'll see your name under Crew Members. Keep this page open and you'll be let in as soon as they do.")}
             </p>
-            <p className="muted small">Waiting for the booth…</p>
+            <p className="muted small">{tr("Waiting for the booth…")}</p>
             <button
               className="btn ghost"
               onClick={() => {
@@ -113,21 +113,21 @@ export function PosterJoin() {
                 setTicket(null);
               }}
             >
-              Start over
+              {tr("Start over")}
             </button>
           </>
         ) : (
           <form onSubmit={submit} style={{ display: "contents" }}>
-            <h2 style={{ margin: "4px 0 0" }}>Join the crew</h2>
+            <h2 style={{ margin: "4px 0 0" }}>{tr("Join the crew")}</h2>
             {gone ? (
-              <p className="muted">The booth didn't approve that request. Check with whoever is at the production computer, then try again.</p>
+              <p className="muted">{tr("The booth didn't approve that request. Check with whoever is at the production computer, then try again.")}</p>
             ) : (
-              <p className="muted">Your name and a PIN you'll remember. The booth approves you, then you're in.</p>
+              <p className="muted">{tr("Your name and a PIN you'll remember. The booth approves you, then you're in.")}</p>
             )}
             <input
               id="join-name"
               className="input"
-              placeholder="Your name"
+              placeholder={tr("Your name")}
               autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -136,7 +136,7 @@ export function PosterJoin() {
             <input
               id="join-pin"
               className="input"
-              placeholder="4 digit PIN"
+              placeholder={tr("4 digit PIN")}
               inputMode="numeric"
               autoComplete="off"
               value={pin}
@@ -144,7 +144,7 @@ export function PosterJoin() {
             />
             {err && <p className="error">{err}</p>}
             <button className="btn primary" type="submit" disabled={busy}>
-              {busy ? "Sending…" : "Ask to join"}
+              {busy ? tr("Sending…") : tr("Ask to join")}
             </button>
           </form>
         )}

@@ -26,6 +26,7 @@ import "@xyflow/react/dist/style.css";
 import { askText } from "../lib/dialogs";
 import type { LiveView, NodeKind, RoutingMap, Transport } from "../lib/routing";
 import { canConnect, COLUMNS, layoutGraph, newNodePos, NODE_H, NODE_W, paintGraph, type GNode, type GraphFilter, type NodePaint } from "../lib/routingLayout";
+import { tr } from "../lib/i18n";
 
 // The map as boxes and lines — the Routing Bible's diagrams, live. Loaded
 // lazily by the Routing page so phones and the web viewer never fetch React
@@ -57,19 +58,19 @@ export interface RoutingGraphProps extends GraphActions {
 }
 
 const FILTERS: { id: GraphFilter; label: string }[] = [
-  { id: "slink", label: "Only SLink" },
-  { id: "dante", label: "Only Dante" },
-  { id: "local", label: "Only Local" },
-  { id: "all", label: "Show all" },
+  { id: "slink", label: tr("Only SLink") },
+  { id: "dante", label: tr("Only Dante") },
+  { id: "local", label: tr("Only Local") },
+  { id: "all", label: tr("Show all") },
 ];
 
 const KIND_LABEL: Record<NodeKind, string> = {
-  source: "Source",
-  door: "Door",
-  channel: "Channel",
+  source: tr("Source"),
+  door: tr("Door"),
+  channel: tr("Channel"),
   bus: "Bus",
-  output: "Output",
-  destination: "Destination",
+  output: tr("Output"),
+  destination: tr("Destination"),
 };
 
 type NData = { g: GNode; paint: NodePaint["paint"]; sub?: string; key: string };
@@ -90,11 +91,11 @@ const KindNode = memo(function KindNode({ data, selected }: NodeProps<Node<NData
     .filter(Boolean)
     .join(" ");
   return (
-    <div className={cls} style={{ width: NODE_W, minHeight: NODE_H }} title={g.pinned ? "Nudged by hand — drag to move, or it stays here" : undefined}>
+    <div className={cls} style={{ width: NODE_W, minHeight: NODE_H }} title={g.pinned ? tr("Nudged by hand — drag to move, or it stays here") : undefined}>
       {g.kind !== "source" && <Handle type="target" position={Position.Left} className="rg-port" />}
       <div className="rg-node-label">{g.label}</div>
       {data.sub && <div className="rg-node-sub mono">{data.sub}</div>}
-      {p.signal && <span className="rg-dot" title="Signal reaching the booth" />}
+      {p.signal && <span className="rg-dot" title={tr("Signal reaching the booth")} />}
       {g.kind !== "destination" && <Handle type="source" position={Position.Right} className="rg-port" />}
     </div>
   );
@@ -233,7 +234,7 @@ function Inner(props: RoutingGraphProps) {
       let at: string | undefined;
       if (b === "door" || b === "channel") {
         const toLabel = map.nodes.find((n) => n.id === c.target)?.label ?? b;
-        const v = await askText(b === "door" ? `Which socket on ${toLabel} does this land on?` : `Which ${toLabel} socket feeds this channel? (the door's input number)`, "");
+        const v = await askText(b === "door" ? tr`Which socket on ${toLabel} does this land on?` : tr`Which ${toLabel} socket feeds this channel? (the door's input number)`, "");
         if (v === null) return;
         at = v.trim() || undefined;
       }
@@ -252,7 +253,7 @@ function Inner(props: RoutingGraphProps) {
   );
 
   async function addNode(kind: NodeKind) {
-    const label = await askText(kind === "channel" ? "Channel number (or a stereo range like 11-12)" : `Name for the new ${KIND_LABEL[kind].toLowerCase()}`, "");
+    const label = await askText(kind === "channel" ? tr("Channel number (or a stereo range like 11-12)") : tr`Name for the new ${KIND_LABEL[kind].toLowerCase()}`, "");
     if (!label || !label.trim()) return;
     props.onAddNode(kind, label.trim(), newNodePos(graph, kind));
   }
@@ -273,7 +274,7 @@ function Inner(props: RoutingGraphProps) {
         </div>
         {editing && (
           <div className="rg-add">
-            <span className="rg-add-label mono">Add</span>
+            <span className="rg-add-label mono">{tr("Add")}</span>
             {COLUMNS.map((k) => (
               <button key={k} onClick={() => addNode(k)}>
                 {KIND_LABEL[k]}
@@ -281,10 +282,10 @@ function Inner(props: RoutingGraphProps) {
             ))}
           </div>
         )}
-        <button className="rg-fit" onClick={fitWidth} title="Fit the columns to the window">
-          Fit
+        <button className="rg-fit" onClick={fitWidth} title={tr("Fit the columns to the window")}>
+          {tr("Fit")}
         </button>
-        <span className="rg-hint">{editing ? "Drag to nudge · port to port connects · Delete removes · double-click walks · scroll to move, ⌘-scroll to zoom" : "Scroll to move down the sheet · ⌘-scroll or pinch to zoom · double-click a box to walk it"}</span>
+        <span className="rg-hint">{editing ? tr("Drag to nudge · port to port connects · Delete removes · double-click walks · scroll to move, ⌘-scroll to zoom") : tr("Scroll to move down the sheet · ⌘-scroll or pinch to zoom · double-click a box to walk it")}</span>
       </div>
     <ReactFlow
       nodes={nodes}
@@ -317,9 +318,9 @@ function Inner(props: RoutingGraphProps) {
         <span className="rg-leg t-slink">SLink</span>
         <span className="rg-leg t-dante">Dante</span>
         <span className="rg-leg t-local">Local</span>
-        <span className="rg-leg dashed">dead</span>
-        <span className="rg-leg dotted">unverified</span>
-        <span className="rg-leg live">signal</span>
+        <span className="rg-leg dashed">{tr("dead")}</span>
+        <span className="rg-leg dotted">{tr("unverified")}</span>
+        <span className="rg-leg live">{tr("signal")}</span>
       </Panel>
     </ReactFlow>
     </>

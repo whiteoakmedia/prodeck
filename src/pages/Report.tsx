@@ -19,6 +19,7 @@ import {
 } from "../lib/tauri";
 import { askConfirm } from "../lib/dialogs";
 import type { TrackedItem } from "../trackingStore";
+import { locale, tr, trn } from "../lib/i18n";
 
 // A frozen snapshot of one service. Written once, never recomputed: the whole
 // point is that it survives a Reset, a re-synced plan whose item ids changed,
@@ -97,12 +98,12 @@ function fmtDelta(sec: number): string {
 }
 function fmtDeltaClock(sec: number): string {
   const r = Math.round(sec);
-  if (r === 0) return "on time";
+  if (r === 0) return tr("on time");
   return `${r > 0 ? "+" : "−"}${fmtClock(Math.abs(r))}`;
 }
 
 const fmtTime = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 const deltaClass = (d: number) => (Math.abs(d) <= 15 ? "" : d > 0 ? "over" : "under");
 
@@ -224,7 +225,7 @@ export function Report() {
       // The load already refuses to start from empty on a bad read — but
       // nothing stopped Save afterwards. Pressing "Save report" then wrote a
       // ONE-element array, destroying every previously saved service.
-      if (savedErr) throw new Error("Saved reports couldn't be read — not overwriting them.");
+      if (savedErr) throw new Error(tr("Saved reports couldn't be read — not overwriting them."));
       const prev = saved;
       setSaved(next);
       try {
@@ -247,10 +248,10 @@ export function Report() {
     // A day's practice: named by the day it happened, and which plan it was for.
     if (timeId === "practice") {
       const day = h.startedAt
-        ? new Date(h.startedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
-        : "Practice";
+        ? new Date(h.startedAt).toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })
+        : tr("Practice");
       const forPlan = h.planDate ?? pco.plans.find((p) => p.id === planId)?.date ?? null;
-      return `${day} | PRACTICE${forPlan ? ` for ${forPlan}` : ""}`;
+      return tr`${day} | PRACTICE${forPlan ? tr` for ${forPlan}` : ""}`;
     }
     const plan = pco.plans.find((p) => p.id === planId);
     let date = h.planDate ?? plan?.date ?? null;
@@ -263,17 +264,17 @@ export function Report() {
     // longer resolve, when the service ran is still known from its own data.
     if ((!date || !time) && h.startedAt) {
       const d = new Date(h.startedAt);
-      date ??= d.toLocaleDateString(undefined, {
+      date ??= d.toLocaleDateString(locale(), {
         month: "long",
         day: "numeric",
         year: "numeric",
       });
-      time ??= d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+      time ??= d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
     }
-    const base = date && time ? `${date} | ${time}` : date ?? time ?? "Unlabelled service";
+    const base = date && time ? `${date} | ${time}` : date ?? time ?? tr("Unlabelled service");
     // Rehearsals are tracked in their own bucket — mark them so a practice run
     // is never mistaken for the service's real numbers.
-    return h.rehearsal ? `${base} | REHEARSAL` : base;
+    return h.rehearsal ? tr`${base} | REHEARSAL` : base;
   }
 
   // Saved snapshots are addressed as "saved:<id>" so they can share the one
@@ -336,27 +337,22 @@ export function Report() {
     // the data DOES exist on disk and the operator would assume it's gone.
     return (
       <div className="page">
-        <header className="page-head"><h1>Analytics</h1></header>
+        <header className="page-head"><h1>{tr("Analytics")}</h1></header>
         <div className="empty">
           <div className="eic"><Icon name="report" size={22} /></div>
           {loadError || savedErr ? (
             <>
-              <h4>Can't read saved data — nothing has been lost</h4>
+              <h4>{tr("Can't read saved data — nothing has been lost")}</h4>
               <p className="error">{loadError ?? savedErr}</p>
               <p>
-                Your services are still on disk. ProDeck has stopped writing to that file so it
-                can't be overwritten, and it won't record new services until this is fixed —
-                restore the file (a <code>.bak.json</code> copy sits next to it) and restart
-                ProDeck.
+                {tr("Your services are still on disk. ProDeck has stopped writing to that file so it can't be overwritten, and it won't record new services until this is fixed — restore the file (a ")}<code>.bak.json</code>{tr(" copy sits next to it) and restart ProDeck.")}
               </p>
             </>
           ) : (
             <>
-              <h4>No services tracked yet</h4>
+              <h4>{tr("No services tracked yet")}</h4>
               <p>
-                Load a Planning Center plan and run a service (advance through items in PCO Live).
-                The app captures planned vs. actual time and SPL per item, and every service is
-                saved here so you can come back to it any week.
+                {tr("Load a Planning Center plan and run a service (advance through items in PCO Live). The app captures planned vs. actual time and SPL per item, and every service is saved here so you can come back to it any week.")}
               </p>
             </>
           )}
@@ -368,34 +364,34 @@ export function Report() {
 
   function copySummary() {
     const lines: string[] = [];
-    lines.push(`PRODUCTION REPORT — ${label}`);
+    lines.push(tr`PRODUCTION REPORT — ${label}`);
     lines.push("=".repeat(52));
     lines.push(
-      `Total: planned ${fmtClock(sum.planned)} · actual ${fmtClock(sum.actual)} · ` +
-        `${fmtDeltaClock(sum.delta)} · peak ${sum.peak > -100 ? Math.round(sum.peak) : "—"}dB · ` +
-        `avg ${sum.avg > -100 ? Math.round(sum.avg) : "—"}dB`,
+      tr`Total: planned ${fmtClock(sum.planned)} · actual ${fmtClock(sum.actual)} · ` +
+        tr`${fmtDeltaClock(sum.delta)} · peak ${sum.peak > -100 ? Math.round(sum.peak) : "—"}dB · ` +
+        tr`avg ${sum.avg > -100 ? Math.round(sum.avg) : "—"}dB`,
     );
     if (checkins.length) {
       lines.push("");
-      lines.push("CREW CHECK-IN");
+      lines.push(tr("CREW CHECK-IN"));
       for (const c of checkins) {
         const d = c.at && c.expected ? Math.round((c.at - c.expected) / 60000) : null;
         lines.push(
           `  ${c.name.slice(0, 20).padEnd(21)}${(c.role || "—").slice(0, 14).padEnd(15)}` +
-            `${(c.at ? fmtTime(c.at) : "not checked in").padEnd(16)}` +
-            `${d === null ? "" : d === 0 ? "on time" : `${d > 0 ? "+" : ""}${d}m`}`,
+            `${(c.at ? fmtTime(c.at) : tr("not checked in")).padEnd(16)}` +
+            `${d === null ? "" : d === 0 ? tr("on time") : `${d > 0 ? "+" : ""}${d}m`}`,
         );
       }
     }
     if (taps)
       lines.push(
-        `NFC taps: ${taps.total}` +
+        tr`NFC taps: ${taps.total}` +
           (taps.keywords.length
             ? ` (${taps.keywords.map((k) => `${k.state} ${k.taps}`).join(", ")})`
             : ""),
       );
     lines.push("");
-    lines.push(`  ${"Item".padEnd(28)} ${"Sched".padEnd(8)} ${"Actual".padEnd(8)} ${"+/-".padEnd(8)} pk/avg`);
+    lines.push(tr`  ${tr("Item").padEnd(28)} ${tr("Sched").padEnd(8)} ${tr("Actual").padEnd(8)} ${"+/-".padEnd(8)} pk/avg`);
     for (const r of rows) {
       lines.push(
         `  ${r.title.slice(0, 27).padEnd(28)} ${fmtDur(r.planned).padEnd(8)} ` +
@@ -439,14 +435,14 @@ export function Report() {
       let tapNote: string | undefined;
       if (!serviceWindow) {
         tapNote = sel.rehearsal
-          ? "Practice runs don't count taps: the people tapping are at a service."
-          : "No start/end time was recorded for this service, so taps can't be attributed to it.";
+          ? tr("Practice runs don't count taps: the people tapping are at a service.")
+          : tr("No start/end time was recorded for this service, so taps can't be attributed to it.");
       } else {
         try {
           taps = await tapStatsRange(serviceWindow.from, serviceWindow.to);
         } catch (e) {
           // A saved report is worth more than the taps in it — never block it.
-          tapNote = `Tap counts unavailable: ${e}`;
+          tapNote = tr`Tap counts unavailable: ${e}`;
         }
       }
       const now = Date.now();
@@ -468,8 +464,8 @@ export function Report() {
       setSelKey(`saved:${report.id}`);
       setSaveMsg(
         taps
-          ? `✓ Saved — ${taps.total} tap${taps.total === 1 ? "" : "s"} included.`
-          : "✓ Saved.",
+          ? trn(taps.total, "✓ Saved — {0} tap included.", "✓ Saved — {0} taps included.")
+          : tr("✓ Saved."),
       );
     } catch (e) {
       setSaveMsg(`✗ ${e}`);
@@ -479,7 +475,7 @@ export function Report() {
   }
 
   async function deleteSaved(r: SavedReport) {
-    if (!(await askConfirm(`Delete the saved report "${r.label}"?`, "Delete"))) return;
+    if (!(await askConfirm(tr`Delete the saved report "${r.label}"?`, tr("Delete")))) return;
     try {
       await persist(saved.filter((s) => s.id !== r.id));
     } catch (e) {
@@ -496,8 +492,8 @@ export function Report() {
   // chrome) and print it via the browser — WebView window.print() is unreliable.
   function buildReportHtml(): string {
     const checkinHtml = checkins.length
-      ? `<h2>Crew Check-in</h2><table><thead><tr><th>Name</th><th>Role</th>` +
-        `<th class="n">Expected</th><th class="n">Arrived</th><th class="n">+/−</th></tr></thead><tbody>` +
+      ? tr("<h2>Crew Check-in</h2><table><thead><tr><th>Name</th><th>Role</th>") +
+        tr("<th class=\"n\">Expected</th><th class=\"n\">Arrived</th><th class=\"n\">+/−</th></tr></thead><tbody>") +
         [...checkins]
           .sort((a, b) => (a.at ? 1 : 0) - (b.at ? 1 : 0) || (a.at ?? 0) - (b.at ?? 0))
           .map((c) => {
@@ -505,16 +501,16 @@ export function Report() {
             return (
               `<tr><td>${esc(c.name)}</td><td>${esc(c.role || "—")}</td>` +
               `<td class="n">${c.expected ? fmtTime(c.expected) : "—"}</td>` +
-              `<td class="n">${c.at ? fmtTime(c.at) : "not checked in"}</td>` +
+              `<td class="n">${c.at ? fmtTime(c.at) : tr("not checked in")}</td>` +
               `<td class="n ${d === null ? "" : d > 0 ? "over" : "under"}">` +
-              `${d === null ? "—" : d === 0 ? "on time" : `${d > 0 ? "+" : ""}${d}m`}</td></tr>`
+              `${d === null ? "—" : d === 0 ? tr("on time") : `${d > 0 ? "+" : ""}${d}m`}</td></tr>`
             );
           })
           .join("") +
         `</tbody></table>`
       : "";
     const tapsHtml = taps
-      ? `<h2>NFC Taps</h2><div class="team"><div class="person"><span>Total during service</span>` +
+      ? tr("<h2>NFC Taps</h2><div class=\"team\"><div class=\"person\"><span>Total during service</span>") +
         `<span class="mic">${taps.total}</span></div>` +
         taps.keywords
           .map(
@@ -527,10 +523,10 @@ export function Report() {
     const tot = (k: string, v: string, s: string) =>
       `<div class="tot"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
     const totals = [
-      tot("Actual total", fmtClock(sum.actual), `${fmtClock(sum.planned)} planned`),
-      tot("Variance", fmtDeltaClock(sum.delta), "vs. plan"),
-      tot("Peak SPL", sum.peak > -100 ? `${Math.round(sum.peak)} dB` : "—", "loudest moment"),
-      tot("Avg SPL", sum.avg > -100 ? `${Math.round(sum.avg)} dB` : "—", `${sum.tracked}/${sum.items} items run`),
+      tot(tr("Actual total"), fmtClock(sum.actual), tr`${fmtClock(sum.planned)} planned`),
+      tot(tr("Variance"), fmtDeltaClock(sum.delta), tr("vs. plan")),
+      tot(tr("Peak SPL"), sum.peak > -100 ? `${Math.round(sum.peak)} dB` : "—", tr("loudest moment")),
+      tot(tr("Avg SPL"), sum.avg > -100 ? `${Math.round(sum.avg)} dB` : "—", tr`${sum.tracked}/${sum.items} items run`),
     ].join("");
     const body = rows
       .map((r) => {
@@ -547,25 +543,25 @@ export function Report() {
       })
       .join("");
     const team = roster.length
-      ? `<h2>Team &amp; Mic Assignments</h2><div class="team">` +
+      ? tr("<h2>Team &amp; Mic Assignments</h2><div class=\"team\">") +
         roster
           .map((m) => {
             const mic = pco.micFor(m.id, m.position).mic;
-            return `<div class="person"><span>${esc(m.name)} <span style="color:#999">${esc(m.position)}</span></span><span class="mic">${mic ? "Mic " + esc(mic) : "—"}</span></div>`;
+            return `<div class="person"><span>${esc(m.name)} <span style="color:#999">${esc(m.position)}</span></span><span class="mic">${mic ? tr("Mic ") + esc(mic) : "—"}</span></div>`;
           })
           .join("") +
         `</div>`
       : "";
     return (
       `<!doctype html><html><head><meta charset="utf-8">` +
-      `<title>Production Report — ${esc(label)}</title><style>${PRINT_CSS}</style></head><body>` +
-      `<h1>Production Report</h1><div class="sub">${esc(label)}${isLive ? " · live" : ""}</div>` +
+      tr`<title>Production Report — ${esc(label)}</title><style>${PRINT_CSS}</style></head><body>` +
+      tr`<h1>Production Report</h1><div class="sub">${esc(label)}${isLive ? tr(" · live") : ""}</div>` +
       `<div class="totals">${totals}</div>` +
       tapsHtml +
       checkinHtml +
-      `<table><thead><tr><th>Item</th><th class="n">Sched</th><th class="n">Actual</th><th class="n">+/−</th><th class="n">Peak</th><th class="n">Avg</th></tr></thead><tbody>${body}</tbody></table>` +
+      tr`<table><thead><tr><th>Item</th><th class="n">Sched</th><th class="n">Actual</th><th class="n">+/−</th><th class="n">Peak</th><th class="n">Avg</th></tr></thead><tbody>${body}</tbody></table>` +
       team +
-      `<div class="foot">Generated by ProDeck</div>` +
+      tr("<div class=\"foot\">Generated by ProDeck</div>") +
       `<script>window.onload=function(){setTimeout(function(){window.print();},300);};</script>` +
       `</body></html>`
     );
@@ -589,22 +585,22 @@ export function Report() {
   return (
     <div className="page report-page">
       <header className="page-head">
-        <h1>Analytics</h1>
+        <h1>{tr("Analytics")}</h1>
         <select
           className="input an-picker"
           value={savedSel ? `saved:${savedSel.id}` : sel?.key ?? ""}
           onChange={(e) => setSelKey(e.target.value)}
-          title="Choose a service to review"
+          title={tr("Choose a service to review")}
         >
           {/* Services the picker can name, then rehearsals, then the buckets
               PCO can no longer resolve — five bare "Unlabelled service" rows
               used to sit interleaved with the real ones. */}
           {(() => {
             const labeled = hist.filter(
-              (h) => !h.rehearsal && labelFor(h) !== "Unlabelled service",
+              (h) => !h.rehearsal && labelFor(h) !== tr("Unlabelled service"),
             );
             const rehearsals = hist.filter(
-              (h) => h.rehearsal && labelFor(h) !== "Unlabelled service | REHEARSAL",
+              (h) => h.rehearsal && labelFor(h) !== tr`${tr("Unlabelled service")} | REHEARSAL`,
             );
             const unlabeled = hist.filter(
               (h) => !labeled.includes(h) && !rehearsals.includes(h),
@@ -612,23 +608,23 @@ export function Report() {
             const opt = (h: ServiceHistory) => (
               <option key={h.key} value={h.key}>
                 {labelFor(h)}
-                {h.key === currentKey ? "  (live)" : ""}
+                {h.key === currentKey ? tr("  (live)") : ""}
               </option>
             );
             return (
               <>
-                <optgroup label="Services">{labeled.map(opt)}</optgroup>
+                <optgroup label={tr("Services")}>{labeled.map(opt)}</optgroup>
                 {rehearsals.length > 0 && (
-                  <optgroup label="Rehearsals">{rehearsals.map(opt)}</optgroup>
+                  <optgroup label={tr("Rehearsals")}>{rehearsals.map(opt)}</optgroup>
                 )}
                 {unlabeled.length > 0 && (
-                  <optgroup label="Old / unidentified runs">{unlabeled.map(opt)}</optgroup>
+                  <optgroup label={tr("Old / unidentified runs")}>{unlabeled.map(opt)}</optgroup>
                 )}
               </>
             );
           })()}
           {saved.length > 0 && (
-            <optgroup label="Saved reports">
+            <optgroup label={tr("Saved reports")}>
               {saved.map((r) => (
                 <option key={r.id} value={`saved:${r.id}`}>
                   ★ {r.label}
@@ -639,7 +635,7 @@ export function Report() {
         </select>
         <div className="grow" style={{ flex: 1 }} />
         <button className="btn small ghost" onClick={copySummary}>
-          {copied ? "Copied ✓" : "Copy summary"}
+          {copied ? tr("Copied ✓") : tr("Copy summary")}
         </button>
         {!IS_WEB && !savedSel && sel && (
           <button
@@ -647,9 +643,9 @@ export function Report() {
             onClick={saveReport}
             disabled={busy || !!savedErr}
             {...(savedErr ? { "aria-disabled": true } : {})}
-            title="Freeze this service — items, times, SPL and tap counts — into a saved report that Reset can't touch."
+            title={tr("Freeze this service — items, times, SPL and tap counts — into a saved report that Reset can't touch.")}
           >
-            {busy ? "Saving…" : "Save report"}
+            {busy ? tr("Saving…") : tr("Save report")}
           </button>
         )}
         {!IS_WEB && savedSel && (
@@ -658,69 +654,67 @@ export function Report() {
             disabled={!!savedErr}
             onClick={() => deleteSaved(savedSel)}
           >
-            Delete
+            {tr("Delete")}
           </button>
         )}
         <button className="btn small ghost" onClick={doPrint}>
-          Print
+          {tr("Print")}
         </button>
       </header>
 
       {loadError && (
         <div className="banner">
           <span className="error">
-            Live tracking is NOT recording this session — {loadError} Saved reports below are
-            unaffected.
+            {tr("Live tracking is NOT recording this session — ")}{loadError}{tr(" Saved reports below are unaffected.")}
           </span>
         </div>
       )}
       {savedErr && (
         <div className="banner">
-          <span className="error">Saved reports couldn't be read — {savedErr}</span>
+          <span className="error">{tr("Saved reports couldn't be read — ")}{savedErr}</span>
         </div>
       )}
       {saveMsg && <div className="banner">{saveMsg}</div>}
       {savedSel && (
         <div className="banner">
-          Saved report — frozen {new Date(savedSel.savedAt).toLocaleString()}. Live tracking
-          changes and Reset don't affect it.
+          {tr("Saved report — frozen ")}{new Date(savedSel.savedAt).toLocaleString(locale())}{tr(". Live tracking changes and Reset don't affect it.")}
         </div>
       )}
 
       {/* Big totals — planned / actual / variance, like the PCO analytics header */}
       <section className="card an-totals">
         <div className="an-total">
-          <span className="an-total-k">Actual total</span>
+          <span className="an-total-k">{tr("Actual total")}</span>
           <span className="an-total-v">{fmtClock(sum.actual)}</span>
-          <span className="an-total-sub">{fmtClock(sum.planned)} planned</span>
+          <span className="an-total-sub">{fmtClock(sum.planned)}{tr(" planned")}</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Variance</span>
+          <span className="an-total-k">{tr("Variance")}</span>
           <span className={`an-total-v ${deltaClass(sum.delta)}`}>{fmtDeltaClock(sum.delta)}</span>
           {/* actual covers only items that ran; planned covers the whole plan —
               so mid-service (or with cut items) this reads "under" by design */}
-          <span className="an-total-sub">vs. full plan</span>
+          <span className="an-total-sub">{tr("vs. full plan")}</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Peak SPL</span>
+          <span className="an-total-k">{tr("Peak SPL")}</span>
           <span className="an-total-v">{sum.peak > -100 ? `${Math.round(sum.peak)}` : "—"}<small> dB</small></span>
-          <span className="an-total-sub">loudest moment</span>
+          <span className="an-total-sub">{tr("loudest moment")}</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Avg SPL</span>
+          <span className="an-total-k">{tr("Avg SPL")}</span>
           <span className="an-total-v">{sum.avg > -100 ? `${Math.round(sum.avg)}` : "—"}<small> dB</small></span>
-          <span className="an-total-sub">{sum.tracked}/{sum.items} items run</span>
+          <span className="an-total-sub">{sum.tracked}/{sum.items}{tr(" items run")}</span>
         </div>
       </section>
 
       {/* NFC taps inside this service's own window */}
       <section className="card">
         <div className="card-head">
-          <h3>NFC taps</h3>
+          <h3>{tr("NFC taps")}</h3>
           {serviceWindow && (
             <span className="muted small">
-              {new Date(serviceWindow.from).toLocaleTimeString()} –{" "}
-              {new Date(serviceWindow.to).toLocaleTimeString()}
+              {new Date(serviceWindow.from).toLocaleTimeString(locale())} –{" "}
+              {new Date(serviceWindow.to).toLocaleTimeString(locale())}
             </span>
           )}
         </div>
@@ -729,9 +723,9 @@ export function Report() {
             <>
               <div className="an-totals" style={{ padding: 0, border: 0 }}>
                 <div className="an-total">
-                  <span className="an-total-k">Taps</span>
+                  <span className="an-total-k">{tr("Taps")}</span>
                   <span className="an-total-v">{taps.total}</span>
-                  <span className="an-total-sub">during this service</span>
+                  <span className="an-total-sub">{tr("during this service")}</span>
                 </div>
               </div>
               <div className="field-row" style={{ flexWrap: "wrap" }}>
@@ -743,14 +737,14 @@ export function Report() {
               </div>
             </>
           ) : (
-            <p className="muted small">No taps during this service.</p>
+            <p className="muted small">{tr("No taps during this service.")}</p>
           )
         ) : (
           <p className="muted small">
             {savedSel?.tapNote ??
               (serviceWindow
-                ? "Tap counts unavailable — the edge couldn't be reached."
-                : "No start/end time was recorded for this service, so taps can't be attributed to it. Services tracked from now on will have one.")}
+                ? tr("Tap counts unavailable — the edge couldn't be reached.")
+                : tr("No start/end time was recorded for this service, so taps can't be attributed to it. Services tracked from now on will have one."))}
           </p>
         )}
       </section>
@@ -759,19 +753,19 @@ export function Report() {
       {checkins.length > 0 && (
         <section className="card">
           <div className="card-head">
-            <h3>Crew check-in</h3>
+            <h3>{tr("Crew check-in")}</h3>
             <span className="muted small">
-              {checkins.filter((c) => c.at).length} of {checkins.length} checked in
+              {checkins.filter((c) => c.at).length}{tr(" of ")}{checkins.length}{tr(" checked in")}
             </span>
           </div>
           <div className="rep-scroll">
             <table className="track an-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Role</th>
-                  <th className="an-num">Expected</th>
-                  <th className="an-num">Arrived</th>
+                  <th>{tr("Name")}</th>
+                  <th>{tr("Role")}</th>
+                  <th className="an-num">{tr("Expected")}</th>
+                  <th className="an-num">{tr("Arrived")}</th>
                   <th className="an-num">+/−</th>
                 </tr>
               </thead>
@@ -790,10 +784,10 @@ export function Report() {
                           {c.expected ? fmtTime(c.expected) : "—"}
                         </td>
                         <td className={`an-num ${c.at ? "" : "over"}`}>
-                          {c.at ? fmtTime(c.at) : "not checked in"}
+                          {c.at ? fmtTime(c.at) : tr("not checked in")}
                         </td>
                         <td className={`an-num ${d === null ? "" : d > 0 ? "over" : "under"}`}>
-                          {d === null ? "—" : d === 0 ? "on time" : `${d > 0 ? "+" : ""}${d}m`}
+                          {d === null ? "—" : d === 0 ? tr("on time") : `${d > 0 ? "+" : ""}${d}m`}
                         </td>
                       </tr>
                     );
@@ -807,21 +801,21 @@ export function Report() {
       {/* Per-item analytics with bars */}
       <section className="card">
         <div className="card-head">
-          <h3>Items</h3>
-          {isLive && <span className="chip online">live</span>}
-          {(savedSel?.rehearsal ?? sel?.rehearsal) && <span className="chip">rehearsal</span>}
+          <h3>{tr("Items")}</h3>
+          {isLive && <span className="chip online">{tr("live")}</span>}
+          {(savedSel?.rehearsal ?? sel?.rehearsal) && <span className="chip">{tr("rehearsal")}</span>}
         </div>
         <div className="rep-scroll">
           <table className="track an-table">
             <thead>
               <tr>
-                <th>Item</th>
-                <th className="an-barhead">Scheduled vs. actual</th>
-                <th className="an-num">Sched</th>
-                <th className="an-num">Actual</th>
+                <th>{tr("Item")}</th>
+                <th className="an-barhead">{tr("Scheduled vs. actual")}</th>
+                <th className="an-num">{tr("Sched")}</th>
+                <th className="an-num">{tr("Actual")}</th>
                 <th className="an-num">+/−</th>
-                <th className="an-num">Peak</th>
-                <th className="an-num">Avg</th>
+                <th className="an-num">{tr("Peak")}</th>
+                <th className="an-num">{tr("Avg")}</th>
               </tr>
             </thead>
             <tbody>
@@ -832,17 +826,17 @@ export function Report() {
           </table>
         </div>
         <div className="an-legend">
-          <span><i className="an-key ok" /> under / on time</span>
-          <span><i className="an-key plan" /> within plan</span>
-          <span><i className="an-key over" /> over</span>
-          <span><i className="an-key sched" /> scheduled (not run)</span>
+          <span><i className="an-key ok" />{tr(" under / on time")}</span>
+          <span><i className="an-key plan" />{tr(" within plan")}</span>
+          <span><i className="an-key over" />{tr(" over")}</span>
+          <span><i className="an-key sched" />{tr(" scheduled (not run)")}</span>
         </div>
       </section>
 
       {/* Team & mic reference (live service only) */}
       {roster.length > 0 && (
         <section className="card">
-          <div className="card-head"><h3>Team &amp; Mic Assignments</h3><span className="count">{roster.length}</span></div>
+          <div className="card-head"><h3>{tr("Team & Mic Assignments")}</h3><span className="count">{roster.length}</span></div>
           <div className="cb-pad">
             <div className="rep-team">
               {roster.map((m) => {
@@ -852,7 +846,7 @@ export function Report() {
                     <Avatar src={m.photo} name={m.name} size={26} />
                     <span className="rep-name">{m.name}</span>
                     <span className="rep-pos muted small">{m.position}</span>
-                    <span className="rep-mic">{mic ? `Mic ${mic}` : "—"}</span>
+                    <span className="rep-mic">{mic ? tr`Mic ${mic}` : "—"}</span>
                   </div>
                 );
               })}

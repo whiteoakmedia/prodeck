@@ -13,12 +13,13 @@
  * shapes are recognised.
  */
 import { PcoError } from "./tauri";
+import { tr } from "./i18n";
 
 export const PCO_LIVE_FORBIDDEN_FOLLOW =
-  "Your Planning Center login isn't allowed to control Services Live for this plan, so Follow can't move it. A Planning Center admin can raise your permission for this service type.";
+  tr("Your Planning Center login isn't allowed to control Services Live for this plan, so Follow can't move it. A Planning Center admin can raise your permission for this service type.");
 
 export const PCO_LIVE_FORBIDDEN_BUTTON =
-  "Your Planning Center login isn't allowed to control Services Live for this plan. A Planning Center admin can raise your permission for this service type.";
+  tr("Your Planning Center login isn't allowed to control Services Live for this plan. A Planning Center admin can raise your permission for this service type.");
 
 /** True when a LIVE failure is Planning Center refusing permission (403). */
 export function isPcoLiveForbidden(e: unknown): boolean {
@@ -37,7 +38,7 @@ export function pcoLiveErrorMessage(e: unknown, from: "follow" | "button"): stri
     return from === "follow" ? PCO_LIVE_FORBIDDEN_FOLLOW : PCO_LIVE_FORBIDDEN_BUTTON;
   }
   if (from === "follow") {
-    return `Couldn't take control of Planning Center Live, so Follow didn't move it. ${String(e)}`;
+    return tr`Couldn't take control of Planning Center Live, so Follow didn't move it. ${String(e)}`;
   }
   return String(e);
 }

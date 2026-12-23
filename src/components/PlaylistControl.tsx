@@ -7,6 +7,7 @@ import { ppGet, ppPlaylistTrigger } from "../lib/tauri";
 import { SlideThumb } from "./SlideThumb";
 import { Icon } from "./Icon";
 import { parseSlides, type Slide } from "../lib/slideOrder";
+import { tr } from "../lib/i18n";
 
 interface PlNode {
   uuid: string;
@@ -159,7 +160,7 @@ export function PlaylistControl({
             plIndex: rawIdx,
             arrangementUuid: it?.presentation_info?.arrangement_uuid ?? "",
             arrangementName: it?.presentation_info?.arrangement_name ?? "",
-            name: it?.id?.name ?? "Item",
+            name: it?.id?.name ?? tr("Item"),
             type: (it?.type ?? "presentation").toString().toLowerCase(),
             hidden: !!it?.is_hidden,
           }))
@@ -218,16 +219,16 @@ export function PlaylistControl({
   const trigger = (it: PlItem, cueIndex: number, alreadyActive: boolean) => {
     if (readOnly) return;
     if (!it.presUuid || !sel) {
-      setTrigErr("This item isn't linked to a presentation, so it can't be triggered.");
+      setTrigErr(tr("This item isn't linked to a presentation, so it can't be triggered."));
       return;
     }
     setTrigErr("");
     ppPlaylistTrigger(sel, it.plIndex, cueIndex, alreadyActive).catch((e) =>
-      setTrigErr(`Couldn't trigger that slide: ${e}`),
+      setTrigErr(tr`Couldn't trigger that slide: ${e}`),
     );
   };
 
-  if (!connected) return <div className="widget-empty">Not connected</div>;
+  if (!connected) return <div className="widget-empty">{tr("Not connected")}</div>;
 
   // Render a presentation's slides with a label row at each group boundary.
   const renderSlides = (it: PlItem, sl: Slide[], isLive: boolean) => {
@@ -253,9 +254,9 @@ export function PlaylistControl({
           className={`pl-slide ${isLive && liveIdx === s.index ? "active" : ""}`}
           onClick={() => trigger(it, s.index, isLive)}
           disabled={readOnly}
-          title={`${s.group ? s.group + " — " : ""}slide ${s.index + 1}${
+          title={tr`${s.group ? s.group + " — " : ""}slide ${s.index + 1}${
             s.text ? ": " + s.text : ""
-          }${readOnly ? " (view only)" : ""}`}
+          }${readOnly ? tr(" (view only)") : ""}`}
         >
           <SlideThumb
             uuid={it.presUuid}
@@ -278,7 +279,7 @@ export function PlaylistControl({
           value={sel ?? ""}
           onChange={(e) => onSelect(e.target.value || null)}
         >
-          <option value="">Select a playlist…</option>
+          <option value="">{tr("Select a playlist…")}</option>
           {playlists.map((p) => (
             <option key={p.uuid} value={p.uuid}>
               {`${"  ".repeat(p.depth)}${p.name}`}
@@ -287,15 +288,15 @@ export function PlaylistControl({
         </select>
         {items.length > 0 && (
           <button className="btn small ghost pl-expandall" onClick={toggleAll}>
-            {allOpen ? "Collapse all" : "Expand all"}
+            {allOpen ? tr("Collapse all") : tr("Expand all")}
           </button>
         )}
-        <div className="pl-zoom" title="Slide size">
+        <div className="pl-zoom" title={tr("Slide size")}>
           <button
             className="btn small ghost"
             onClick={() => changeSize(-SIZE_STEP)}
             disabled={size <= SIZE_MIN}
-            aria-label="Smaller slides"
+            aria-label={tr("Smaller slides")}
           >
             <Icon name="minus" size={13} />
           </button>
@@ -303,7 +304,7 @@ export function PlaylistControl({
             className="btn small ghost"
             onClick={() => changeSize(SIZE_STEP)}
             disabled={size >= SIZE_MAX}
-            aria-label="Bigger slides"
+            aria-label={tr("Bigger slides")}
           >
             <Icon name="plus" size={13} />
           </button>
@@ -317,11 +318,11 @@ export function PlaylistControl({
       )}
 
       {!sel ? (
-        <div className="widget-empty">Choose a playlist</div>
+        <div className="widget-empty">{tr("Choose a playlist")}</div>
       ) : loading ? (
-        <div className="widget-empty">Loading…</div>
+        <div className="widget-empty">{tr("Loading…")}</div>
       ) : items.length === 0 ? (
-        <div className="widget-empty">Empty playlist</div>
+        <div className="widget-empty">{tr("Empty playlist")}</div>
       ) : (
         <div className="pl-items" ref={listRef} onMouseDown={(e) => e.stopPropagation()}>
           {items.map((it) => {
@@ -334,20 +335,20 @@ export function PlaylistControl({
                 className={`pl-item ${isLive ? "live" : ""} ${it.hidden ? "hidden" : ""}`}
               >
                 <div className="pl-row">
-                  <button className="pl-name" onClick={() => toggle(it)} title="Show slides">
+                  <button className="pl-name" onClick={() => toggle(it)} title={tr("Show slides")}>
                     <span className={`pl-caret ${isExpanded ? "open" : ""}`}>▸</span>
                     <span className="pl-title">{it.name}</span>
                     {it.arrangementName && (
-                      <span className="pl-arr" title="Active arrangement">
+                      <span className="pl-arr" title={tr("Active arrangement")}>
                         {it.arrangementName}
                       </span>
                     )}
                     {sl !== undefined && <span className="pl-count">{sl.length}</span>}
                   </button>
-                  {isLive && <span className="pl-livetag">LIVE</span>}
+                  {isLive && <span className="pl-livetag">{tr("LIVE")}</span>}
                   {!readOnly && <button
                     className="btn small primary pl-go"
-                    title="Trigger from first slide"
+                    title={tr("Trigger from first slide")}
                     onClick={() => trigger(it, 0, isLive)}
                     disabled={!it.presUuid}
                   >
@@ -362,9 +363,9 @@ export function PlaylistControl({
                     }}
                   >
                     {sl === undefined ? (
-                      <span className="muted small">Loading…</span>
+                      <span className="muted small">{tr("Loading…")}</span>
                     ) : sl.length === 0 ? (
-                      <span className="muted small">No slides</span>
+                      <span className="muted small">{tr("No slides")}</span>
                     ) : (
                       renderSlides(it, sl, isLive)
                     )}

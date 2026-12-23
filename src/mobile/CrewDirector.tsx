@@ -41,6 +41,7 @@ import { CrewDash, WidgetCard } from "./CrewDash";
 import { clock, countdown } from "./fmt";
 import { orderTimers, useLiveTimers } from "../lib/liveTimers";
 import type { Widget } from "../lib/dashboards";
+import { tr } from "../lib/i18n";
 
 export type DirectorSub = "" | "screens" | "sound" | "video" | "lights" | "dash";
 
@@ -48,7 +49,7 @@ export type DirectorSub = "" | "screens" | "sound" | "video" | "lights" | "dash"
  *  playback are the sound team's, not a screen. */
 export const CLEAR_SCREEN_LAYERS = ["slide", "media", "video_input", "props", "messages", "announcements"];
 
-const QUICK_PAGES = ["Come to the booth", "Check your mic", "Stand by", "You're on next"];
+const QUICK_PAGES = [tr("Come to the booth"), tr("Check your mic"), tr("Stand by"), tr("You're on next")];
 
 /** The plan's length and service times, as lib/serviceWindow wants them. */
 function useServiceClock() {
@@ -111,9 +112,9 @@ export function CrewDirector({
   if (!open) return <DirectorGate onUnlocked={unlock} />;
 
   if (sub === "dash") return <CrewDash onBack={onBack} />;
-  if (sub === "screens") return <DirectorWidgets title="Screens" types={SCREEN_WIDGETS} onBack={onBack} />;
-  if (sub === "sound") return <DirectorWidgets title="Sound" types={SOUND_WIDGETS} onBack={onBack} note="View only. Changes stay at the desk." />;
-  if (sub === "video") return <DirectorWidgets title="Video" types={VIDEO_WIDGETS} onBack={onBack} />;
+  if (sub === "screens") return <DirectorWidgets title={tr("Screens")} types={SCREEN_WIDGETS} onBack={onBack} />;
+  if (sub === "sound") return <DirectorWidgets title={tr("Sound")} types={SOUND_WIDGETS} onBack={onBack} note={tr("View only. Changes stay at the desk.")} />;
+  if (sub === "video") return <DirectorWidgets title={tr("Video")} types={VIDEO_WIDGETS} onBack={onBack} />;
   if (sub === "lights") return <DirectorLights onBack={onBack} />;
   return <DirectorHome until={until} onLock={lock} onOpen={onOpen} onPeople={onPeople} />;
 }
@@ -141,7 +142,7 @@ function DirectorGate({ onUnlocked }: { onUnlocked: () => void }) {
       await chat.login(chat.name, pin);
       onUnlocked();
     } catch (e) {
-      setErr(/pin|wrong|incorrect/i.test(String(e)) ? "That PIN didn't match." : String(e).replace(/^Error:\s*/, ""));
+      setErr(/pin|wrong|incorrect/i.test(String(e)) ? tr("That PIN didn't match.") : String(e).replace(/^Error:\s*/, ""));
       setPin("");
     } finally {
       setBusy(false);
@@ -155,8 +156,8 @@ function DirectorGate({ onUnlocked }: { onUnlocked: () => void }) {
         <span className="dir-gate-mark" aria-hidden>
           <IconFaceId />
         </span>
-        <p className="dir-gate-title">Booth controls on your phone</p>
-        <p className="dir-gate-body">Pages, the run of show, screens and video. Everything you do here is logged with your name.</p>
+        <p className="dir-gate-title">{tr("Booth controls on your phone")}</p>
+        <p className="dir-gate-body">{tr("Pages, the run of show, screens and video. Everything you do here is logged with your name.")}</p>
       </div>
       {faceId ? (
         <button className="crew-btn dir-amber" onClick={withFaceId}>
@@ -171,7 +172,7 @@ function DirectorGate({ onUnlocked }: { onUnlocked: () => void }) {
           }}
         >
           <label htmlFor="dir-pin" className="dir-gate-label">
-            Your crew PIN
+            {tr("Your crew PIN")}
           </label>
           <input
             id="dir-pin"
@@ -184,15 +185,15 @@ function DirectorGate({ onUnlocked }: { onUnlocked: () => void }) {
           />
           {err && <p className="dir-err">{err}</p>}
           <button className="crew-btn dir-amber" disabled={pin.length < 4 || busy}>
-            {busy ? "Checking" : "Open Director"}
+            {busy ? tr("Checking") : tr("Open Director")}
           </button>
         </form>
       ) : (
         <button className="crew-btn dir-amber" onClick={onUnlocked}>
-          Open Director
+          {tr("Open Director")}
         </button>
       )}
-      <p className="dir-gate-foot">Stays open until the service ends.</p>
+      <p className="dir-gate-foot">{tr("Stays open until the service ends.")}</p>
     </div>
   );
 }
@@ -248,9 +249,9 @@ function DirectorHome({
       <header className="dir-head">
         <div className="dir-head-text">
           <h1 className="crew-title">Director</h1>
-          <span className="mono dir-sub">Open until {untilLabel(until)}</span>
+          <span className="mono dir-sub">{tr("Open until ")}{untilLabel(until)}</span>
         </div>
-        <button className="dir-icon-btn" onClick={onLock} aria-label="Lock Director">
+        <button className="dir-icon-btn" onClick={onLock} aria-label={tr("Lock Director")}>
           <IconLock />
         </button>
       </header>
@@ -258,18 +259,18 @@ function DirectorHome({
       <section className="crew-card dir-status">
         <div className="dir-status-cd">
           <span className="mono-data dir-big">{cd ? cd.big : "--"}</span>
-          <span className="mono dir-dim">{cd ? cd.caption : "no service time"}</span>
+          <span className="mono dir-dim">{cd ? cd.caption : tr("no service time")}</span>
         </div>
         <div className="dir-status-room">
-          <span className="mono dir-dim">Room</span>
-          <span className="mono-data">{audioRunning ? `${Math.round(audioDb + splCalibration)} dB` : "Meter off"}</span>
+          <span className="mono dir-dim">{tr("Room")}</span>
+          <span className="mono-data">{audioRunning ? `${Math.round(audioDb + splCalibration)} dB` : tr("Meter off")}</span>
         </div>
       </section>
 
       <div className="dir-col">
       {proUp && timers.length > 0 && (
-        <section className="crew-card dir-timers" aria-label="ProPresenter countdowns">
-          <span className="mono dir-dim">Countdowns</span>
+        <section className="crew-card dir-timers" aria-label={tr("ProPresenter countdowns")}>
+          <span className="mono dir-dim">{tr("Countdowns")}</span>
           <div className="dir-timer-grid">
             {timers.map((t) => (
               <div key={t.id} className={`dir-timer ${t.state === "running" || t.state === "overrunning" ? "on" : ""}${t.overrun ? " over" : ""}`}>
@@ -284,17 +285,17 @@ function DirectorHome({
       <section className="crew-card accent dir-live">
         <div className="dir-row">
           <span className="mono dir-accent">PCO Live</span>
-          {pos > 0 && <span className="mono-data dir-dim">{pos} of {real.length}</span>}
+          {pos > 0 && <span className="mono-data dir-dim">{pos}{tr(" of ")}{real.length}</span>}
         </div>
-        <p className="dir-now">{nowItem ? nowItem.title : "Nothing live yet"}</p>
-        <p className="dir-next">Next: {nextItem ? nextItem.title : nowItem ? "End of the plan" : real[0]?.title ?? "No plan"}</p>
+        <p className="dir-now">{nowItem ? nowItem.title : tr("Nothing live yet")}</p>
+        <p className="dir-next">{tr("Next: ")}{nextItem ? nextItem.title : nowItem ? tr("End of the plan") : real[0]?.title ?? tr("No plan")}</p>
         {pco.liveError && <p className="dir-err">{pco.liveError}</p>}
         <div className="dir-pair">
           <button className="dir-btn" disabled={!can("control") || pco.liveBusy} onClick={() => void pco.liveAction("go_to_previous_item")}>
-            Back
+            {tr("Back")}
           </button>
           <button className="dir-btn primary" disabled={!can("control") || pco.liveBusy} onClick={() => void pco.liveAction("go_to_next_item")}>
-            {pco.liveBusy ? "Moving" : "Next item"}
+            {pco.liveBusy ? tr("Moving") : tr("Next item")}
           </button>
         </div>
       </section>
@@ -303,24 +304,24 @@ function DirectorHome({
         <span className="mono dir-dim">ProPresenter</span>
         <div className="dir-pair even">
           <button className="dir-btn" onClick={() => pro(ppPrevious())}>
-            Previous slide
+            {tr("Previous slide")}
           </button>
           <button className="dir-btn primary" onClick={() => pro(ppNext())}>
-            Next slide
+            {tr("Next slide")}
           </button>
         </div>
         <div className="dir-pair even">
           <button className="dir-btn small" onClick={() => pro(ppClearLayer("slide"))}>
-            Clear slide
+            {tr("Clear slide")}
           </button>
           <button className="dir-btn small" onClick={() => pro(ppClearLayer("props"))}>
-            Clear props
+            {tr("Clear props")}
           </button>
         </div>
         <HoldButton
-          label="Hold to clear the screens"
-          holding="Keep holding"
-          done="Screens cleared"
+          label={tr("Hold to clear the screens")}
+          holding={tr("Keep holding")}
+          done={tr("Screens cleared")}
           onDone={() => pro(Promise.all(CLEAR_SCREEN_LAYERS.map((l) => ppClearLayer(l))).then(() => {}))}
         />
         {proErr && <p className="dir-err">{proErr}</p>}
@@ -332,9 +333,9 @@ function DirectorHome({
       {can("page") && (
         <section className="crew-card dir-page">
           <div className="dir-row">
-            <span className="mono dir-dim">Page</span>
+            <span className="mono dir-dim">{tr("Page", "noun")}</span>
             <button className="dir-link" onClick={() => setComposer({})}>
-              New page
+              {tr("New page")}
             </button>
           </div>
           <div className="dir-quick">
@@ -347,10 +348,10 @@ function DirectorHome({
           {last && (
             <button className="dir-last" onClick={() => setTracking(last)}>
               <span className="dir-last-body">
-                Last: {clock(last.sent_ms)}, “{last.body}”
+                {tr("Last: ", "page")}{clock(last.sent_ms)}, “{last.body}”
               </span>
               <span className="mono-data dir-seen">
-                {last.receipts.length}/{last.recipients.length || last.receipts.length} seen
+                {last.receipts.length}/{last.recipients.length || last.receipts.length}{tr(" seen")}
               </span>
             </button>
           )}
@@ -359,14 +360,14 @@ function DirectorHome({
 
       <section className="dir-tiles">
         {/* Only the gear the church has (lib/gear.ts). */}
-        {shows(["propresenter", "tv"], gear) && <DirTile title="Screens" sub="Stage, child call, TVs" onClick={() => onOpen("screens")} icon={<IconScreen />} />}
-        {shows(["obs", "atem"], gear) && <DirTile title="Video" sub="Switcher and stream" onClick={() => onOpen("video")} icon={<IconVideo />} />}
-        {shows(["lighting"], gear) && <DirTile title="Lights" sub="Looks, GO, house" onClick={() => onOpen("lights")} icon={<IconLights />} />}
-        {shows(["desk"], gear) && <DirTile title="Sound" sub="View only" onClick={() => onOpen("sound")} icon={<IconSound />} />}
-        <DirTile title="People" sub="Who's here" onClick={onPeople} icon={<IconPeople />} />
+        {shows(["propresenter", "tv"], gear) && <DirTile title={tr("Screens")} sub={tr("Stage, child call, TVs")} onClick={() => onOpen("screens")} icon={<IconScreen />} />}
+        {shows(["obs", "atem"], gear) && <DirTile title={tr("Video")} sub={tr("Switcher and stream")} onClick={() => onOpen("video")} icon={<IconVideo />} />}
+        {shows(["lighting"], gear) && <DirTile title={tr("Lights")} sub={tr("Looks, GO, house")} onClick={() => onOpen("lights")} icon={<IconLights />} />}
+        {shows(["desk"], gear) && <DirTile title={tr("Sound")} sub={tr("View only")} onClick={() => onOpen("sound")} icon={<IconSound />} />}
+        <DirTile title={tr("People")} sub={tr("Who's here")} onClick={onPeople} icon={<IconPeople />} />
       </section>
       <button className="dir-row-link" onClick={() => onOpen("dash")}>
-        <span>Dashboards</span>
+        <span>{tr("Dashboards")}</span>
         <span aria-hidden>›</span>
       </button>
 
@@ -414,8 +415,8 @@ function DirectorLog() {
   const shown = all ? log : log.slice(0, 5);
   return (
     <section className="crew-card dir-log">
-      <span className="mono dir-dim">Log</span>
-      {log.length === 0 && <p className="dir-log-empty">Nothing yet. Pages, slides and screen changes from phones show up here.</p>}
+      <span className="mono dir-dim">{tr("Log")}</span>
+      {log.length === 0 && <p className="dir-log-empty">{tr("Nothing yet. Pages, slides and screen changes from phones show up here.")}</p>}
       {shown.map((e, i) => (
         <div key={`${e.ts}-${i}`} className="dir-log-row">
           <span className="mono-data dir-dim">{clock(e.ts)}</span>
@@ -426,7 +427,7 @@ function DirectorLog() {
       ))}
       {log.length > 5 && (
         <button className="dir-link" onClick={() => setAll(!all)}>
-          {all ? "Show less" : `Show all ${log.length}`}
+          {all ? tr("Show less") : tr`Show all ${log.length}`}
         </button>
       )}
     </section>
@@ -443,7 +444,7 @@ function DirectorWidgets({ title, types, onBack, note }: { title: string; types:
   return (
     <div className="crew-page">
       <header className="crew-thread-head">
-        <button className="crew-back" onClick={onBack} aria-label="Back">
+        <button className="crew-back" onClick={onBack} aria-label={tr("Back")}>
           ‹
         </button>
         <h1 className="crew-title">{title}</h1>

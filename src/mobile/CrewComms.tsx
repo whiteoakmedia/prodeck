@@ -14,6 +14,7 @@ import {
   talkers,
   type CommsSnapshot,
 } from "../lib/intercom";
+import { tr } from "../lib/i18n";
 
 // Comms: hold-to-talk party lines between crew phones (lib/intercom.ts).
 
@@ -76,7 +77,7 @@ export function NowTalking({ className = "" }: { className?: string }) {
   // reads as comms being broken.
   return (
     <div className={`crew-now-talking ${className}`} aria-live="polite">
-      {t.map((x) => `${x.name} on ${x.line}${x.me || c.listen.includes(x.line) ? "" : " (not listening)"}`).join(", ")}
+      {t.map((x) => tr`${x.name} on ${tr(x.line)}${x.me || c.listen.includes(x.line) ? "" : tr(" (not listening)")}`).join(", ")}
     </div>
   );
 }
@@ -84,10 +85,10 @@ export function NowTalking({ className = "" }: { className?: string }) {
 /** What a connection is doing, in words, so "I can't hear" can be told apart from "never connected". */
 function linkWord(st: string | undefined, unreachable: boolean): string {
   if (st === "connected") return "";
-  if (unreachable) return " (can't reach: are you both on the church Wi-Fi, not cellular?)";
-  if (st === "failed") return " (can't connect, retrying)";
-  if (st === "disconnected") return " (dropped, reconnecting)";
-  return " (connecting)";
+  if (unreachable) return tr(" (can't reach: are you both on the church Wi-Fi, not cellular?)");
+  if (st === "failed") return tr(" (can't connect, retrying)");
+  if (st === "disconnected") return tr(" (dropped, reconnecting)");
+  return tr(" (connecting)");
 }
 
 /**
@@ -102,7 +103,7 @@ export function TallyComms() {
     return (
       <>
         <NowTalking className="tally-talking" />
-        <TalkButton className="tally-talk" label="Talk" />
+        <TalkButton className="tally-talk" label={tr("Talk")} />
       </>
     );
   }
@@ -114,7 +115,7 @@ export function TallyComms() {
         disabled={c.state === "joining"}
         onClick={() => void joinComms()}
       >
-        {c.state === "joining" ? "Joining comms…" : c.needsTap ? "Tap to rejoin comms" : "Join comms"}
+        {c.state === "joining" ? tr("Joining comms…") : c.needsTap ? tr("Tap to rejoin comms") : tr("Join comms")}
       </button>
       {(c.err || joinBlocker()) && <span className="tally-comms-err">{c.err || joinBlocker()}</span>}
     </div>
@@ -128,10 +129,10 @@ export function TallyCommsMenu() {
   return (
     <>
       <button type="button" className="tally-info-btn" onClick={() => setOpenMic(!c.openMic)}>
-        {c.openMic ? "Open mic: on" : "Open mic: off"}
+        {c.openMic ? tr("Open mic: on") : tr("Open mic: off")}
       </button>
       <button type="button" className="tally-info-btn" onClick={() => void leaveComms()}>
-        Leave comms
+        {tr("Leave comms")}
       </button>
     </>
   );
@@ -145,22 +146,21 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
   return (
     <div className="crew-page crew-comms">
       <div className="crew-row-head">
-        <button className="crew-back" onClick={onBack} aria-label="Back">
+        <button className="crew-back" onClick={onBack} aria-label={tr("Back")}>
           ‹
         </button>
         <h1 className="crew-title" style={{ margin: 0 }}>
-          Comms
+          {tr("Comms")}
         </h1>
       </div>
 
       {c.state !== "on" ? (
         <div className="crew-card edge">
           <p style={{ marginTop: 0 }}>
-            Talk to the crew on a line while you hold the button. Phones talk to each other over the
-            church Wi-Fi.
+            {tr("Talk to the crew on a line while you hold the button. Phones talk to each other over the church Wi-Fi.")}
           </p>
           <p className="crew-hint">
-            Wear earbuds, and keep ProDeck open with the screen on: a locked phone can't hear or talk.
+            {tr("Wear earbuds, and keep ProDeck open with the screen on: a locked phone can't hear or talk.")}
           </p>
           {(c.err || blocker) && <p className="crew-comms-err">{c.err || blocker}</p>}
           <button
@@ -168,14 +168,14 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
             disabled={!!blocker || c.state === "joining"}
             onClick={() => void joinComms()}
           >
-            {c.state === "joining" ? "Joining…" : "Join comms"}
+            {c.state === "joining" ? tr("Joining…", "comms") : tr("Join comms")}
           </button>
         </div>
       ) : (
         <>
           <NowTalking />
           <div className="crew-card edge">
-            <div className="crew-comms-label mono">Talk on</div>
+            <div className="crew-comms-label mono">{tr("Talk on")}</div>
             <div className="crew-comms-lines">
               {lines.map((l) => (
                 <button
@@ -192,16 +192,16 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
             <TalkButton className="big" />
             <div className="crew-comms-listen" style={{ marginTop: 10 }}>
               <span>
-                Open mic
+                {tr("Open mic")}
                 <span className="crew-hint" style={{ display: "block" }}>
-                  Talk without holding, until you turn it off. Starts muted: tap the button to talk.
+                  {tr("Talk without holding, until you turn it off. Starts muted: tap the button to talk.")}
                 </span>
               </span>
               <button
                 className={`crew-toggle ${c.openMic ? "on" : ""}`}
                 role="switch"
                 aria-checked={c.openMic}
-                aria-label="Open mic"
+                aria-label={tr("Open mic")}
                 onClick={() => setOpenMic(!c.openMic)}
               >
                 <span className="crew-toggle-knob" />
@@ -210,17 +210,17 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
           </div>
 
           <div className="crew-card edge">
-            <div className="crew-comms-label mono">Listen to</div>
+            <div className="crew-comms-label mono">{tr("Listen to")}</div>
             {lines.map((l) => {
               const on = c.listen.includes(l);
               return (
                 <div key={l} className="crew-comms-listen">
-                  <span>{l}</span>
+                  <span>{tr(l)}</span>
                   <button
                     className={`crew-toggle ${on ? "on" : ""}`}
                     role="switch"
                     aria-checked={on}
-                    aria-label={`Listen to ${l}`}
+                    aria-label={tr`Listen to ${tr(l)}`}
                     onClick={() => setListening(l, !on)}
                   >
                     <span className="crew-toggle-knob" />
@@ -231,9 +231,9 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
           </div>
 
           <div className="crew-card edge">
-            <div className="crew-comms-label mono">On comms ({others.length + 1})</div>
+            <div className="crew-comms-label mono">{tr("On comms (")}{others.length + 1})</div>
             <div className="crew-comms-who">
-              <span>You</span>
+              <span>{tr("You")}</span>
               {others.map((m) => (
                 <span key={m.id} className={c.linked.includes(m.id) ? "" : "muted"}>
                   {m.name}
@@ -243,7 +243,7 @@ export function CrewComms({ onBack }: { onBack: () => void }) {
             </div>
             {c.err && <p className="crew-comms-err">{c.err}</p>}
             <button className="btn ghost" style={{ marginTop: 10 }} onClick={() => void leaveComms()}>
-              Leave comms
+              {tr("Leave comms")}
             </button>
           </div>
         </>
@@ -260,7 +260,7 @@ export function CommsChip({ onOpen, hidden }: { onOpen: () => void; hidden?: boo
   if (c.state === "off" && c.needsTap) {
     return (
       <button type="button" className="crew-comms-chip crew-comms-rejoin" onClick={() => void joinComms()}>
-        Tap to rejoin comms
+        {tr("Tap to rejoin comms")}
       </button>
     );
   }
@@ -271,9 +271,9 @@ export function CommsChip({ onOpen, hidden }: { onOpen: () => void; hidden?: boo
     <div className="crew-comms-chip">
       <button type="button" className="crew-comms-chip-open" onClick={onOpen}>
         <span className="pulse-dot" style={{ background: t.length ? "var(--warn)" : "var(--success)" }} />
-        {t.length ? `${t[0].name} on ${t[0].line}` : `Comms · ${c.talkOn}`}
+        {t.length ? tr`${t[0].name} on ${t[0].line}` : tr`Comms · ${c.talkOn}`}
       </button>
-      <TalkButton className="chip" label="Talk" />
+      <TalkButton className="chip" label={tr("Talk")} />
     </div>
   );
 }

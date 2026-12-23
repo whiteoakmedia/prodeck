@@ -41,6 +41,7 @@ import { normTitle, bestMatch } from "./lib/match";
 import { autoTargetPlan, mergePlanPages } from "./lib/planPick";
 import { pcoLiveErrorMessage } from "./lib/pcoLiveError";
 import { micPool } from "./lib/micPool";
+import { locale, tr } from "./lib/i18n";
 
 export interface ServiceType {
   id: string;
@@ -112,7 +113,7 @@ export interface MicInfo {
 function parseServiceTypes(j: Json | null): ServiceType[] {
   const data = j?.data;
   if (!Array.isArray(data)) return [];
-  return data.map((d: any) => ({ id: String(d.id), name: d.attributes?.name ?? "Untitled" }));
+  return data.map((d: any) => ({ id: String(d.id), name: d.attributes?.name ?? tr("Untitled") }));
 }
 
 function parsePlans(j: Json | null): Plan[] {
@@ -122,7 +123,7 @@ function parsePlans(j: Json | null): Plan[] {
     const a = d.attributes ?? {};
     return {
       id: String(d.id),
-      title: a.title || a.series_title || a.dates || "Untitled plan",
+      title: a.title || a.series_title || a.dates || tr("Untitled plan"),
       date: a.dates || a.sort_date || "",
       sortDate: a.sort_date || "",
       lastTime: a.last_time_at || undefined,
@@ -231,15 +232,15 @@ function parseTeam(j: Json | null): TeamMember[] {
       if (inc.type === "Team") teamNames[String(inc.id)] = inc.attributes?.name ?? "";
     }
   }
-  const statusLabel: Record<string, string> = { C: "Confirmed", U: "Unconfirmed", D: "Declined" };
+  const statusLabel: Record<string, string> = { C: tr("Confirmed"), U: tr("Unconfirmed"), D: tr("Declined") };
   return data.map((d: any) => {
     const a = d.attributes ?? {};
     const teamId = d.relationships?.team?.data?.id;
     return {
       id: String(d.id),
-      name: a.name ?? "Unknown",
+      name: a.name ?? tr("Unknown"),
       position: a.team_position_name ?? "",
-      team: (teamId && teamNames[String(teamId)]) || a.team_position_name || "Team",
+      team: (teamId && teamNames[String(teamId)]) || a.team_position_name || tr("Team"),
       status: statusLabel[a.status] ?? a.status ?? "",
       photo: a.photo_thumbnail ?? "",
       timeIds: ((d.relationships?.times?.data ?? []) as any[]).map((t) => String(t.id)),
@@ -580,8 +581,8 @@ function parsePlanTimes(j: Json | null): ServiceTime[] {
       const name =
         a.name ||
         (ts
-          ? new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-          : "Service");
+          ? new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })
+          : tr("Service"));
       return { id: String(d.id), name, startsAt: starts, ts };
     })
     .sort((x, y) => x.ts - y.ts);
@@ -825,7 +826,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
   const pendingSince = useRef(0);
 
   async function loadServiceTypes() {
-    setStatus("Loading service types…");
+    setStatus(tr("Loading service types…"));
     try {
       const j = await pcoGetAll("services/v2/service_types?per_page=100");
       setServiceTypes(parseServiceTypes(j));
@@ -844,10 +845,10 @@ export function PcoProvider({ children }: { children: ReactNode }) {
    * actually cares about is whether a request comes back.
    */
   async function reconnect() {
-    setStatus("Verifying…");
+    setStatus(tr("Verifying…"));
     try {
       const meJson = await pcoTest();
-      setMe(meJson?.data?.attributes?.name ?? "Connected");
+      setMe(meJson?.data?.attributes?.name ?? tr("Connected"));
       setCredsKnown(true);
       setStatus("");
       await loadServiceTypes();
@@ -866,7 +867,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
   /** Fetch a service type's plans into the picker. `quiet` is the booth's
    *  background re-check: no status line, and a failure keeps the list. */
   async function loadPlans(stId: string, quiet = false): Promise<Plan[] | null> {
-    if (!quiet) setStatus("Loading plans…");
+    if (!quiet) setStatus(tr("Loading plans…"));
     try {
       // `filter=future` drops today's plan as soon as Planning Center decides
       // its service time has passed, so a second query has to supply the
@@ -963,7 +964,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
     const st = stRef.current;
     const plan = planRef.current;
     if (!st || !plan) return;
-    setStatus("Refreshing…");
+    setStatus(tr("Refreshing…"));
     try {
       const [it, tm, pt] = await Promise.all([
         pcoGetAll(`services/v2/service_types/${st}/plans/${plan}/items?per_page=100&include=item_notes`),
@@ -1032,7 +1033,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
     const st = stRef.current;
     const plan = planRef.current;
     if (!st || !plan) {
-      setLiveError("No Planning Center plan is selected.");
+      setLiveError(tr("No Planning Center plan is selected."));
       return;
     }
     setLiveBusy(true);
@@ -1065,14 +1066,14 @@ export function PcoProvider({ children }: { children: ReactNode }) {
         // control from a teammate's, so refuse rather than guess.
         if (c?.controllerId && !c.meId) {
           setLiveError(
-            "Couldn't confirm who is controlling Planning Center Live — try again in a moment.",
+            tr("Couldn't confirm who is controlling Planning Center Live — try again in a moment."),
           );
           return;
         }
         const heldByOther = !!c?.controllerId && !!c.meId && c.controllerId !== c.meId;
         if (heldByOther) {
           setLiveError(
-            `${c?.controllerName ?? "Someone else"} is controlling Planning Center Live. Press "Take control" to drive it from here.`,
+            tr`${c?.controllerName ?? tr("Someone else")} is controlling Planning Center Live. Press "Take control" to drive it from here.`,
           );
           return;
         }
@@ -1245,8 +1246,8 @@ export function PcoProvider({ children }: { children: ReactNode }) {
     if (!val || val === prev) return;
     const msg =
       what === "key"
-        ? `🎵 "${it.title}" key → ${val}${prev ? ` (was ${prev})` : ""}`
-        : `🎵 "${it.title}" — ${val} leads${prev ? ` (was ${prev})` : ""}`;
+        ? tr`🎵 "${it.title}" key → ${val}${prev ? tr` (was ${prev})` : ""}`
+        : tr`🎵 "${it.title}" — ${val} leads${prev ? tr` (was ${prev})` : ""}`;
     chatSend("Booth", msg, "team", "team").catch(() => {});
   }
 
@@ -1575,17 +1576,17 @@ export function PcoProvider({ children }: { children: ReactNode }) {
       try {
         c = await pcoLiveController(st, plan);
       } catch {
-        setLiveError("Couldn't check who controls Planning Center Live, so Follow didn't move it.");
+        setLiveError(tr("Couldn't check who controls Planning Center Live, so Follow didn't move it."));
         return;
       }
       setController(c);
       if (c.controllerId && !c.meId) {
-        setLiveError("Couldn't confirm who is controlling Planning Center Live, so Follow didn't move it.");
+        setLiveError(tr("Couldn't confirm who is controlling Planning Center Live, so Follow didn't move it."));
         return;
       }
       if (c.controllerId && c.controllerId !== c.meId) {
         setLiveError(
-          `${c.controllerName ?? "Someone else"} is controlling Planning Center Live, so Follow can't move it. Press "Take control" to drive it from here.`,
+          tr`${c.controllerName ?? tr("Someone else")} is controlling Planning Center Live, so Follow can't move it. Press "Take control" to drive it from here.`,
         );
         return;
       }
@@ -1615,7 +1616,7 @@ export function PcoProvider({ children }: { children: ReactNode }) {
         // rather than keep pressing (or touch control, see above).
         if (prevCur !== undefined && curId === prevCur) {
           if (++stuck >= 2) {
-            setLiveError("Planning Center Live didn't move, so Follow stopped. Check it's running for this plan, or press Next once.");
+            setLiveError(tr("Planning Center Live didn't move, so Follow stopped. Check it's running for this plan, or press Next once."));
             break;
           }
         } else {

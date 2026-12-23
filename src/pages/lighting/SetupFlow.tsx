@@ -16,15 +16,16 @@ import { PatchMap } from "./PatchMap";
 import { RoomEditor } from "./RoomEditor";
 import { StarterLooks } from "./Extras";
 import { TestLights } from "./TestLights";
+import { tr, trn } from "../../lib/i18n";
 
 const STEPS = [
-  { id: "lights", name: "Bring in your lights" },
-  { id: "patch", name: "Check the addresses" },
-  { id: "connect", name: "Connect" },
-  { id: "test", name: "Test each light" },
-  { id: "room", name: "Lay out the room" },
-  { id: "looks", name: "Starter looks" },
-  { id: "finish", name: "Lock and finish" },
+  { id: "lights", name: tr("Bring in your lights") },
+  { id: "patch", name: tr("Check the addresses") },
+  { id: "connect", name: tr("Connect", "setup page") },
+  { id: "test", name: tr("Test each light") },
+  { id: "room", name: tr("Lay out the room") },
+  { id: "looks", name: tr("Starter looks") },
+  { id: "finish", name: tr("Lock and finish") },
 ] as const;
 type Step = (typeof STEPS)[number]["id"];
 
@@ -67,19 +68,19 @@ export function SetupFlow({ onFinish }: { onFinish: () => void }) {
   const placed = show.fixtures.filter((f) => f.plan).length;
   /** What each step shows in the list beside it. */
   const status: Record<Step, { ok: boolean; text: string }> = {
-    lights: { ok: n > 0, text: n ? `${n} ${n === 1 ? "light" : "lights"}` : "None yet" },
-    patch: { ok: n > 0 && !bad, text: !n ? "" : bad ? `${bad} to fix` : "No overlaps" },
-    connect: { ok: live, text: live ? "Connected" : "Not yet" },
+    lights: { ok: n > 0, text: n ? trn(n, "{0} light", "{0} lights") : tr("None yet") },
+    patch: { ok: n > 0 && !bad, text: !n ? "" : bad ? tr`${bad} to fix` : tr("No overlaps") },
+    connect: { ok: live, text: live ? tr("Connected") : tr("Not yet") },
     test: { ok: false, text: "" },
-    room: { ok: n > 0 && placed === n, text: n ? `${placed} of ${n} placed` : "" },
-    looks: { ok: show.looks.length > 0, text: show.looks.length ? `${show.looks.length} looks` : "None yet" },
-    finish: { ok: !!show.lockPin, text: show.lockPin ? "PIN set" : "" },
+    room: { ok: n > 0 && placed === n, text: n ? tr`${placed} of ${n} placed` : "" },
+    looks: { ok: show.looks.length > 0, text: show.looks.length ? tr`${show.looks.length} looks` : tr("None yet") },
+    finish: { ok: !!show.lockPin, text: show.lockPin ? tr("PIN set") : "" },
   };
-  const blocked = step === "lights" && !n ? "Bring in at least one light first." : null;
+  const blocked = step === "lights" && !n ? tr("Bring in at least one light first.") : null;
 
   return (
     <div className="lx-walk">
-      <nav className="lx-walk-steps" aria-label="Setup steps">
+      <nav className="lx-walk-steps" aria-label={tr("Setup steps")}>
         <ol>
           {STEPS.map((s, i) => (
             <li key={s.id}>
@@ -96,7 +97,7 @@ export function SetupFlow({ onFinish }: { onFinish: () => void }) {
           ))}
         </ol>
         <button className="lx-link" onClick={() => openHelp("lighting-setup")}>
-          How setup works
+          {tr("How setup works")}
         </button>
       </nav>
       <div className="lx-walk-body">
@@ -110,19 +111,19 @@ export function SetupFlow({ onFinish }: { onFinish: () => void }) {
         <div className="lx-walk-foot">
           {at > 0 && (
             <button className="lx-btn" onClick={() => go(-1)}>
-              Back
+              {tr("Back")}
             </button>
           )}
           <span className="lx-spacer" />
           {blocked && <span className="lx-muted">{blocked}</span>}
           {step === "room" && (
             <button className="lx-link" onClick={() => go(1)}>
-              Skip for now
+              {tr("Skip for now")}
             </button>
           )}
           {at < STEPS.length - 1 ? (
             <button className="lx-btn primary" disabled={!!blocked} onClick={() => go(1)}>
-              Next: {STEPS[at + 1].name}
+              {tr("Next: ")}{STEPS[at + 1].name}
             </button>
           ) : (
             <button
@@ -133,7 +134,7 @@ export function SetupFlow({ onFinish }: { onFinish: () => void }) {
                 onFinish();
               }}
             >
-              Finish setup
+              {tr("Finish setup")}
             </button>
           )}
         </div>
@@ -160,13 +161,13 @@ function LightsStep() {
   const n = L.show.fixtures.length;
   return (
     <section className="lx-panel lx-walk-panel">
-      <StepHead title="Bring in your lights">
-        Start from what you already have. A Vista 3 show file or a patch list brings every light in with its address. No file? Search the library of about 2,400 lights by maker and model.
+      <StepHead title={tr("Bring in your lights")}>
+        {tr("Start from what you already have. A Vista 3 show file or a patch list brings every light in with its address. No file? Search the library of about 2,400 lights by maker and model.")}
       </StepHead>
       <div className="lx-walk-choices">
         <div className="lx-walk-choice">
-          <span className="lx-strong">From a file</span>
-          <span className="lx-muted">A Vista 3 show (.v3s), or a patch list from another lighting app (tab or comma separated).</span>
+          <span className="lx-strong">{tr("From a file")}</span>
+          <span className="lx-muted">{tr("A Vista 3 show (.v3s), or a patch list from another lighting app (tab or comma separated).")}</span>
           <div className="lx-row lx-wrap">
             <ImportRig
               primary={!n}
@@ -179,11 +180,11 @@ function LightsStep() {
           </div>
         </div>
         <div className="lx-walk-choice">
-          <span className="lx-strong">From the library</span>
-          <span className="lx-muted">Pick each kind of light, say how many, and ProDeck gives them addresses in a row.</span>
+          <span className="lx-strong">{tr("From the library")}</span>
+          <span className="lx-muted">{tr("Pick each kind of light, say how many, and ProDeck gives them addresses in a row.")}</span>
           <div className="lx-row">
             <button className={`lx-btn${adding ? " primary" : ""}`} aria-pressed={adding} onClick={() => setAdding(!adding)}>
-              {adding ? "Done adding" : "Search the library"}
+              {adding ? tr("Done adding") : tr("Search the library")}
             </button>
           </div>
         </div>
@@ -201,7 +202,7 @@ function LightsStep() {
         <div className="lx-notice">
           <span>{note}</span>
           <button className="lx-link" onClick={() => setNote("")}>
-            Done
+            {tr("Done")}
           </button>
         </div>
       )}
@@ -211,7 +212,7 @@ function LightsStep() {
           {problems.slice(0, 12).map((p) => (
             <li key={p}>{p}</li>
           ))}
-          {problems.length > 12 && <li>And {problems.length - 12} more.</li>}
+          {problems.length > 12 && <li>{tr("And ")}{problems.length - 12}{tr(" more.")}</li>}
         </ul>
       )}
       {n > 0 && <RigSummary />}
@@ -249,10 +250,10 @@ function PatchStep({ bad }: { bad: number }) {
   return (
     <>
       <section className="lx-panel lx-walk-panel">
-        <StepHead title="Check the addresses">
-          Each light listens on its own run of channels, set on the light itself. Overlaps show red: drag a light to a free spot, or use Tidy addresses to space them all out. Then save the address sheet and set each light to match.
+        <StepHead title={tr("Check the addresses")}>
+          {tr("Each light listens on its own run of channels, set on the light itself. Overlaps show red: drag a light to a free spot, or use Tidy addresses to space them all out. Then save the address sheet and set each light to match.")}
         </StepHead>
-        {bad > 0 && <div className="lx-notice">{bad === 1 ? "1 light needs" : `${bad} lights need`} a new address before every light will work.</div>}
+        {bad > 0 && <div className="lx-notice">{bad === 1 ? tr("1 light needs") : tr`${bad} lights need`}{tr(" a new address before every light will work.")}</div>}
       </section>
       <PatchMap compact />
     </>
@@ -263,12 +264,12 @@ function ConnectStep({ live }: { live: boolean }) {
   return (
     <>
       <section className="lx-panel lx-walk-panel">
-        <StepHead title="Connect">
-          Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights or a node on the network. The light at the top of the page turns green once ProDeck reaches them.
+        <StepHead title={tr("Connect", "setup page")}>
+          {tr("Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights or a node on the network. The light at the top of the page turns green once ProDeck reaches them.")}
         </StepHead>
         <span className={`lx-status ${live ? "good" : "warn"}`}>
           <span className="lx-dot" />
-          {live ? "Connected" : "Not connected yet"}
+          {live ? tr("Connected") : tr("Not connected yet")}
         </span>
       </section>
       <OutputsPanel />
@@ -280,8 +281,8 @@ function TestStep() {
   return (
     <>
       <section className="lx-panel lx-walk-panel">
-        <StepHead title="Test each light">
-          Turn each light on by itself and check the right one answers. If the wrong light comes on, its address is off: fix it on the light, or move it on the patch map. If colours come out wrong, its mode doesn't match the light's menu.
+        <StepHead title={tr("Test each light")}>
+          {tr("Turn each light on by itself and check the right one answers. If the wrong light comes on, its address is off: fix it on the light, or move it on the patch map. If colours come out wrong, its mode doesn't match the light's menu.")}
         </StepHead>
       </section>
       <TestLights />
@@ -292,8 +293,8 @@ function TestStep() {
 function RoomStep() {
   return (
     <section className="lx-panel lx-walk-panel lx-room-panel">
-      <StepHead title="Lay out the room">
-        Put each light where it hangs, so the stage on screen looks like your room and volunteers can tap the light they mean. You can skip this and come back to it in Setup, Room plan.
+      <StepHead title={tr("Lay out the room")}>
+        {tr("Put each light where it hangs, so the stage on screen looks like your room and volunteers can tap the light they mean. You can skip this and come back to it in Setup, Room plan.")}
       </StepHead>
       <RoomEditor />
     </section>
@@ -304,10 +305,10 @@ function LooksStep() {
   const L = useLighting();
   return (
     <section className="lx-panel lx-walk-panel">
-      <StepHead title="Starter looks">
+      <StepHead title={tr("Starter looks")}>
         {L.show.looks.length
-          ? `You have ${L.show.looks.length} looks. Add a starter set for your season, or build your own in Build.`
-          : "A set of looks made for your rig gets volunteers going on Sunday: worship, a warm sermon wash, house lights and more. Change any of them later in Build."}
+          ? tr`You have ${L.show.looks.length} looks. Add a starter set for your season, or build your own in Build.`
+          : tr("A set of looks made for your rig gets volunteers going on Sunday: worship, a warm sermon wash, house lights and more. Change any of them later in Build.")}
       </StepHead>
       <StarterLooks big={!L.show.looks.length} />
     </section>
@@ -320,10 +321,10 @@ export function LockPanel() {
   const [pin, setPin] = useState("");
   return (
     <section className="lx-panel">
-      <span className="lx-cap">Lock</span>
-      <span className="lx-muted">{L.show.lockPin ? "Build and Setup ask for the lighting PIN." : "Anyone can open Build and Setup. Set a PIN so volunteers only get Run."}</span>
+      <span className="lx-cap">{tr("Lock", "lighting")}</span>
+      <span className="lx-muted">{L.show.lockPin ? tr("Build and Setup ask for the lighting PIN.") : tr("Anyone can open Build and Setup. Set a PIN so volunteers only get Run.")}</span>
       <div className="lx-row">
-        <input className="lx-input" inputMode="numeric" placeholder="New PIN, 4 to 8 digits" aria-label="New lighting PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
+        <input className="lx-input" inputMode="numeric" placeholder={tr("New PIN, 4 to 8 digits")} aria-label={tr("New lighting PIN")} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
         <button
           className="lx-btn"
           disabled={pin.length < 4}
@@ -332,12 +333,12 @@ export function LockPanel() {
             setPin("");
           }}
         >
-          Set
+          {tr("Set")}
         </button>
       </div>
       {L.show.lockPin && (
         <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, lockPin: "" }))}>
-          Remove the PIN
+          {tr("Remove the PIN")}
         </button>
       )}
     </section>
@@ -348,8 +349,8 @@ function FinishStep() {
   return (
     <>
       <section className="lx-panel lx-walk-panel">
-        <StepHead title="Lock and finish">
-          Last step. Set a PIN so volunteers get Run and nothing else. Everything here can be changed later in Setup, and the setup walk is there to run again.
+        <StepHead title={tr("Lock and finish")}>
+          {tr("Last step. Set a PIN so volunteers get Run and nothing else. Everything here can be changed later in Setup, and the setup walk is there to run again.")}
         </StepHead>
       </section>
       <LockPanel />

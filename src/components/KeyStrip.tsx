@@ -3,6 +3,7 @@ import { IS_WEB, keysendRequest, keysendState, on, type KeySendState } from "../
 import { KEY_CHOICES, keyToProgram, pitchClassName, programName } from "../lib/keySend";
 import { usePerms } from "../lib/perms";
 import { fmtSince } from "../lib/deskConfidence";
+import { tr } from "../lib/i18n";
 
 // Song Key → Waves, surfaced. What the live song's key is, what was last sent
 // to the rig and when, whether the MIDI link is up — and the thirteen buttons
@@ -43,7 +44,7 @@ export function KeyStrip({ compact }: { compact?: boolean }) {
   const livePc = keyToProgram(st.liveKey);
   const sentPc = st.lastProgram;
   const inSync = livePc != null && sentPc != null && livePc === sentPc;
-  const link = st.midiConnected ? "MIDI up" : st.oscHost ? "OSC only" : "no link";
+  const link = st.midiConnected ? tr("MIDI up") : st.oscHost ? tr("OSC only") : tr("no link");
 
   const send = async (key: string) => {
     setErr("");
@@ -57,18 +58,18 @@ export function KeyStrip({ compact }: { compact?: boolean }) {
   return (
     <div className={`ks ${compact ? "compact" : ""}`}>
       <div className="ks-status">
-        <span className="ks-label mono">Waves key</span>
-        <span className={`ks-sent ${sentPc == null ? "none" : inSync ? "ok" : "warn"}`} title={st.lastAt ? `Sent ${fmtSince(st.lastAt, Date.now())}${st.lastBy ? ` by ${st.lastBy}` : ""}` : "Nothing sent yet"}>
+        <span className="ks-label mono">{tr("Waves key")}</span>
+        <span className={`ks-sent ${sentPc == null ? "none" : inSync ? "ok" : "warn"}`} title={st.lastAt ? tr`Sent ${fmtSince(st.lastAt, Date.now())}${st.lastBy ? tr` by ${st.lastBy}` : ""}` : tr("Nothing sent yet")}>
           {sentPc == null ? "—" : programName(sentPc)}
         </span>
         {st.liveKey && (
-          <span className="ks-live muted" title="The live song's key from Planning Center or your override">
-            song {st.liveKey}
+          <span className="ks-live muted" title={tr("The live song's key from Planning Center or your override")}>
+            {tr("song ")}{st.liveKey}
             {st.liveSong ? ` · ${st.liveSong}` : ""}
-            {livePc != null && sentPc != null && !inSync ? " · not sent yet" : ""}
+            {livePc != null && sentPc != null && !inSync ? tr(" · not sent yet") : ""}
           </span>
         )}
-        <span className={`chip ${st.midiConnected ? "online" : st.oscHost ? "" : "warn"}`} title={st.midiPort ? `MIDI port ${st.midiPort}` : "No MIDI port chosen"}>
+        <span className={`chip ${st.midiConnected ? "online" : st.oscHost ? "" : "warn"}`} title={st.midiPort ? tr`MIDI port ${st.midiPort}` : tr("No MIDI port chosen")}>
           {link}
         </span>
         {st.rtp && (
@@ -77,18 +78,18 @@ export function KeyStrip({ compact }: { compact?: boolean }) {
             title={
               st.rtp.error ??
               (st.rtp.connected
-                ? `Network MIDI session "${st.rtp.session}" is connected. ProDeck reconnects it by itself after a restart.`
+                ? tr`Network MIDI session "${st.rtp.session}" is connected. ProDeck reconnects it by itself after a restart.`
                 : st.rtp.remembered?.length
-                  ? `Network MIDI session "${st.rtp.session}" has nobody connected. ProDeck keeps asking ${st.rtp.remembered.join(", ")} every 20 seconds — is the Waves PC on, with rtpMIDI running?`
-                  : `Network MIDI session "${st.rtp.session}" has nobody connected, and ProDeck hasn't seen a peer on it yet to remember. Connect once in Audio MIDI Setup; after that ProDeck reconnects it by itself.`)
+                  ? tr`Network MIDI session "${st.rtp.session}" has nobody connected. ProDeck keeps asking ${st.rtp.remembered.join(", ")} every 20 seconds — is the Waves PC on, with rtpMIDI running?`
+                  : tr`Network MIDI session "${st.rtp.session}" has nobody connected, and ProDeck hasn't seen a peer on it yet to remember. Connect once in Audio MIDI Setup; after that ProDeck reconnects it by itself.`)
             }
           >
-            {st.rtp.connected ? `→ ${st.rtp.peers?.filter((p) => p.state === "running" || p.state === "connected").map((p) => p.name).join(", ")}` : st.rtp.remembered?.length ? `waiting for ${st.rtp.remembered.join(", ")}` : "rig not connected"}
+            {st.rtp.connected ? `→ ${st.rtp.peers?.filter((p) => p.state === "running" || p.state === "connected").map((p) => p.name).join(", ")}` : st.rtp.remembered?.length ? tr`waiting for ${st.rtp.remembered.join(", ")}` : tr("rig not connected")}
           </span>
         )}
       </div>
       {canSend && (
-        <div className="ks-keys" role="group" aria-label="Send a key to the rig">
+        <div className="ks-keys" role="group" aria-label={tr("Send a key to the rig")}>
           {KEY_CHOICES.map((k) => {
             const p = keyToProgram(k)!;
             const isSent = sentPc === p;
@@ -97,10 +98,10 @@ export function KeyStrip({ compact }: { compact?: boolean }) {
               <button
                 key={k}
                 className={`ks-key ${isSent ? "sent" : ""} ${isLive ? "live" : ""} ${p === 12 ? "off" : ""}`}
-                title={p === 12 ? "Tune off — the rig's thirteenth scene" : `Send ${pitchClassName(p)} (program ${p})`}
+                title={p === 12 ? tr("Tune off — the rig's thirteenth scene") : tr`Send ${pitchClassName(p)} (program ${p})`}
                 onClick={() => send(k)}
               >
-                {p === 12 ? "Tune off" : pitchClassName(p)}
+                {p === 12 ? tr("Tune off") : pitchClassName(p)}
               </button>
             );
           })}

@@ -12,6 +12,7 @@
 // It changes nothing. It's a sheet a person applies when no service is on.
 
 import type { AvantisPatch, DanteDevice, DanteRx } from "./tauri";
+import { tr } from "./i18n";
 
 export interface SheetRow {
   /** Console input channel. */
@@ -79,7 +80,7 @@ export function buildSheet(inp: SheetInput): Sheet {
   const consoleRx = new Map(inp.console.rx.map((r) => [r.ch, r]));
   const inputs = inp.patch.inputs ?? [];
   const byDanteSocket = (socket: number) => inputs.filter((i) => i.port === 1 && i.socket === socket).map((i) => i.ch);
-  const chName = (ch: number) => inp.deskNames[ch] || `Ch ${ch}`;
+  const chName = (ch: number) => inp.deskNames[ch] || tr`Ch ${ch}`;
 
   // 1. Which console channel each track belongs to.
   const wanted: { ch: number; track: number; trackName: string }[] = [];
@@ -87,7 +88,7 @@ export function buildSheet(inp: SheetInput): Sheet {
   for (const t of inp.tracks) {
     const src = inp.recordedRx.find((r) => r.ch === t.n);
     if (!src?.txDevice) {
-      skipped.push({ track: t.n, name: t.name, why: "No Dante source was recorded for it" });
+      skipped.push({ track: t.n, name: t.name, why: tr("No Dante source was recorded for it") });
       continue;
     }
     let chans: number[] = [];
@@ -95,16 +96,16 @@ export function buildSheet(inp: SheetInput): Sheet {
       const out = chNo(inp.console, src.txChannel);
       const o = inp.patch.danteOut?.find((d) => d.out === out);
       if (!o) {
-        skipped.push({ track: t.n, name: t.name, why: `Console Dante output ${out ?? "?"} isn't in the show file` });
+        skipped.push({ track: t.n, name: t.name, why: tr`Console Dante output ${out ?? "?"} isn't in the show file` });
         continue;
       }
       if (o.code !== DIRECT_OUT) {
-        skipped.push({ track: t.n, name: t.name, why: `It's ${o.text}, not one channel` });
+        skipped.push({ track: t.n, name: t.name, why: tr`It's ${o.text}, not one channel` });
         continue;
       }
       const own = inputs.find((i) => i.ch === o.index + 1);
       if (own && own.socket == null) {
-        skipped.push({ track: t.n, name: t.name, why: `${chName(o.index + 1)} has no input patched on the console` });
+        skipped.push({ track: t.n, name: t.name, why: tr`${chName(o.index + 1)} has no input patched on the console` });
         continue;
       }
       chans = [o.index + 1];
@@ -114,13 +115,13 @@ export function buildSheet(inp: SheetInput): Sheet {
       const rx = inp.console.rx.find((r) => r.txDevice === src.txDevice && r.txChannel === src.txChannel);
       chans = rx ? byDanteSocket(rx.ch) : [];
       if (!chans.length) {
-        skipped.push({ track: t.n, name: t.name, why: `${src.txDevice} ${src.txChannel} doesn't reach a console channel` });
+        skipped.push({ track: t.n, name: t.name, why: tr`${src.txDevice} ${src.txChannel} doesn't reach a console channel` });
         continue;
       }
     }
     for (const ch of chans) {
       if (claimed.has(ch)) {
-        skipped.push({ track: t.n, name: t.name, why: `Same channel as track ${claimed.get(ch)} (${chName(ch)})` });
+        skipped.push({ track: t.n, name: t.name, why: tr`Same channel as track ${claimed.get(ch)} (${chName(ch)})` });
         continue;
       }
       claimed.set(ch, t.n);
@@ -164,7 +165,7 @@ export function buildSheet(inp: SheetInput): Sheet {
     const shared = trackRx.get(w.track);
     const n = shared ?? pool.shift();
     if (n == null) {
-      skipped.push({ track: w.track, name: w.trackName, why: "No console Dante input left to borrow" });
+      skipped.push({ track: w.track, name: w.trackName, why: tr("No console Dante input left to borrow") });
       continue;
     }
     assign.set(w.ch, n);
@@ -201,7 +202,7 @@ export function buildSheet(inp: SheetInput): Sheet {
     if (tx == null) {
       tx = !inUse.has(rx) && !usedTx.has(rx) && rx <= localCount ? rx : (nextFree() ?? undefined);
       if (tx == null) {
-        skipped.push({ track: w.track, name: w.trackName, why: "This Mac has no Dante output left" });
+        skipped.push({ track: w.track, name: w.trackName, why: tr("This Mac has no Dante output left") });
         continue;
       }
       txOf.set(w.track, tx);
@@ -221,7 +222,7 @@ export function buildSheet(inp: SheetInput): Sheet {
   }
 
   if (inp.routingIsToday) {
-    notes.push("This recording was made before ProDeck saved its routing, so the sheet uses today's. If something was repatched since, check those channels.");
+    notes.push(tr("This recording was made before ProDeck saved its routing, so the sheet uses today's. If something was repatched since, check those channels."));
   }
   return { rows, skipped, silent: silent.sort((a, b) => a.ch - b.ch), txUsed: [...usedTx].sort((a, b) => a - b), notes };
 }
@@ -321,19 +322,19 @@ export function sheetFromLayout(
   for (const t of inp.tracks) {
     const src = inp.recordedRx.find((r) => r.ch === t.n);
     if (!src?.txDevice) {
-      skipped.push({ track: t.n, name: t.name, why: "No Dante source was recorded for it" });
+      skipped.push({ track: t.n, name: t.name, why: tr("No Dante source was recorded for it") });
       continue;
     }
     const hits = bySrc.get(srcKey(src.txDevice, src.txChannel)) ?? [];
     if (!hits.length) {
       const out = src.txDevice === layout.console ? parseInt(src.txChannel ?? "", 10) : NaN;
       const o = inp.patch.danteOut?.find((d) => d.out === out);
-      skipped.push({ track: t.n, name: t.name, why: o && o.code !== DIRECT_OUT ? `It's ${o.text}, not one channel` : "Not in the soundcheck layout" });
+      skipped.push({ track: t.n, name: t.name, why: o && o.code !== DIRECT_OUT ? tr`It's ${o.text}, not one channel` : tr("Not in the soundcheck layout") });
       continue;
     }
     for (const h of hits) {
       if (claimed.has(h.ch)) {
-        skipped.push({ track: t.n, name: t.name, why: `Same channel as track ${claimed.get(h.ch)} (${inp.deskNames[h.ch] || h.chName})` });
+        skipped.push({ track: t.n, name: t.name, why: tr`Same channel as track ${claimed.get(h.ch)} (${inp.deskNames[h.ch] || h.chName})` });
         continue;
       }
       claimed.set(h.ch, t.n);
@@ -346,11 +347,11 @@ export function sheetFromLayout(
   const borrowed = new Map(layout.rows.map((r) => [r.rx, r.rxWas]));
   const silent: Sheet["silent"] = (inp.patch.inputs ?? [])
     .filter((i) => i.port === 1 && i.socket && borrowed.has(i.socket) && !layoutCh.has(i.ch))
-    .map((i) => ({ ch: i.ch, name: inp.deskNames[i.ch] || `Ch ${i.ch}`, was: borrowed.get(i.socket!) ?? "" }))
+    .map((i) => ({ ch: i.ch, name: inp.deskNames[i.ch] || tr`Ch ${i.ch}`, was: borrowed.get(i.socket!) ?? "" }))
     .sort((a, b) => a.ch - b.ch);
   const notes: string[] = [];
   if (inp.routingIsToday) {
-    notes.push("This recording was made before ProDeck saved its routing, so its tracks are matched by today's. If something was repatched since, check those channels.");
+    notes.push(tr("This recording was made before ProDeck saved its routing, so its tracks are matched by today's. If something was repatched since, check those channels."));
   }
   return { rows, skipped, silent, txUsed: [...new Set(layout.rows.map((r) => r.tx))].sort((a, b) => a - b), notes };
 }
@@ -366,16 +367,16 @@ export function routesOf(sheet: Sheet): Record<string, number> {
 export function sheetText(sheet: Sheet, localName: string, consoleName: string): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const lines = [
-    "SOUNDCHECK PATCH SHEET",
+    tr("SOUNDCHECK PATCH SHEET"),
     "",
-    "Dante Controller (save your Sunday preset first):",
-    ...[...new Map(sheet.rows.map((r) => [r.rx, r])).values()].map((r) => `  ${consoleName} input ${r.rx}  <-  ${localName} ${pad(r.tx)}${r.rxWas ? `   (Sunday: ${r.rxWas})` : ""}`),
+    tr("Dante Controller (save your Sunday preset first):"),
+    ...[...new Map(sheet.rows.map((r) => [r.rx, r])).values()].map((r) => tr`  ${consoleName} input ${r.rx}  <-  ${localName} ${pad(r.tx)}${r.rxWas ? tr`   (Sunday: ${r.rxWas})` : ""}`),
     "",
     "Avantis, I/O, Virtual SoundCheck matrix (I/O Port 1):",
-    ...sheet.rows.map((r) => `  Ch ${r.ch} ${r.chName}  <-  I/O Port 1 channel ${r.rx}   (track ${r.track} ${r.trackName})`),
-    "  Every other channel: off.",
+    ...sheet.rows.map((r) => tr`  Ch ${r.ch} ${r.chName}  <-  I/O Port 1 channel ${r.rx}   (track ${r.track} ${r.trackName})`),
+    tr("  Every other channel: off."),
   ];
-  if (sheet.silent.length) lines.push("", "Quiet during soundcheck (their Dante input is borrowed):", ...sheet.silent.map((s) => `  Ch ${s.ch} ${s.name}${s.was ? ` (Sunday: ${s.was})` : ""}`));
+  if (sheet.silent.length) lines.push("", tr("Quiet during soundcheck (their Dante input is borrowed):"), ...sheet.silent.map((s) => tr`  Ch ${s.ch} ${s.name}${s.was ? tr` (Sunday: ${s.was})` : ""}`));
   return lines.join("\n");
 }
 

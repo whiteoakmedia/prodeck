@@ -3,6 +3,7 @@ import { danteSnapshot, IS_WEB, on, playbackStatus, playbackStop, type DanteSnap
 import { requestNavigate } from "../lib/navigate";
 import { stillPatched } from "../lib/soundcheckSheet";
 import { SOUNDCHECK_TX_KEY } from "./SoundcheckPanel";
+import { tr } from "../lib/i18n";
 
 // The one thing soundcheck playback must never do is follow the church into a
 // service. This stays on screen, on every page, while soundcheck audio is
@@ -45,21 +46,20 @@ export function SoundcheckWatch() {
     <div className="sc-watch" role="status">
       <span className="sc-watch-dot" aria-hidden="true" />
       <span>
-        {play.playing && <strong>Soundcheck playback is playing. </strong>}
+        {play.playing && <strong>{tr("Soundcheck playback is playing. ")}</strong>}
         {patched.length > 0 && (
           <>
-            The console is still patched for soundcheck: {patched.length} of its Dante inputs listen to this Mac. Before the service, turn Virtual SoundCheck off on
-            the desk and apply your Sunday preset in Dante Controller.
+            {tr("The console is still patched for soundcheck: ")}{patched.length}{tr(" of its Dante inputs listen to this Mac. Before the service, turn Virtual SoundCheck off on the desk and apply your Sunday preset in Dante Controller.")}
           </>
         )}
       </span>
       {play.playing && (
         <button className="btn small" onClick={() => playbackStop().catch(() => {})}>
-          Stop playback
+          {tr("Stop playback")}
         </button>
       )}
       <button className="btn small ghost" onClick={() => requestNavigate("recording")}>
-        Open Recording
+        {tr("Open Recording")}
       </button>
     </div>
   );

@@ -5,6 +5,7 @@ import { loadDashboards } from "../lib/dashboards";
 import { screenChannel } from "../lib/screenMessage";
 import { usePages } from "../pagesStore";
 import { CrewPageComposer, CrewPageTracking } from "../mobile/CrewPages";
+import { locale, tr } from "../lib/i18n";
 
 // The message feed + compose row, shared by the Messages drawer (app-level)
 // and the dashboard/kiosk widget. Destinations: Team (crew chat), Stage
@@ -38,21 +39,20 @@ function JoinPanel() {
     return (
       <div className="w-chat-join">
         <p>
-          <strong>{chat.name}</strong> — waiting for booth approval.
+          <strong>{chat.name}</strong>{tr(" — waiting for booth approval.")}
         </p>
         <p className="muted small">
-          Ask at the booth (or an admin phone) to approve you under Settings →
-          Crew, then tap below.
+          {tr("Ask at the booth (or an admin phone) to approve you under Settings → Crew, then tap below.")}
         </p>
         <button className="btn primary" disabled={busy || !pin} onClick={() => go("login")}>
-          I'm approved — sign in
+          {tr("I'm approved — sign in")}
         </button>
         <input
           className="input"
           type="password"
           inputMode="numeric"
           maxLength={4}
-          placeholder="Your 4-digit PIN"
+          placeholder={tr("Your 4-digit PIN")}
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
         />
@@ -64,11 +64,11 @@ function JoinPanel() {
   return (
     <div className="w-chat-join">
       <p>
-        <strong>Join the crew</strong> — pick a name and a 4-digit PIN.
+        <strong>{tr("Join the crew")}</strong>{tr(" — pick a name and a 4-digit PIN.")}
       </p>
       <input
         className="input"
-        placeholder="Your name"
+        placeholder={tr("Your name")}
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
@@ -77,7 +77,7 @@ function JoinPanel() {
         type="password"
         inputMode="numeric"
         maxLength={4}
-        placeholder="4-digit PIN"
+        placeholder={tr("4-digit PIN")}
         value={pin}
         onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
       />
@@ -87,14 +87,14 @@ function JoinPanel() {
           disabled={busy || !name.trim() || pin.length !== 4}
           onClick={() => go("register")}
         >
-          Join
+          {tr("Join")}
         </button>
         <button
           className="btn ghost"
           disabled={busy || !name.trim() || pin.length !== 4}
           onClick={() => go("login")}
         >
-          Sign in
+          {tr("Sign in")}
         </button>
       </div>
       {err && <p className="error small">{err}</p>}
@@ -158,11 +158,11 @@ export function ChatPanel() {
       <div className="w-chat-list" ref={listRef}>
         {chat.msgs.length === 0 && (
           <div className="chat-empty">
-            <strong>No messages yet</strong>
+            <strong>{tr("No messages yet")}</strong>
             <span className="muted small">
               {isMember
-                ? "Messages to the whole crew show up here."
-                : "Messages reach the crew on their phones. Use To for the stage displays or a TV screen, and Page when someone has to answer."}
+                ? tr("Messages to the whole crew show up here.")
+                : tr("Messages reach the crew on their phones. Use To for the stage displays or a TV screen, and Page when someone has to answer.")}
             </span>
           </div>
         )}
@@ -172,7 +172,7 @@ export function ChatPanel() {
               <span className="w-chat-from">{m.from}</span>
               {m.target !== "team" && <span className="chip w-chat-target">{m.target}</span>}
               <span className="w-chat-time">
-                {new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                {new Date(m.ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
               </span>
             </div>
             <div className="w-chat-text">{m.text}</div>
@@ -183,11 +183,11 @@ export function ChatPanel() {
         pages.slice(-2).map((p) => (
           <button key={p.id} className="chat-sent-page" onClick={() => setTracking(p)}>
             <span className="mono">
-              Page → {p.recipients.length} · {new Date(p.sent_ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+              {tr("Page → ")}{p.recipients.length} · {new Date(p.sent_ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
             </span>
             <span className="chat-sent-body">{p.body}</span>
             <span className="mono-data chat-sent-count">
-              {p.receipts.length}/{p.recipients.length} read
+              {p.receipts.length}/{p.recipients.length}{tr(" read")}
             </span>
           </button>
         ))}
@@ -196,7 +196,7 @@ export function ChatPanel() {
         {!isMember && (
           <div className="w-chat-compose-top">
           <label className="w-chat-to">
-          <span className="muted small">To</span>
+          <span className="muted small">{tr("To")}</span>
           <select
             className="input w-chat-dest"
             value={target === "screen" ? screenChannel(screen) : target}
@@ -208,16 +208,16 @@ export function ChatPanel() {
                 setTarget("screen");
               } else setTarget(v as ChatMsg["target"]);
             }}
-            title="Destination"
+            title={tr("Destination")}
           >
-            <option value="team">Team</option>
-            <option value="stage">Stage</option>
-            <option value="confidence">Confidence</option>
-            <optgroup label="Kiosks and TV screens">
-              <option value="screen:all">All screens</option>
+            <option value="team">{tr("Team")}</option>
+            <option value="stage">{tr("Stage")}</option>
+            <option value="confidence">{tr("Confidence")}</option>
+            <optgroup label={tr("Kiosks and TV screens")}>
+              <option value="screen:all">{tr("All screens")}</option>
               {dashNames.map((n) => (
                 <option key={n} value={screenChannel(n)}>
-                  {n} screen
+                  {n}{tr(" screen")}
                 </option>
               ))}
             </optgroup>
@@ -225,10 +225,10 @@ export function ChatPanel() {
           </label>
           <button
             className="btn small chat-page-btn"
-            title="Send a page. It buzzes the chosen crew until each one confirms."
+            title={tr("Send a page. It buzzes the chosen crew until each one confirms.")}
             onClick={() => setComposing(true)}
           >
-            Page someone
+            {tr("Page someone")}
           </button>
           </div>
         )}
@@ -238,12 +238,12 @@ export function ChatPanel() {
           value={text}
           placeholder={
             target === "team"
-              ? "Message the crew…"
+              ? tr("Message the crew…")
               : target === "stage"
-                ? "Text for the stage displays…"
+                ? tr("Text for the stage displays…")
                 : target === "screen"
-                  ? `Message for ${screen ? `the ${screen} screen` : "every screen"}…`
-                  : "Banner for confidence screens…"
+                  ? tr`Message for ${screen ? tr`the ${screen} screen` : tr("every screen")}…`
+                  : tr("Banner for confidence screens…")
           }
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -251,24 +251,24 @@ export function ChatPanel() {
           }}
         />
         <button className="btn primary" onClick={send} disabled={!text.trim()}>
-          Send
+          {tr("Send")}
         </button>
         {!isMember && target === "screen" && (
           <button
             className="btn small ghost"
-            title="Take the message off the screen"
+            title={tr("Take the message off the screen")}
             onClick={() => chatClearScreens(screen ?? "all").catch(() => {})}
           >
-            Clear
+            {tr("Clear")}
           </button>
         )}
         {!isMember && target === "confidence" && (
           <button
             className="btn small ghost"
-            title="Clear the confidence banner"
+            title={tr("Clear the confidence banner")}
             onClick={chat.clearConfidence}
           >
-            Clear
+            {tr("Clear")}
           </button>
         )}
         </div>

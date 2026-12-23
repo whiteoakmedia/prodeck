@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useChat } from "../chatStore";
 import { identityRoles, type ChatMsg } from "../lib/tauri";
+import { locale, tr } from "../lib/i18n";
 
 // S04 — chat channel list.
 //
@@ -25,7 +26,7 @@ export interface Channel {
 export function channelsFrom(roles: string[], myRole: string): Channel[] {
   const norm = (r: string) => r.trim().toLowerCase();
   return [
-    { id: "team", label: "Sunday Team", mine: true },
+    { id: "team", label: tr("Sunday Team"), mine: true },
     ...roles.map((r) => ({
       id: `role:${r}`,
       label: r,
@@ -35,7 +36,7 @@ export function channelsFrom(roles: string[], myRole: string): Channel[] {
 }
 
 const hhmm = (ts: number) =>
-  new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 function initials(name: string): string {
   const p = name.trim().split(/\s+/).filter(Boolean);
@@ -92,7 +93,7 @@ export function CrewChannels({
         <span className="crew-chan-mid">
           <span className="crew-chan-name">{c.label}</span>
           <span className="crew-chan-last">
-            {last ? `${last.from}: ${last.text}` : "No messages yet"}
+            {last ? `${last.from}: ${last.text}` : tr("No messages yet")}
           </span>
         </span>
         <span className="crew-chan-end">
@@ -109,14 +110,14 @@ export function CrewChannels({
     <div className="crew-thread">
       <h1 className="crew-title">Chat</h1>
       <div className="crew-chan-list">
-        <span className="mono crew-sheet-label">Team</span>
+        <span className="mono crew-sheet-label">{tr("Team")}</span>
         {mine
           .filter((c) => c.id === "team")
           .map(row)}
 
         {mine.some((c) => c.id !== "team") && (
           <>
-            <span className="mono crew-sheet-label">My roles</span>
+            <span className="mono crew-sheet-label">{tr("My roles")}</span>
             {mine
               .filter((c) => c.id !== "team")
               .map(row)}
@@ -125,20 +126,19 @@ export function CrewChannels({
 
         {others.length > 0 && (
           <>
-            <span className="mono crew-sheet-label">Other roles</span>
+            <span className="mono crew-sheet-label">{tr("Other roles")}</span>
             {others.map(row)}
           </>
         )}
 
         {channels.length === 1 && (
           <p className="crew-hint muted">
-            Role channels appear as crew are given roles at the booth, or when
-            they pick their name off the plan when joining.
+            {tr("Role channels appear as crew are given roles at the booth, or when they pick their name off the plan when joining.")}
           </p>
         )}
 
         <p className="crew-hint muted">
-          Channels aren't private: every crew device can read all of them.
+          {tr("Channels aren't private: every crew device can read all of them.")}
         </p>
       </div>
     </div>

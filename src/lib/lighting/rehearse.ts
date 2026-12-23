@@ -6,6 +6,7 @@
 
 import { groupKey, lookForGroup, sameSong, songLooks, type Look } from "./show";
 import type { FixtureValues } from "./dmx";
+import { tr } from "../i18n";
 
 export interface RehearseItem {
   id: string;
@@ -37,8 +38,8 @@ export function lookWarnings(look: Look, front: string[]): string[] {
   const out: string[] = [];
   const vals = Object.values(look.values);
   const anyLit = vals.some(lit) || vals.some((v) => v.raw && Object.values(v.raw).some((x) => x > 0));
-  if (!anyLit && !look.effects.length) out.push("Nothing is lit");
-  else if (front.length && !front.some((id) => lit(look.values[id])) && !MEANT_DARK.test(look.name)) out.push("Faces are dark: no front light");
+  if (!anyLit && !look.effects.length) out.push(tr("Nothing is lit"));
+  else if (front.length && !front.some((id) => lit(look.values[id])) && !MEANT_DARK.test(look.name)) out.push(tr("Faces are dark: no front light"));
   return out;
 }
 
@@ -57,13 +58,13 @@ export function rehearsal(items: RehearseItem[], looks: Look[], front: string[])
     const mine = songLooks(looks, it.title);
     const byPlan = looks.find((l) => l.trigger.kind === "pco" && l.trigger.title.trim().toLowerCase() === it.title.trim().toLowerCase());
     const own = byPlan ?? mine.find((l) => !l.section) ?? null;
-    const how = own ? (own.trigger.kind === "pco" ? "Plays when the plan reaches it" : "Its look: tap it on Run, or GO") : "";
-    push({ key: it.id, item: it.title, look: own, how: own ? how : "Nothing new plays" });
-    if (!own && song && !mine.length) steps[steps.length - 1].warnings.push("No looks for this song yet");
+    const how = own ? (own.trigger.kind === "pco" ? tr("Plays when the plan reaches it") : tr("Its look: tap it on Run, or GO")) : "";
+    push({ key: it.id, item: it.title, look: own, how: own ? how : tr("Nothing new plays") });
+    if (!own && song && !mine.length) steps[steps.length - 1].warnings.push(tr("No looks for this song yet"));
     // A song's look carried into a moment that isn't that song (the sermon
     // in the last chorus's colours) is usually a missing look.
     const held = steps[steps.length - 1].stays;
-    if (!own && !song && held?.song && !sameSong(it.title, held.song)) steps[steps.length - 1].warnings.push(`Still in ${held.song}'s look`);
+    if (!own && !song && held?.song && !sameSong(it.title, held.song)) steps[steps.length - 1].warnings.push(tr`Still in ${held.song}'s look`);
     if (!song) continue;
     // Its parts, in arrangement order when the plan has one. A part plays
     // when its slides come up; the song's own part wins over an every-song one.
@@ -77,7 +78,7 @@ export function rehearsal(items: RehearseItem[], looks: Look[], front: string[])
       const look = partLook(name);
       // A part whose look is already on (Chorus, Chorus) changes nothing.
       if (look && on?.id === look.id) return;
-      push({ key: `${it.id}:${n}`, item: it.title, part: name, look, how: look ? `On the ${name} slides` : "Nothing new plays" });
+      push({ key: `${it.id}:${n}`, item: it.title, part: name, look, how: look ? tr`On the ${name} slides` : tr("Nothing new plays") });
     });
   }
   return steps;

@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { getSettings, IS_WEB, streamReportGet, streamReportsList, updateSettings } from "../lib/tauri";
 import { useProDeck } from "../store";
 import { BAND_LABELS, summarize, TARGET_LUFS, type StreamReportData, type StreamReportMeta, type StreamSummary } from "../lib/streamReport";
+import { locale, tr } from "../lib/i18n";
 
 // The weekly stream report: what the people watching at home heard, from the
 // stream mix the booth records every service (src-tauri/src/streamrep.rs).
 
 const fmtLu = (x: number | null) => (x == null ? "—" : x.toFixed(1));
 const when = (t: number) =>
-  new Date(t * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  new Date(t * 1000).toLocaleString(locale(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function StreamReportCard() {
   const { settings, refreshSettings } = useProDeck();
@@ -52,9 +53,9 @@ export function StreamReportCard() {
   return (
     <section className="card sr-card">
       <div className="card-head">
-        <h3>Stream mix</h3>
+        <h3>{tr("Stream mix")}</h3>
         {list.length > 0 && (
-          <select className="input sr-pick" value={sel} onChange={(e) => setSel(e.target.value)} title="Choose a recorded service">
+          <select className="input sr-pick" value={sel} onChange={(e) => setSel(e.target.value)} title={tr("Choose a recorded service")}>
             {list.map((m) => (
               <option key={m.id} value={m.id}>
                 {when(m.start)} · {Math.round(m.soundSecs / 60)} min
@@ -65,18 +66,17 @@ export function StreamReportCard() {
       </div>
       {!channels.length && (
         <p className="muted small">
-          Not recording. Set the input channels that carry the stream mix below (left, right) and every service is measured
-          from then on.
+          {tr("Not recording. Set the input channels that carry the stream mix below (left, right) and every service is measured from then on.")}
         </p>
       )}
       {channels.length > 0 && !list.length && (
-        <p className="muted small">Recording channels {channels.join(" + ")}. The first report appears after a service (at least 10 minutes of sound).</p>
+        <p className="muted small">{tr("Recording channels ")}{channels.join(" + ")}{tr(". The first report appears after a service (at least 10 minutes of sound).")}</p>
       )}
       {err && <p className="error small">{err}</p>}
       {s && <Summary s={s} ps={ps} />}
       <div className="controls-row sr-settings">
         <label className="field">
-          <span>Stream mix channels (L, R)</span>
+          <span>{tr("Stream mix channels (L, R)")}</span>
           <input
             className="input mono"
             defaultValue={channels.join(", ")}
@@ -92,14 +92,12 @@ export function StreamReportCard() {
           />
         </label>
         <label className="field">
-          <span>Encoder offset (YouTube loudness − feed, dB)</span>
+          <span>{tr("Encoder offset (YouTube loudness − feed, dB)")}</span>
           <input className="input mono" type="number" step={0.5} defaultValue={offset} onBlur={(e) => save({ stream_report_offset_db: Number(e.target.value) || 0 })} />
         </label>
       </div>
       <p className="muted small">
-        Measured at the feed into this Mac. If OBS or the encoder changes the level, measure one stream on YouTube (Stats for
-        nerds → content loudness, or a download) and put the difference in the offset. Tone is compared with a
-        professionally mixed worship record, band by band.
+        {tr("Measured at the feed into this Mac. If OBS or the encoder changes the level, measure one stream on YouTube (Stats for nerds → content loudness, or a download) and put the difference in the offset. Tone is compared with a professionally mixed worship record, band by band.")}
       </p>
     </section>
   );
@@ -107,55 +105,54 @@ export function StreamReportCard() {
 
 function Summary({ s, ps }: { s: StreamSummary; ps: StreamSummary | null }) {
   const delta = (a: number | null, b: number | null | undefined) =>
-    a != null && b != null ? <span className="sr-delta">{(a - b >= 0 ? "+" : "") + (a - b).toFixed(1)} vs last</span> : null;
+    a != null && b != null ? <span className="sr-delta">{(a - b >= 0 ? "+" : "") + (a - b).toFixed(1)}{tr(" vs last")}</span> : null;
   return (
     <>
       <p className="muted small">
-        {when(s.start)} → {new Date(s.end * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · {s.worshipMinutes} min
-        of music, {s.messageMinutes} min of talking
+        {when(s.start)} → {new Date(s.end * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })} · {s.worshipMinutes}{tr(" min of music, ")}{s.messageMinutes}{tr(" min of talking")}
       </p>
       <div className="an-totals sr-totals">
         <div className="an-total">
-          <span className="an-total-k">Stream loudness</span>
+          <span className="an-total-k">{tr("Stream loudness")}</span>
           <span className={`an-total-v ${s.overall != null && Math.abs(s.overall - TARGET_LUFS) > 1.5 ? "over" : "under"}`}>
             {fmtLu(s.overall)}
             <small> LUFS</small>
           </span>
           <span className="an-total-sub">
-            YouTube plays at {TARGET_LUFS} {delta(s.overall, ps?.overall)}
+            {tr("YouTube plays at ")}{TARGET_LUFS} {delta(s.overall, ps?.overall)}
           </span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Worship</span>
+          <span className="an-total-k">{tr("Worship")}</span>
           <span className="an-total-v">
             {fmtLu(s.worship)}
             <small> LUFS</small>
           </span>
-          <span className="an-total-sub">range {fmtLu(s.worshipRange)} LU</span>
+          <span className="an-total-sub">{tr("range ")}{fmtLu(s.worshipRange)} LU</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Message</span>
+          <span className="an-total-k">{tr("Message")}</span>
           <span className="an-total-v">
             {fmtLu(s.message)}
             <small> LUFS</small>
           </span>
-          <span className="an-total-sub">range {fmtLu(s.messageRange)} LU</span>
+          <span className="an-total-sub">{tr("range ")}{fmtLu(s.messageRange)} LU</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Message vs worship</span>
+          <span className="an-total-k">{tr("Message vs worship")}</span>
           <span className={`an-total-v ${s.gap != null && (s.gap < -3 || s.gap > 2) ? "over" : "under"}`}>
             {s.gap != null ? (s.gap > 0 ? "+" : "") + s.gap.toFixed(1) : "—"}
             <small> LU</small>
           </span>
-          <span className="an-total-sub">within ±2 is easy listening {delta(s.gap, ps?.gap)}</span>
+          <span className="an-total-sub">{tr("within ±2 is easy listening ")}{delta(s.gap, ps?.gap)}</span>
         </div>
         <div className="an-total">
-          <span className="an-total-k">Peak</span>
+          <span className="an-total-k">{tr("Peak")}</span>
           <span className="an-total-v">
             {s.peak.toFixed(1)}
             <small> dBFS</small>
           </span>
-          <span className="an-total-sub">sample peak</span>
+          <span className="an-total-sub">{tr("sample peak")}</span>
         </div>
       </div>
       <div className="sr-charts">
@@ -195,9 +192,9 @@ function Timeline({ s }: { s: StreamSummary }) {
   return (
     <figure className="sr-fig">
       <figcaption className="small muted">
-        Loudness through the service <span className="sr-key music">music</span> <span className="sr-key talk">talking</span>
+        {tr("Loudness through the service ")}<span className="sr-key music">{tr("music")}</span> <span className="sr-key talk">{tr("talking")}</span>
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} className="sr-svg" role="img" aria-label="Stream loudness per minute">
+      <svg viewBox={`0 0 ${W} ${H}`} className="sr-svg" role="img" aria-label={tr("Stream loudness per minute")}>
         {ticks.map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={v === TARGET_LUFS ? "sr-target" : "sr-grid"} />
@@ -211,7 +208,7 @@ function Timeline({ s }: { s: StreamSummary }) {
         ))}
         {hours.map((t) => (
           <text key={t} x={x(t)} y={H - 6} className="sr-axis" textAnchor="middle">
-            {new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            {new Date(t * 1000).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
           </text>
         ))}
       </svg>
@@ -230,8 +227,8 @@ function Bands({ diff }: { diff: number[] }) {
   const cw = (W - pad.l - pad.r) / diff.length;
   return (
     <figure className="sr-fig">
-      <figcaption className="small muted">Worship tone vs the reference (dB)</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} className="sr-svg" role="img" aria-label="Octave band balance against the reference mix">
+      <figcaption className="small muted">{tr("Worship tone vs the reference (dB)")}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} className="sr-svg" role="img" aria-label={tr("Octave band balance against the reference mix")}>
         {[-6, -3, 0, 3, 6].map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={v === 0 ? "sr-zero" : "sr-grid"} />

@@ -12,6 +12,7 @@ import { activePresentation, currentSlideIndex } from "../../lib/status";
 import { parseSlides, type Slide } from "../../lib/slideOrder";
 import { cueAt, itemLook, showTime, slidePlan } from "../../lib/lighting/show";
 import { cueRuler, flattenPlaylists, lookRuns, lookSwatch, playlistItems, slidePos, type PlItem, type Run } from "../../lib/lighting/timeline";
+import { tr } from "../../lib/i18n";
 
 /** Slides already read, by presentation and arrangement, so coming back to
  *  Run doesn't ask Pro for every file again. */
@@ -114,10 +115,10 @@ export function ServiceTimeline() {
 
   if (!connected) {
     return (
-      <section className="lx-tl" aria-label="Service timeline">
+      <section className="lx-tl" aria-label={tr("Service timeline")}>
         <div className="lx-tl-head">
-          <span className="lx-cap">Service</span>
-          <span className="lx-muted">ProPresenter isn't connected, so the service can't show here.</span>
+          <span className="lx-cap">{tr("Service")}</span>
+          <span className="lx-muted">{tr("ProPresenter isn't connected, so the service can't show here.")}</span>
         </div>
         <SequenceRuler />
       </section>
@@ -125,12 +126,12 @@ export function ServiceTimeline() {
   }
 
   return (
-    <section className="lx-tl" aria-label="Service timeline">
+    <section className="lx-tl" aria-label={tr("Service timeline")}>
       <div className="lx-tl-head">
-        <span className="lx-cap">Service</span>
+        <span className="lx-cap">{tr("Service")}</span>
         {pl && <span className="lx-tl-pl">{pl.name}</span>}
         <span className="lx-spacer" />
-        {liveAt < 0 && live.name && <span className="lx-muted">On screen: {live.name}, not in this playlist</span>}
+        {liveAt < 0 && live.name && <span className="lx-muted">{tr("On screen: ")}{live.name}{tr(", not in this playlist")}</span>}
       </div>
       <div
         className="lx-tl-scroll"
@@ -139,10 +140,10 @@ export function ServiceTimeline() {
         onPointerDown={() => (touched.current = Date.now())}
       >
         <div className="lx-tl-strip" role="list">
-          {items === null && <span className="lx-muted">Reading the playlist...</span>}
-          {items?.length === 0 && <span className="lx-muted">Nothing in this playlist.</span>}
+          {items === null && <span className="lx-muted">{tr("Reading the playlist...")}</span>}
+          {items?.length === 0 && <span className="lx-muted">{tr("Nothing in this playlist.")}</span>}
           {rows.map((r, i) => {
-            const name = r.it.name.trim() || "Untitled";
+            const name = r.it.name.trim() || tr("Untitled");
             if (r.header)
               return (
                 <div key={r.it.itemUuid} role="listitem" className="lx-tl-header">
@@ -174,7 +175,7 @@ export function ServiceTimeline() {
                       />
                     ))}
                   </div>
-                  {isLive && <span className="lx-tl-play" style={{ left: `${livePos * 100}%` }} aria-label={liveSlide !== null ? `On slide ${liveSlide + 1}` : "On screen"} />}
+                  {isLive && <span className="lx-tl-play" style={{ left: `${livePos * 100}%` }} aria-label={liveSlide !== null ? tr`On slide ${liveSlide + 1}` : tr("On screen")} />}
                 </div>
                 <div className="lx-tl-looks" aria-hidden>
                   {r.runs.map((x, k) => (
@@ -207,15 +208,15 @@ function SequenceRuler() {
   return (
     <div className="lx-tl-seq" role="status">
       <div className="lx-tl-head">
-        <span className="lx-cap">{seq.clock === "look" ? "Sequence" : seq.clock === "timecode" ? "Following the timecode" : "Following ProPresenter"}</span>
+        <span className="lx-cap">{seq.clock === "look" ? tr("Sequence") : seq.clock === "timecode" ? tr("Following the timecode") : tr("Following ProPresenter")}</span>
         <span className="lx-tl-pl">{owner.name}</span>
         <span className="lx-num lx-muted">{showTime(Math.floor(seq.t))}</span>
         <span className="lx-spacer" />
         <span className="lx-muted">
-          {upcoming ? `Next: ${byId(upcoming.lookId)?.name ?? "a look"} at ${showTime(upcoming.at)}` : "Last cue"} · cue {Math.max(0, on + 1)} of {owner.cues.length}
+          {upcoming ? tr`Next: ${byId(upcoming.lookId)?.name ?? tr("a look")} at ${showTime(upcoming.at)}` : tr("Last cue")} · cue {Math.max(0, on + 1)}{tr(" of ")}{owner.cues.length}
         </span>
         <button className="lx-link" onClick={L.stopSequence}>
-          Stop
+          {tr("Stop")}
         </button>
       </div>
       <div className="lx-tl-bandwrap">

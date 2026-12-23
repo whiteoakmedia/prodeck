@@ -5,6 +5,7 @@
 // way Lightkey does, and brought across from a Lightkey project. Pure.
 
 import type { FixtureKind, FixtureMode } from "./types";
+import { tr } from "../i18n";
 
 export type BeamLayout = "single" | "strip" | "ring" | "rings" | "none";
 
@@ -17,11 +18,11 @@ export interface BeamShape {
 }
 
 export const BEAM_LAYOUTS: { layout: BeamLayout; name: string }[] = [
-  { layout: "single", name: "One beam" },
-  { layout: "strip", name: "A strip of cells" },
-  { layout: "rings", name: "Rings of LEDs" },
-  { layout: "ring", name: "A ring of beams" },
-  { layout: "none", name: "No beam" },
+  { layout: "single", name: tr("One beam") },
+  { layout: "strip", name: tr("A strip of cells") },
+  { layout: "rings", name: tr("Rings of LEDs") },
+  { layout: "ring", name: tr("A ring of beams") },
+  { layout: "none", name: tr("No beam") },
 ];
 
 const SPREAD: Record<FixtureKind, number> = { spot: 15, beam: 4, wash: 25, par: 25, strip: 40, batten: 30, dimmer: 60, haze: 0, fog: 0, other: 25 };

@@ -9,6 +9,7 @@
 //   3. "Show everything" (gear_all) turns the whole thing off.
 
 import type { Settings } from "./tauri";
+import { tr } from "./i18n";
 
 export type GearId =
   | "propresenter"
@@ -36,44 +37,44 @@ export interface GearItem {
 
 export const GEAR_GROUPS: { group: string; items: GearItem[] }[] = [
   {
-    group: "Slides",
+    group: tr("Slides"),
     items: [
-      { id: "propresenter", label: "ProPresenter", what: "Live slides, timers, stage messages, macros" },
-      { id: "openlp", label: "OpenLP", what: "Live slides and the service order" },
+      { id: "propresenter", label: "ProPresenter", what: tr("Live slides, timers, stage messages, macros") },
+      { id: "openlp", label: "OpenLP", what: tr("Live slides and the service order") },
     ],
   },
   {
-    group: "Planning and online",
+    group: tr("Planning and online"),
     items: [
-      { id: "pco", label: "Planning Center Services", what: "Plans, teams, call times, mics" },
-      { id: "chop", label: "Church Online Platform", what: "Viewers, prayer requests, salvations" },
-      { id: "ga4", label: "Google Analytics", what: "Live viewers on your stream page" },
+      { id: "pco", label: "Planning Center Services", what: tr("Plans, teams, call times, mics") },
+      { id: "chop", label: "Church Online Platform", what: tr("Viewers, prayer requests, salvations") },
+      { id: "ga4", label: "Google Analytics", what: tr("Live viewers on your stream page") },
     ],
   },
   {
-    group: "Sound",
+    group: tr("Sound"),
     items: [
-      { id: "desk", label: "A digital sound desk", what: "Allen & Heath, Behringer, Midas or Yamaha" },
-      { id: "recording", label: "Multitrack recording", what: "Dante Virtual Soundcard or a USB desk" },
-      { id: "waves", label: "Tracks or vocal tuning that change key", what: "Waves or a tracks rig, over MIDI or OSC" },
-      { id: "music", label: "Walk-in music", what: "Spotify or Apple Music on this computer" },
+      { id: "desk", label: tr("A digital sound desk"), what: tr("Allen & Heath, Behringer, Midas or Yamaha") },
+      { id: "recording", label: tr("Multitrack recording"), what: tr("Dante Virtual Soundcard or a USB desk") },
+      { id: "waves", label: tr("Tracks or vocal tuning that change key"), what: tr("Waves or a tracks rig, over MIDI or OSC") },
+      { id: "music", label: tr("Walk-in music"), what: tr("Spotify or Apple Music on this computer") },
     ],
   },
   {
-    group: "Video and screens",
+    group: tr("Video and screens"),
     items: [
-      { id: "obs", label: "OBS Studio", what: "Your stream and recording" },
-      { id: "atem", label: "Blackmagic ATEM", what: "Video switcher and camera tally" },
-      { id: "ndi", label: "NDI cameras", what: "A stage feed on a dashboard" },
-      { id: "tv", label: "TVs around the building", what: "Fire TV sticks showing slides or dashboards" },
+      { id: "obs", label: "OBS Studio", what: tr("Your stream and recording") },
+      { id: "atem", label: "Blackmagic ATEM", what: tr("Video switcher and camera tally") },
+      { id: "ndi", label: tr("NDI cameras"), what: tr("A stage feed on a dashboard") },
+      { id: "tv", label: tr("TVs around the building"), what: tr("Fire TV sticks showing slides or dashboards") },
     ],
   },
   {
-    group: "Lights and giving",
+    group: tr("Lights and giving"),
     items: [
-      { id: "lighting", label: "Lights run by ProDeck", what: "USB DMX box, Art-Net or sACN" },
-      { id: "vista", label: "A Chroma-Q Vista desk", what: "Buttons that fire its cues" },
-      { id: "taplink", label: "TapLink giving discs", what: "NFC discs in the lobby" },
+      { id: "lighting", label: tr("Lights run by ProDeck"), what: tr("USB DMX box, Art-Net or sACN") },
+      { id: "vista", label: tr("A Chroma-Q Vista desk"), what: tr("Buttons that fire its cues") },
+      { id: "taplink", label: tr("TapLink giving discs"), what: tr("NFC discs in the lobby") },
     ],
   },
 ];

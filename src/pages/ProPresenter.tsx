@@ -22,6 +22,7 @@ import { currentTimers } from "../lib/status";
 import { usePco } from "../pcoStore";
 import { SongKeyLeader } from "../components/SongKeyLeader";
 import { KeyStrip } from "../components/KeyStrip";
+import { tr } from "../lib/i18n";
 
 interface Item {
   uuid: string;
@@ -37,7 +38,7 @@ function toItems(json: Json | Json[]): Item[] {
   }
   return arr.map((x: any, i: number) => ({
     uuid: x?.id?.uuid ?? x?.uuid ?? String(i),
-    name: x?.id?.name ?? x?.name ?? `Item ${i + 1}`,
+    name: x?.id?.name ?? x?.name ?? tr`Item ${i + 1}`,
   }));
 }
 
@@ -155,33 +156,32 @@ export function ProPresenterPage() {
         <h1>ProPresenter</h1>
         <button className="btn ghost small" onClick={refresh} disabled={loading}>
           <Icon name="search" size={14} />
-          {loading ? "Loading…" : "Refresh"}
+          {loading ? tr("Loading…") : tr("Refresh")}
         </button>
       </header>
 
       {settings?.pp_view_only && (
         <p className="wz-note">
-          View only. This ProDeck shows what ProPresenter is doing but won't change it. Turn that off in Settings,
-          ProPresenter.
+          {tr("View only. This ProDeck shows what ProPresenter is doing but won't change it. Turn that off in Settings, ProPresenter.")}
         </p>
       )}
 
       <fieldset className="fs-plain" disabled={viewOnly}>
       <section className="card">
         <div className="card-head">
-          <h3>Transport</h3>
+          <h3>{tr("Transport")}</h3>
         </div>
         <div className="transport big-transport">
           <button className="btn icon" onClick={() => ppPrevious()}>
-            <Icon name="prev" /> Previous
+            <Icon name="prev" />{tr(" Previous")}
           </button>
           <button className="btn primary icon" onClick={() => ppNext()}>
-            Next <Icon name="next" />
+            {tr("Next ")}<Icon name="next" />
           </button>
           {transportSong && (
             <div className="transport-song">
               <span className={`ts-tag ${transportLive ? "live" : ""}`}>
-                {transportLive ? "NOW" : "NEXT SONG"}
+                {transportLive ? tr("NOW") : tr("NEXT SONG")}
               </span>
               <span className="ts-title" title={transportSong.title}>
                 {transportSong.title}
@@ -205,7 +205,7 @@ export function ProPresenterPage() {
                   setLiveLook(i >= 0 ? { name: looks[i].name, index: i } : null);
                 }}
               >
-                {!activeLook && <option value="">Select a look…</option>}
+                {!activeLook && <option value="">{tr("Select a look…")}</option>}
                 {looks.map((l) => (
                   <option key={l.uuid} value={l.uuid}>
                     {l.name}
@@ -220,8 +220,8 @@ export function ProPresenterPage() {
 
       <section className="card">
         <div className="card-head">
-          <h3>Playlists</h3>
-          <span className="count">click a slide to go live</span>
+          <h3>{tr("Playlists")}</h3>
+          <span className="count">{tr("click a slide to go live")}</span>
         </div>
         <div className="pp-playlist">
           <PlaylistControl
@@ -247,9 +247,9 @@ export function ProPresenterPage() {
           </div>
           <TriggerList
             items={macros}
-            empty="No macros"
+            empty={tr("No macros")}
             action={(id) => ppTriggerMacro(id)}
-            actionLabel="Run"
+            actionLabel={tr("Run")}
           />
         </section>
       </fieldset>
@@ -262,10 +262,10 @@ export function ProPresenterPage() {
           </div>
           <TriggerList
             items={props}
-            empty="No props"
+            empty={tr("No props")}
             action={(id) => ppAction(`prop/${id}/trigger`)}
-            actionLabel="Show"
-            secondary={{ label: "Clear", action: (id) => ppAction(`prop/${id}/clear`) }}
+            actionLabel={tr("Show")}
+            secondary={{ label: tr("Clear"), action: (id) => ppAction(`prop/${id}/clear`) }}
           />
         </section>
       </fieldset>
@@ -275,16 +275,16 @@ export function ProPresenterPage() {
       <fieldset className="fs-plain" disabled={viewOnly}>
         <section className="card">
           <div className="card-head">
-            <h3>Messages</h3>
+            <h3>{tr("Messages")}</h3>
             <span className="count">{messages.length}</span>
           </div>
           <TriggerList
             items={messages}
-            empty="No messages"
+            empty={tr("No messages")}
             action={(id) => ppTriggerMessage(id)}
-            actionLabel="Show"
+            actionLabel={tr("Show")}
             secondary={{
-              label: "Clear",
+              label: tr("Clear"),
               action: (id) => ppClearMessage(id),
             }}
           />
@@ -294,11 +294,11 @@ export function ProPresenterPage() {
       <fieldset className="fs-plain" disabled={viewOnly}>
         <section className="card">
           <div className="card-head">
-            <h3>Timers</h3>
+            <h3>{tr("Timers")}</h3>
             <span className="count">{timers.length}</span>
           </div>
           {timers.length === 0 ? (
-            <p className="muted">No timers configured.</p>
+            <p className="muted">{tr("No timers configured.")}</p>
           ) : (
             <div className="timer-control-list">
               {timers.map((t) => (
@@ -309,19 +309,19 @@ export function ProPresenterPage() {
                   </span>
                   <div className="timer-btns">
                     <button className="btn small" onClick={() => ppTimerOp(t.uuid, "start")}>
-                      Start
+                      {tr("Start")}
                     </button>
                     <button
                       className="btn small ghost"
                       onClick={() => ppTimerOp(t.uuid, "stop")}
                     >
-                      Stop
+                      {tr("Stop")}
                     </button>
                     <button
                       className="btn small ghost"
                       onClick={() => ppTimerOp(t.uuid, "reset")}
                     >
-                      Reset
+                      {tr("Reset")}
                     </button>
                   </div>
                 </div>
@@ -335,23 +335,23 @@ export function ProPresenterPage() {
       <fieldset className="fs-plain" disabled={viewOnly}>
       <section className="card">
         <div className="card-head">
-          <h3>Stage Message</h3>
+          <h3>{tr("Stage Message")}</h3>
         </div>
         <div className="field-row">
           <input
             className="input"
             value={stageMsg}
             onChange={(e) => setStageMsg(e.target.value)}
-            placeholder="Type a message for the stage display…"
+            placeholder={tr("Type a message for the stage display…")}
           />
           <button
             className="btn primary"
             onClick={() => stageMsg && ppSetStageMessage(stageMsg)}
           >
-            Send
+            {tr("Send")}
           </button>
           <button className="btn ghost" onClick={() => ppClearStageMessage()}>
-            Clear
+            {tr("Clear")}
           </button>
         </div>
       </section>
@@ -396,7 +396,7 @@ function TriggerList({
                 className={`btn small ${live ? "primary" : ""}`}
                 onClick={() => action(it.uuid)}
               >
-                {live ? "Live" : actionLabel}
+                {live ? tr("Live") : actionLabel}
               </button>
             </div>
           </div>

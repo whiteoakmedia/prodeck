@@ -34,6 +34,7 @@ import { shows } from "../lib/gear";
 import { useShownGear } from "../lib/useGear";
 import { Icon } from "./Icon";
 import "./whatsNew.css";
+import { tr } from "../lib/i18n";
 
 // Full screen "What's new" showcase (lib/whatsNew.ts has the rules and copy),
 // in the app's own colours (App.css tokens), so it follows the theme.
@@ -131,17 +132,17 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
               })
             }
           >
-            {f.pageLabel ?? "Open it"}
+            {f.pageLabel ?? tr("Open it")}
           </button>
         )}
         {target && (
           <button className="btn small primary" onClick={() => close(() => requestNavigate("settings", target))}>
-            {f.settingsLabel ?? "Set it up"}
+            {f.settingsLabel ?? tr("Set it up")}
           </button>
         )}
         {f.help && (
           <button className="btn small ghost" onClick={() => close(() => openHelp(f.help))}>
-            Read more
+            {tr("Read more")}
           </button>
         )}
       </div>
@@ -167,7 +168,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
           <HeartIcon /> {SUPPORT.button}
         </button>
         <button ref={doneRef} className="btn primary" onClick={() => close()}>
-          Done
+          {tr("Done")}
         </button>
       </div>
 
@@ -199,7 +200,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
                 <div className="wn-tag">{f.tagline}</div>
                 <p className="wn-what">{f.what}</p>
                 <div className="wn-setup">
-                  <div className="wn-setup-head">How to set it up</div>
+                  <div className="wn-setup-head">{tr("How to set it up")}</div>
                   <ol>
                     {f.steps.map((s) => (
                       <li key={s}>{s}</li>
@@ -213,7 +214,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
           )}
         </section>
 
-        {also.length > 0 && <h2 className="wn-also-head">Also new</h2>}
+        {also.length > 0 && <h2 className="wn-also-head">{tr("Also new")}</h2>}
         <section className="wn-also">
           {also.map((f, i) => (
             <article
@@ -253,7 +254,7 @@ export function WhatsNew({ atemOn, onClose }: { atemOn: boolean; onClose: () => 
         <footer className="wn-foot">
           <span>{HERO.footer}</span>
           <button className="btn" onClick={() => close()}>
-            Done
+            {tr("Done")}
           </button>
         </footer>
       </div>
@@ -286,7 +287,7 @@ function StudioCard({ f, i, actions }: { f: Feature; i: number; actions: ReactNo
             <i />
             <i />
             <i />
-            <span>yourchurch.org</span>
+            <span>{tr("yourchurch.org")}</span>
           </div>
           <div className="st-screens">
             {STUDIO_DESIGNS.map((src, d) => (
@@ -435,9 +436,9 @@ function ArtPiece({ art }: { art: Art }) {
           <div className="phone shake">
             <div className="lock-time">9:41</div>
             <div className="notif">
-              <b>Page from the booth</b>
-              <span>Camera 2, come to the booth</span>
-              <i>Got it</i>
+              <b>{tr("Page from the booth")}</b>
+              <span>{tr("Camera 2, come to the booth")}</span>
+              <i>{tr("Got it")}</i>
             </div>
           </div>
         </div>
@@ -446,8 +447,8 @@ function ArtPiece({ art }: { art: Art }) {
       return (
         <div className="art art-comms">
           <div className="phone">
-            <div className="lines"><span>All</span><span>Cameras</span><span>Stage</span><span>Booth</span></div>
-            <div className="talk">Talk</div>
+            <div className="lines"><span>{tr("All")}</span><span>{tr("Cameras")}</span><span>{tr("Stage")}</span><span>{tr("Booth")}</span></div>
+            <div className="talk">{tr("Talk")}</div>
             <div className="bars">
               {Array.from({ length: 7 }, (_, i) => (
                 <span key={i} style={{ "--i": i } as CSSProperties} />
@@ -460,9 +461,9 @@ function ArtPiece({ art }: { art: Art }) {
       return (
         <div className="art art-tally">
           <div className="phone tally-face">
-            <span className="tl-live">LIVE</span>
-            <span className="tl-next">NEXT</span>
-            <span className="tl-cam">Camera 2</span>
+            <span className="tl-live">{tr("LIVE")}</span>
+            <span className="tl-next">{tr("NEXT")}</span>
+            <span className="tl-cam">{tr("Camera 2")}</span>
           </div>
         </div>
       );
@@ -474,7 +475,7 @@ function ArtPiece({ art }: { art: Art }) {
             <span className="body" />
           </div>
           <div className="addr">
-            <span className="https">https://</span>yourchurch.local.prodeck.live
+            <span className="https">https://</span>{tr("yourchurch.local.prodeck.live")}
           </div>
         </div>
       );
@@ -502,7 +503,7 @@ function ArtPiece({ art }: { art: Art }) {
               <span key={i} className={QR_ON.has(i) ? "on" : ""} style={{ "--i": (i * 7) % 25 } as CSSProperties} />
             ))}
           </div>
-          <div className="approve">Approved</div>
+          <div className="approve">{tr("Approved")}</div>
         </div>
       );
     case "ipad":
@@ -510,7 +511,7 @@ function ArtPiece({ art }: { art: Art }) {
         <div className="art art-ipad">
           <div className="tablet">
             <div className="tab-tally" />
-            <div className="tab-talk">Talk</div>
+            <div className="tab-talk">{tr("Talk")}</div>
             <div className="tab-nav"><span /><span /><span /><span /></div>
           </div>
         </div>
@@ -534,11 +535,11 @@ function ArtPiece({ art }: { art: Art }) {
         <div className="art art-vista">
           <div className="file">
             <b>.v3s</b>
-            <span>Sunday show</span>
+            <span>{tr("Sunday show")}</span>
           </div>
           <div className="arrow" />
           <div className="rows">
-            {["Front wash", "Spot 1", "Spot 2", "Riser LED", "House"].map((r, i) => (
+            {[tr("Front wash"), tr("Spot 1"), tr("Spot 2"), tr("Riser LED"), tr("House")].map((r, i) => (
               <span key={r} style={{ "--i": i } as CSSProperties}>
                 <i />
                 {r}

@@ -18,6 +18,7 @@ import { usePco } from "./pcoStore";
 import { matchPresentationToItem } from "./lib/proFollow";
 import { askBody, FollowEngine, makeSlide, parsePick, type Action, type Cue, type FollowView, type FSong, type Heard } from "./lib/follow";
 import type { BeatEvent } from "./lib/rig";
+import { tr } from "./lib/i18n";
 
 // Auto-Follow v2 (design/AUTOFOLLOW.md). This provider is the plumbing; the
 // decisions live in lib/follow.ts. It builds the song list from the armed
@@ -188,7 +189,7 @@ export function LyricFollowProvider({ children }: { children: ReactNode }) {
           })
           .catch((err) => {
             engineRef.current?.modelFailed();
-            setModelNote(`Model unavailable — following by ear only (${String(err).slice(0, 120)})`);
+            setModelNote(tr`Model unavailable — following by ear only (${String(err).slice(0, 120)})`);
           });
       }
     }
@@ -439,7 +440,7 @@ export function LyricFollowProvider({ children }: { children: ReactNode }) {
       setModelNote(null);
       armedRef.current = true;
       setArmed(true);
-      startTranscription().catch((e) => setModelNote(`Listening didn't start: ${String(e)}`));
+      startTranscription().catch((e) => setModelNote(tr`Listening didn't start: ${String(e)}`));
       start(playlistId);
     },
     disarm: () => {

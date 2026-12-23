@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useChecklists, type Checklist } from "../checklistStore";
 import { askConfirm, askText } from "../lib/dialogs";
+import { locale, tr } from "../lib/i18n";
 
 function dueLabel(due: string | null): string {
-  if (!due) return "No due time";
+  if (!due) return tr("No due time");
   const d = new Date(due);
-  if (Number.isNaN(d.getTime())) return "No due time";
-  return d.toLocaleString([], {
+  if (Number.isNaN(d.getTime())) return tr("No due time");
+  return d.toLocaleString(locale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -43,8 +44,8 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
       <div className="cl-scrim" onClick={onClose} />
       <aside className="cl-sidebar" onMouseDown={(e) => e.stopPropagation()}>
         <div className="cl-side-head">
-          <h3>Checklists</h3>
-          <button className="cl-side-x" onClick={onClose} title="Close">
+          <h3>{tr("Checklists")}</h3>
+          <button className="cl-side-x" onClick={onClose} title={tr("Close")}>
             ×
           </button>
         </div>
@@ -52,20 +53,20 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
         <div className="cl-new">
           <input
             className="input"
-            placeholder="New checklist name…"
+            placeholder={tr("New checklist name…")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addChecklist()}
           />
           <button className="btn small primary" onClick={addChecklist}>
-            Add
+            {tr("Add")}
           </button>
         </div>
 
         <div className="cl-side-body">
           {cl.checklists.length === 0 && (
             <p className="muted small cl-empty">
-              No checklists yet. Create one above — e.g. "Startup", "Pre‑Service", "Shutdown".
+              {tr("No checklists yet. Create one above — e.g. \"Startup\", \"Pre‑Service\", \"Shutdown\".")}
             </p>
           )}
           {cl.checklists.map((c: Checklist) => {
@@ -82,7 +83,7 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
                     {done}/{total}
                   </span>
                   <span className={`cl-due ${overdue ? "overdue" : ""}`}>
-                    {overdue ? "⚠ overdue" : dueLabel(c.due)}
+                    {overdue ? tr("⚠ overdue") : dueLabel(c.due)}
                   </span>
                 </div>
 
@@ -96,7 +97,7 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
                           <span className="cl-section-text">{it.text}</span>
                           <button
                             className="cl-item-x"
-                            title="Remove header"
+                            title={tr("Remove header")}
                             onClick={(e) => {
                               e.preventDefault();
                               cl.removeItem(c.id, it.id);
@@ -115,7 +116,7 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
                           <span className="cl-item-text">{it.text}</span>
                           <button
                             className="cl-item-x"
-                            title="Remove item"
+                            title={tr("Remove item")}
                             onClick={(e) => {
                               e.preventDefault();
                               cl.removeItem(c.id, it.id);
@@ -130,7 +131,7 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
                     <div className="cl-additem">
                       <input
                         className="input"
-                        placeholder="Add a step…"
+                        placeholder={tr("Add a step…")}
                         value={isOpen ? draft : ""}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -144,7 +145,7 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
 
                     <div className="cl-card-foot">
                       <label className="cl-duefield">
-                        <span>Due</span>
+                        <span>{tr("Due")}</span>
                         <input
                           className="input"
                           type="datetime-local"
@@ -156,27 +157,27 @@ export function ChecklistSidebar({ open, onClose }: { open: boolean; onClose: ()
                         <button
                           className="btn small ghost"
                           onClick={() => cl.resetChecklist(c.id)}
-                          title="Uncheck all"
+                          title={tr("Uncheck all")}
                         >
-                          Reset
+                          {tr("Reset")}
                         </button>
                         <button
                           className="btn small ghost"
                           onClick={async () => {
-                            const n = await askText("Rename checklist", c.name);
+                            const n = await askText(tr("Rename checklist"), c.name);
                             if (n?.trim()) cl.renameChecklist(c.id, n.trim());
                           }}
                         >
-                          Rename
+                          {tr("Rename")}
                         </button>
                         <button
                           className="btn small ghost danger"
                           onClick={async () => {
-                            if (await askConfirm(`Delete "${c.name}"?`, "Delete"))
+                            if (await askConfirm(tr`Delete "${c.name}"?`, tr("Delete")))
                               cl.deleteChecklist(c.id);
                           }}
                         >
-                          Delete
+                          {tr("Delete")}
                         </button>
                       </div>
                     </div>

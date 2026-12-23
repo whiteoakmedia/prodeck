@@ -19,6 +19,7 @@ import {
 } from "./lib/tauri";
 import { usePages } from "./pagesStore";
 import { usePco, type TeamMember , isDeclined } from "./pcoStore";
+import { locale, tr } from "./lib/i18n";
 
 // Scheduled alerts — fire a real page at a set time, so it takes the screen,
 // pushes to a locked phone, and comes back with read receipts.
@@ -99,7 +100,7 @@ export function resolveRecipients(
     (m) => norm(m.team) === want && !isDeclined(m.status),
   );
   if (serving.length === 0)
-    return { ids: [], problem: `nobody from ${a.team} is on this plan` };
+    return { ids: [], problem: tr`nobody from ${a.team} is on this plan` };
   // Healed PCO spelling first: a "Joshua" signup whose account healed to
   // "Joshua Gorneault" must match his plan row, same as the call-time nudge.
   const byName = new Map(
@@ -115,7 +116,7 @@ export function resolveRecipients(
     ...new Set(serving.map((m) => byName.get(norm(m.name))).filter((x): x is string => !!x)),
   ];
   if (ids.length === 0)
-    return { ids: [], problem: `nobody from ${a.team} has a ProDeck account yet` };
+    return { ids: [], problem: tr`nobody from ${a.team} has a ProDeck account yet` };
   return { ids, problem: null };
 }
 
@@ -379,12 +380,12 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
           )
           .map((u) => u.id);
         if (ids.length > 0) {
-          const label = new Date(due).toLocaleTimeString([], {
+          const label = new Date(due).toLocaleTimeString(locale(), {
             hour: "numeric",
             minute: "2-digit",
           });
           sendRef.current(
-            `Call time (${label}) — open ProDeck to check in`,
+            tr`Call time (${label}) — open ProDeck to check in`,
             ids,
             true,
           ).catch(() => {});
@@ -416,21 +417,21 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
   function nextFire(a: ScheduledAlert): string {
     if (!matchesOccasion(a, stRef.current, new Date()))
-      return "not scheduled for today's service";
+      return tr("not scheduled for today's service");
     const problem = resolve(a).problem;
-    if (problem) return `won't fire — ${problem}`;
+    if (problem) return tr`won't fire — ${problem}`;
     const now = Date.now();
     const slots = slotsFor(a, now);
     if (slots.length === 0)
-      return a.kind === "relative" ? "no service times today on this plan" : "invalid time";
-    const fmt = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      return a.kind === "relative" ? tr("no service times today on this plan") : tr("invalid time");
+    const fmt = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
     const left = slots.filter((s) => !a.firedFor.includes(s.key) && s.due > now - 10 * 60_000);
-    if (left.length === 0) return "already sent for today's services";
+    if (left.length === 0) return tr("already sent for today's services");
     const first = left[0];
     const mins = Math.round((first.due - now) / 60000);
     const then = left.slice(1).map((s) => fmt(s.due));
-    const head = mins >= 0 ? `fires ${fmt(first.due)} (in ${mins} min)` : `sending now for the ${fmt(first.due)} slot`;
-    return then.length ? `${head}, then ${then.join(", ")}` : head;
+    const head = mins >= 0 ? tr`fires ${fmt(first.due)} (in ${mins} min)` : tr`sending now for the ${fmt(first.due)} slot`;
+    return then.length ? tr`${head}, then ${then.join(", ")}` : head;
   }
 
   return (
@@ -442,7 +443,7 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
             ...alerts,
             {
               id: uid(),
-              label: "New alert",
+              label: tr("New alert"),
               body: "",
               kind: "relative",
               at: "09:45",

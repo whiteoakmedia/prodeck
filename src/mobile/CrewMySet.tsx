@@ -4,6 +4,7 @@ import { usePco, splitFilesFor, chartPdfFor, type PlanItem } from "../pcoStore";
 import { pcoAttachmentOpen } from "../lib/tauri";
 import { isAudioFile, playTrack } from "../lib/trackPlayer";
 import { ChartSheet } from "./ChartSheet";
+import { tr, trn } from "../lib/i18n";
 
 // "My Set" — the band member's Home section. Inline, no modal: every song
 // with THIS position's files as tappable chips (chart in the scheduled key,
@@ -51,7 +52,7 @@ export function CrewMySet({ rule }: { rule: string[] | null }) {
       disabled={busyId === a.id}
       onClick={() => open(a)}
     >
-      {busyId === a.id ? "Opening…" : a.name}
+      {busyId === a.id ? tr("Opening…") : a.name}
     </button>
   );
 
@@ -59,10 +60,10 @@ export function CrewMySet({ rule }: { rule: string[] | null }) {
     <div className="crew-card edge crew-myset">
       <div className="crew-row-head">
         <span className="mono" style={{ color: "var(--accent-hi)" }}>
-          My set
+          {tr("My set")}
         </span>
         <span className="mono-data crew-count-of">
-          {songs.length} song{songs.length === 1 ? "" : "s"}
+          {trn(songs.length, "{0} song", "{0} songs")}
         </span>
       </div>
       {songs.map((s: PlanItem) => {
@@ -96,11 +97,11 @@ export function CrewMySet({ rule }: { rule: string[] | null }) {
                     disabled={busyId === chartPdf.id}
                     onClick={() => open(chartPdf)}
                   >
-                    {busyId === chartPdf.id ? "Opening…" : `♪ Chart${s.key ? ` · ${s.key}` : ""}`}
+                    {busyId === chartPdf.id ? tr("Opening…") : tr`♪ Chart${s.key ? ` · ${s.key}` : ""}`}
                   </button>
                 ) : s.songId && s.arrangementId ? (
                   <button className="crew-chart-btn crew-chart-primary" onClick={() => setChartFor(s)}>
-                    ♪ Chart{s.key ? ` · ${s.key}` : ""}
+                    {tr("♪ Chart")}{s.key ? ` · ${s.key}` : ""}
                   </button>
                 ) : null}
                 {open4.map(chip)}
@@ -110,7 +111,7 @@ export function CrewMySet({ rule }: { rule: string[] | null }) {
                     className="crew-chart-btn crew-chart-more"
                     onClick={() => setExpanded((p) => ({ ...p, [s.id]: !showAll }))}
                   >
-                    {showAll ? "less ▴" : `all files (${files.length}) ▾`}
+                    {showAll ? tr("less ▴") : tr`all files (${files.length}) ▾`}
                   </button>
                 )}
               </div>

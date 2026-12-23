@@ -10,6 +10,7 @@ import { fetchProfile, fixtureIndex, searchIndex, SOURCE_NAMES, type IndexEntry 
 import { freeAddress } from "../../lib/lighting/show";
 import type { FixtureProfile } from "../../lib/lighting/types";
 import { MakeLight } from "./MakeLight";
+import { tr, trn } from "../../lib/i18n";
 
 type Hit = { kind: "have"; profile: FixtureProfile } | { kind: "find"; entry: IndexEntry };
 
@@ -84,7 +85,7 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
     if (!profile || !replace) return;
     if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
     L.adoptProfile(replace.ids, profile, mode);
-    onDone(`${replace.name} ${replace.ids.length === 1 ? "is" : "are"} now ${profile.maker} ${profile.model} (${mode}). ${replace.ids.length === 1 ? "Its" : "Their"} address${replace.ids.length === 1 ? " stays" : "es stay"} the same.`);
+    onDone(trn(replace.ids.length, "{1} is now {2} {3} ({4}). Its address stays the same.", "{1} are now {2} {3} ({4}). Their addresses stay the same.", replace.name, profile.maker, profile.model, mode));
   };
   const replaceClash = (() => {
     if (!profile || !replace) return null;
@@ -93,9 +94,9 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
       const f = L.show.fixtures.find((x) => x.id === id);
       if (!f) continue;
       const end = f.address + size - 1;
-      if (end > 512) return `${f.name} would run past channel 512.`;
+      if (end > 512) return tr`${f.name} would run past channel 512.`;
       const hit = others.find((o) => (o.universe || 1) === (f.universe || 1) && o.address <= end && o.address + (modeOf(o)?.channels.length ?? 1) - 1 >= f.address);
-      if (hit) return `${f.name} would overlap ${hit.name} (channels ${f.address} to ${end}).`;
+      if (hit) return tr`${f.name} would overlap ${hit.name} (channels ${f.address} to ${end}).`;
     }
     return null;
   })();
@@ -103,7 +104,7 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
     if (!profile) return;
     if (!allProfiles().some((p) => p.id === profile.id)) L.addProfile(profile);
     const made = L.addLights({ profile, mode, count, start, name: name.trim() || profile.model, universe });
-    onDone(`Added ${made.length} ${profile.model} at ${universe > 1 ? `universe ${universe}, ` : ""}${start}${made.length > 1 ? ` to ${last}` : ""}. Set ${made.length > 1 ? "each light's" : "the light's"} address to match, then place ${made.length > 1 ? "them" : "it"} on the room plan.`);
+    onDone(tr`Added ${made.length} ${profile.model} at ${universe > 1 ? tr`universe ${universe}, ` : ""}${start}${made.length > 1 ? tr` to ${last}` : ""}. Set ${made.length > 1 ? tr("each light's") : tr("the light's")} address to match, then place ${made.length > 1 ? tr("them", "added") : tr("it", "added")} on the room plan.`);
   };
 
   return (
@@ -119,10 +120,10 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
         />
       ) : !profile ? (
         <>
-          {replace && <span className="lx-strong">What is {replace.name}, really?</span>}
-          <input className="lx-input big" autoFocus placeholder="Search by maker or model, like Chauvet Rogue" aria-label="Search for a light" value={q} onChange={(e) => setQ(e.target.value)} />
-          <span className="lx-muted">{index ? `${(index.length + allProfiles().length).toLocaleString()} lights to search, from ProDeck, the Open Fixture Library and the QLC+ library.` : "Loading the fixture list..."}</span>
-          {busy && <span className="lx-muted">Getting that light's details...</span>}
+          {replace && <span className="lx-strong">{tr("What is ")}{replace.name}{tr(", really?")}</span>}
+          <input className="lx-input big" autoFocus placeholder={tr("Search by maker or model, like Chauvet Rogue")} aria-label={tr("Search for a light")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <span className="lx-muted">{index ? tr`${(index.length + allProfiles().length).toLocaleString()} lights to search, from ProDeck, the Open Fixture Library and the QLC+ library.` : tr("Loading the fixture list...")}</span>
+          {busy && <span className="lx-muted">{tr("Getting that light's details...")}</span>}
           {err && <p className="lx-err">{err}</p>}
           <div className="lx-add-hits">
             {hits.map((h) => {
@@ -133,20 +134,20 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
                   <span className="lx-muted">
                     {maker}
                     {type ? ` · ${type}` : ""}
-                    {src ? ` · ${src}` : h.kind === "have" && LIBRARY.some((p) => p.id === h.profile.id) ? " · built into ProDeck" : " · in your show"}
+                    {src ? ` · ${src}` : h.kind === "have" && LIBRARY.some((p) => p.id === h.profile.id) ? tr(" · built into ProDeck") : tr(" · in your show")}
                   </span>
                 </button>
               );
             })}
-            {q && index && !hits.length && <p className="lx-muted">Nothing matches. Try just the model, like Rogue R2.</p>}
+            {q && index && !hits.length && <p className="lx-muted">{tr("Nothing matches. Try just the model, like Rogue R2.")}</p>}
           </div>
           <div className="lx-row">
             <button className="lx-link" onClick={() => setMaking(true)}>
-              Can't find it? Make it from the light's manual
+              {tr("Can't find it? Make it from the light's manual")}
             </button>
             {onCancel && (
               <button className="lx-link" onClick={onCancel}>
-                Cancel
+                {tr("Cancel")}
               </button>
             )}
           </div>
@@ -158,15 +159,15 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
               <span className="lx-strong">{profile.model}</span>
               <span className="lx-muted">
                 {profile.maker}
-                {profile.source && !/^https?:/.test(profile.source) ? ` · ${profile.source}` : ""}
+                {profile.source && !/^https?:/.test(profile.source) ? ` · ${tr(profile.source)}` : ""}
               </span>
             </span>
             <button className="lx-link" onClick={() => setProfile(null)}>
-              Pick another
+              {tr("Pick another")}
             </button>
           </div>
           <label className="lx-add-field">
-            <span className="lx-cap">Mode, as set on the light</span>
+            <span className="lx-cap">{tr("Mode, as set on the light")}</span>
             <select
               className="lx-select"
               value={mode}
@@ -177,7 +178,7 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
             >
               {profile.modes.map((m) => (
                 <option key={m.name} value={m.name}>
-                  {m.name} · {m.channels.length} {m.channels.length === 1 ? "channel" : "channels"}
+                  {m.name} · {m.channels.length} {m.channels.length === 1 ? tr("channel") : tr("channels")}
                 </option>
               ))}
             </select>
@@ -185,11 +186,11 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
           {!replace && (
           <div className="lx-add-grid">
             <label className="lx-add-field">
-              <span className="lx-cap">How many</span>
+              <span className="lx-cap">{tr("How many")}</span>
               <input className="lx-input" type="number" min={1} max={64} value={count} onChange={(e) => setCount(Math.max(1, Math.min(64, Number(e.target.value) || 1)))} />
             </label>
             <label className="lx-add-field">
-              <span className="lx-cap">Universe</span>
+              <span className="lx-cap">{tr("Universe")}</span>
               <select
                 className="lx-select"
                 value={universe}
@@ -207,35 +208,35 @@ export function AddLights({ onDone, replace, at, onCancel }: { onDone: (msg: str
               </select>
             </label>
             <label className="lx-add-field">
-              <span className="lx-cap">First address</span>
+              <span className="lx-cap">{tr("First address")}</span>
               <input className="lx-input" type="number" min={1} max={512} value={start} onChange={(e) => setStart(Math.max(1, Math.min(512, Number(e.target.value) || 1)))} />
             </label>
             <label className="lx-add-field">
-              <span className="lx-cap">Name</span>
-              <input className="lx-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Front wash" />
+              <span className="lx-cap">{tr("Name")}</span>
+              <input className="lx-input" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Front wash")} />
             </label>
           </div>
           )}
           {replace ? (
             <>
-              <span className={replaceClash ? "lx-err" : "lx-muted"}>{replaceClash ?? `${size} ${size === 1 ? "channel" : "channels"}. ${replace.name} keep${replace.ids.length === 1 ? "s its" : " their"} address${replace.ids.length === 1 ? "" : "es"}, place on the plan and the looks that use ${replace.ids.length === 1 ? "it" : "them"}.`}</span>
+              <span className={replaceClash ? "lx-err" : "lx-muted"}>{replaceClash ?? `${trn(size, "{0} channel", "{0} channels")}. ${trn(replace.ids.length, "{1} keeps its address, place on the plan and the looks that use it.", "{1} keep their addresses, place on the plan and the looks that use them.", replace.name)}`}</span>
               <button className="lx-btn primary" disabled={!!replaceClash || !profile.modes.some((m) => m.name === mode)} onClick={swap}>
-                Use this for {replace.name}
+                {tr("Use this for ")}{replace.name}
               </button>
             </>
           ) : (
             <>
           <span className={last > 512 || clash ? "lx-err" : "lx-muted"}>
             {last > 512
-              ? `That runs past channel 512. Use fewer lights or an earlier address.`
+              ? tr("That runs past channel 512. Use fewer lights or an earlier address.")
               : clash
-                ? `Channels ${start} to ${last} overlap ${clash.name}. Pick another first address.`
+                ? tr`Channels ${start} to ${last} overlap ${clash.name}. Pick another first address.`
                 : count > 1
-                  ? `Addresses ${start}, ${start + size}${count > 2 ? `, ${start + 2 * size}` : ""}${count > 3 ? " and so on" : ""}, ${size} channels each, ending at ${last}.`
-                  : `Channels ${start} to ${last}.`}
+                  ? tr`Addresses ${start}, ${start + size}${count > 2 ? `, ${start + 2 * size}` : ""}${count > 3 ? tr(" and so on") : ""}, ${size} channels each, ending at ${last}.`
+                  : tr`Channels ${start} to ${last}.`}
           </span>
           <button className="lx-btn primary" disabled={last > 512 || !!clash || !profile.modes.some((m) => m.name === mode)} onClick={add}>
-            Add {count === 1 ? "this light" : `${count} lights`}
+            {tr("Add ")}{count === 1 ? tr("this light") : tr`${count} lights`}
           </button>
             </>
           )}

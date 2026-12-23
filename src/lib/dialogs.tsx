@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { tr } from "./i18n";
 
 // window.prompt / window.confirm are silent no-ops in the desktop webview —
 // wry implements none of the WKUIDelegate JavaScript-dialog handlers on macOS,
@@ -97,7 +98,7 @@ export function DialogHost() {
         )}
         <div className="dlg-actions">
           <button className="btn small ghost" onClick={cancel}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button className="btn small primary" onClick={ok}>
             {cur.kind === "confirm" ? cur.okLabel : "OK"}

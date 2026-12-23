@@ -4,6 +4,7 @@ import { listen as tauriListen, type UnlistenFn } from "@tauri-apps/api/event";
 import { IS_DEMO, IS_SHOTS, demoInvoke, demoOn } from "./demo";
 import { LAYOUT_KEY } from "./layout";
 import { CREW_URL_KEY, cleanCrewUrl, edgeBases, readHandoff } from "./crewCloud";
+import { tr } from "./i18n";
 
 export { IS_DEMO, IS_SHOTS, SHOT_LAB, SHOT_PAGE, SHOT_DASH, SHOT_PHONE, SHOT_TAB, SHOT_CHAT, setDemo } from "./demo";
 
@@ -1577,12 +1578,12 @@ export const chatClearScreens = (which: string) => invoke<void>("chat_clear_scre
 // the gateway (member tokens get team-chat-only, no control surfaces).
 /** The grantable capabilities, in display order. Mirrors identity::PERMS. */
 export const PERMS = [
-  { id: "page", label: "Page", blurb: "Send pages and re-buzz them" },
-  { id: "stage", label: "Stage", blurb: "Put text on the stage displays and confidence screens" },
-  { id: "control", label: "Control", blurb: "Drive ProPresenter, the console, OBS scenes and Planning Center LIVE" },
-  { id: "tap", label: "Tap discs", blurb: "Override where the lobby NFC discs point" },
-  { id: "manage", label: "Manage crew", blurb: "Approve, edit and remove crew; invites; open joining" },
-  { id: "director", label: "Director", blurb: "The Director tab on their phone: pages, run of show, screens and video. Includes Page, Stage and Control" },
+  { id: "page", label: tr("Page", "permission"), blurb: tr("Send pages and re-buzz them") },
+  { id: "stage", label: tr("Stage"), blurb: tr("Put text on the stage displays and confidence screens") },
+  { id: "control", label: "Control", blurb: tr("Drive ProPresenter, the console, OBS scenes and Planning Center LIVE") },
+  { id: "tap", label: tr("Tap discs"), blurb: tr("Override where the lobby NFC discs point") },
+  { id: "manage", label: tr("Manage crew"), blurb: tr("Approve, edit and remove crew; invites; open joining") },
+  { id: "director", label: "Director", blurb: tr("The Director tab on their phone: pages, run of show, screens and video. Includes Page, Stage and Control") },
 ] as const;
 export type Perm = (typeof PERMS)[number]["id"];
 

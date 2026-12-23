@@ -15,6 +15,7 @@
 // hanging it upside down does.
 
 import type { Mount } from "./types";
+import { tr } from "../i18n";
 
 export const DEFAULT_MOUNT: Mount = { hang: "truss", facing: "audience", flipPan: false, flipTilt: false, panRange: 540, tiltRange: 270 };
 
@@ -84,10 +85,10 @@ export function stageBeamAngle(a: { yaw: number; tilt: number }, floor: boolean)
 
 /** The Move buttons, as angles for light `i` of `n`, left to right. */
 export const MOVE_PRESETS: { name: string; at: (i: number, n: number) => { yaw: number; tilt: number } }[] = [
-  { name: "Straight down", at: () => ({ yaw: 0, tilt: 0 }) },
-  { name: "Fan out", at: (i, n) => ({ yaw: n > 1 ? (i / (n - 1) - 0.5) * 60 : 0, tilt: 22 }) },
-  { name: "Into the room", at: (i, n) => ({ yaw: n > 1 ? (i / (n - 1) - 0.5) * 30 : 0, tilt: 75 }) },
-  { name: "Cross over", at: (i, n) => ({ yaw: n > 1 ? (0.5 - i / (n - 1)) * 50 : 0, tilt: 30 }) },
+  { name: tr("Straight down"), at: () => ({ yaw: 0, tilt: 0 }) },
+  { name: tr("Fan out"), at: (i, n) => ({ yaw: n > 1 ? (i / (n - 1) - 0.5) * 60 : 0, tilt: 22 }) },
+  { name: tr("Into the room"), at: (i, n) => ({ yaw: n > 1 ? (i / (n - 1) - 0.5) * 30 : 0, tilt: 75 }) },
+  { name: tr("Cross over"), at: (i, n) => ({ yaw: n > 1 ? (0.5 - i / (n - 1)) * 50 : 0, tilt: 30 }) },
 ];
 
 /** The round Point pad, laid out like the room plan: the centre is

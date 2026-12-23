@@ -1,3 +1,5 @@
+import { tr, trn } from "./i18n";
+
 // Routing — the building's signal map as data, and the walk that answers
 // "why is there no sound" from it. Spec: design/ROUTING.md.
 //
@@ -128,17 +130,17 @@ export function builtinRules(): Rule[] {
     {
       id: "rule-gain-socket",
       when: "shared-socket",
-      text: "Gain and 48V belong to the socket, not the channel — two channels on one socket share one preamp. Set gain on the input, not on either channel.",
+      text: tr("Gain and 48V belong to the socket, not the channel — two channels on one socket share one preamp. Set gain on the input, not on either channel."),
     },
     {
       id: "rule-stereo-pair",
       when: "stereo-pair",
-      text: "A stereo channel takes an odd/even socket pair. Odd is always the left. If only one side is missing, it is that side's cable or socket.",
+      text: tr("A stereo channel takes an odd/even socket pair. Odd is always the left. If only one side is missing, it is that side's cable or socket."),
     },
     {
       id: "rule-names",
       when: "names-change",
-      text: "Channel names change every service. Trust the numbers on this sheet, not the name on the desk.",
+      text: tr("Channel names change every service. Trust the numbers on this sheet, not the name on the desk."),
     },
   ];
 }
@@ -181,55 +183,55 @@ export function deskKeyFor(n: RNode): string | undefined {
  *  name the physical thing. A church edits these into its own building. */
 export const SOURCE_TEMPLATES: Record<SourceKind, string[]> = {
   wireless: [
-    "Is the pack switched on? Look for its display.",
-    "On the receiver, is the RF light for this slot lit? No RF means the pack, not the desk.",
-    "Battery — the usual one. Swap it even if it says half.",
-    "Still nothing: swap the pack for a spare. Keep the receiver — it is almost never the receiver.",
+    tr("Is the pack switched on? Look for its display."),
+    tr("On the receiver, is the RF light for this slot lit? No RF means the pack, not the desk."),
+    tr("Battery — the usual one. Swap it even if it says half."),
+    tr("Still nothing: swap the pack for a spare. Keep the receiver — it is almost never the receiver."),
   ],
   socket: [
-    "Is the cable in the right socket? Dashed sockets on the map go nowhere.",
-    "Try a different cable — the same socket, a known-good lead.",
-    "Try the free socket beside it and tell the booth which one you used.",
+    tr("Is the cable in the right socket? Dashed sockets on the map go nowhere."),
+    tr("Try a different cable — the same socket, a known-good lead."),
+    tr("Try the free socket beside it and tell the booth which one you used."),
   ],
   playback: [
-    "Is the playback app open and actually playing? Look for moving meters.",
-    "Is the app's output device the right one? It resets after updates and reboots.",
-    "Is the track's channel routed to the right output on the machine?",
+    tr("Is the playback app open and actually playing? Look for moving meters."),
+    tr("Is the app's output device the right one? It resets after updates and reboots."),
+    tr("Is the track's channel routed to the right output on the machine?"),
   ],
   consumer: [
-    "Is the source app playing, and not paused on a Bluetooth device somewhere else?",
-    "Is its output device set to the interface, not the built-in speakers?",
-    "Volume on the source itself — all the way up, the desk does the rest.",
+    tr("Is the source app playing, and not paused on a Bluetooth device somewhere else?"),
+    tr("Is its output device set to the interface, not the built-in speakers?"),
+    tr("Volume on the source itself — all the way up, the desk does the rest."),
   ],
-  rackxlr: ["Is the XLR seated at both ends? Swap the cable.", "Is the device itself powered and outputting?"],
+  rackxlr: [tr("Is the XLR seated at both ends? Swap the cable."), tr("Is the device itself powered and outputting?")],
   dante: [
-    "In Dante Controller, is the device online (green)?",
-    "Is its channel subscribed to the console — a green tick, not a warning?",
-    "Clock: one device is master. A red clock icon means the network, not the mic.",
+    tr("In Dante Controller, is the device online (green)?"),
+    tr("Is its channel subscribed to the console — a green tick, not a warning?"),
+    tr("Clock: one device is master. A red clock icon means the network, not the mic."),
   ],
-  other: ["Is it powered, plugged in and switched on?", "Try a different cable."],
+  other: [tr("Is it powered, plugged in and switched on?"), tr("Try a different cable.")],
 };
 
 export const DOOR_TEMPLATES: Record<Transport, string[]> = {
   slink: [
-    "Is the stage box powered and its SLink light steady? Blinking means no link to the desk.",
-    "One Cat5 carries every stage channel. If several are dead at once, it is this cable or the box.",
+    tr("Is the stage box powered and its SLink light steady? Blinking means no link to the desk."),
+    tr("One Cat5 carries every stage channel. If several are dead at once, it is this cable or the box."),
   ],
   dante: [
-    "Is the console's Dante card online in Dante Controller?",
-    "Is the source still subscribed to this port input? A re-patch can drop it silently.",
-    "Network switch: link lights on, and PoE if the device needs it.",
+    tr("Is the console's Dante card online in Dante Controller?"),
+    tr("Is the source still subscribed to this port input? A re-patch can drop it silently."),
+    tr("Network switch: link lights on, and PoE if the device needs it."),
   ],
-  local: ["Is the XLR seated in the rack socket? Swap the cable."],
-  me: ["Is the ME hub powered and the Cat5 to the desk seated?"],
-  analog: ["Swap the cable.", "Check both ends are in the right socket."],
-  other: ["Is the link between these two powered and connected?"],
+  local: [tr("Is the XLR seated in the rack socket? Swap the cable.")],
+  me: [tr("Is the ME hub powered and the Cat5 to the desk seated?")],
+  analog: [tr("Swap the cable."), tr("Check both ends are in the right socket.")],
+  other: [tr("Is the link between these two powered and connected?")],
 };
 
 export const CHANNEL_TEMPLATE = (n: string) => [
-  `On the desk, is channel ${n} unmuted, and is the fader up?`,
-  `Is channel ${n} still patched to the socket on this sheet? A scene recall can move it.`,
-  `Is the channel assigned to the main mix?`,
+  tr`On the desk, is channel ${n} unmuted, and is the fader up?`,
+  tr`Is channel ${n} still patched to the socket on this sheet? A scene recall can move it.`,
+  tr("Is the channel assigned to the main mix?"),
 ];
 
 export function stepsFor(map: RoutingMap, n: RNode): string[] {
@@ -237,9 +239,9 @@ export function stepsFor(map: RoutingMap, n: RNode): string[] {
   if (n.kind === "source") return SOURCE_TEMPLATES[n.sourceKind ?? "other"];
   if (n.kind === "door") return DOOR_TEMPLATES[n.transport ?? "other"];
   if (n.kind === "channel") return CHANNEL_TEMPLATE(n.ref?.index ?? n.label);
-  if (n.kind === "bus") return [`Is the ${n.label} bus unmuted and its master up?`];
-  if (n.kind === "output") return [`Is the ${n.label} output patched and its cable seated?`];
-  if (n.kind === "destination") return [`Is ${n.label} powered on and its input selected?`];
+  if (n.kind === "bus") return [tr`Is the ${n.label} bus unmuted and its master up?`];
+  if (n.kind === "output") return [tr`Is the ${n.label} output patched and its cable seated?`];
+  if (n.kind === "destination") return [tr`Is ${n.label} powered on and its input selected?`];
   void map;
   return [];
 }
@@ -317,7 +319,7 @@ export const DOOR_LABELS: Record<Transport, string> = {
   dante: "I/O Port 1",
   local: "Local",
   me: "ME",
-  analog: "Analog",
+  analog: tr("Analog"),
   other: "Other",
 };
 
@@ -372,9 +374,9 @@ export function parseUpstream(text: string): Upstream | null {
   else if (/dante|avio|bridge|da2ex|dvs/.test(l)) sourceKind = "dante";
   const label =
     sourceKind === "socket" && index
-      ? `Stage socket ${index}`
+      ? tr`Stage socket ${index}`
       : sourceKind === "wireless" && index
-        ? `${port} · pack ${index.replace(/^0+/, "")}`
+        ? tr`${port} · pack ${index.replace(/^0+/, "")}`
         : index
           ? `${port} ${index}`
           : port;
@@ -511,7 +513,7 @@ function splitCsv(line: string): string[] {
 /** The current map as paste-able text — round-trips through parsePatchList. */
 export function toPatchList(map: RoutingMap): string {
   const head = "CH\tNAME\tPORT\tSOCKET\tUPSTREAM";
-  return [head, ...channelRows(map).map((r) => [r.ch, r.name, r.doorLabel || "—", r.socket || "—", r.upstream || "not patched"].join("\t"))].join("\n");
+  return [head, ...channelRows(map).map((r) => [r.ch, r.name, r.doorLabel || "—", r.socket || "—", r.upstream || tr("not patched")].join("\t"))].join("\n");
 }
 
 /* ---------------------------------------------------------- migration */
@@ -578,7 +580,7 @@ export function migrateChains(chains: LegacyChain[]): RoutingMap {
           label: name,
           sourceKind: kind === "source" ? "other" : undefined,
           transport: kind === "door" ? "other" : undefined,
-          note: i === 0 ? `Imported from “${c.name}” — assign kinds` : undefined,
+          note: i === 0 ? tr`Imported from “${c.name}” — assign kinds` : undefined,
           imported: true,
         });
       }
@@ -719,8 +721,9 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
   const desk = live.desk?.connected ? live.desk : null;
   let deskUnknownSaid = false;
 
+  // The built-in rules are saved in English, so they are translated here.
   const ruleText = (when: Rule["when"]) =>
-    (map.rules.find((r) => r.when === when) ?? builtinRules().find((r) => r.when === when))?.text;
+    tr((map.rules.find((r) => r.when === when) ?? builtinRules().find((r) => r.when === when))?.text ?? "") || undefined;
 
   // Which nodes still need walking to, in path order (source first).
   const toWalk: RNode[] = [];
@@ -730,8 +733,8 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
   for (const nid of [...path].reverse()) {
     const n = node(map, nid)!;
     if (n.dead) {
-      checks.push({ state: "bad", text: `${n.label} is marked dead on the map — it looks normal and goes nowhere.`, nodeId: n.id });
-      steps.push({ n: 0, text: `Move the cable off ${n.label} to a live socket and tell the booth.`, nodeId: n.id });
+      checks.push({ state: "bad", text: tr`${n.label} is marked dead on the map — it looks normal and goes nowhere.`, nodeId: n.id });
+      steps.push({ n: 0, text: tr`Move the cable off ${n.label} to a live socket and tell the booth.`, nodeId: n.id });
       continue;
     }
     let seen = false;
@@ -743,7 +746,7 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
         seen = true;
         const num = n.ref?.index ?? n.label;
         const name = (desk.names[key] ?? "").trim();
-        const who = name ? ` (“${name}” on the desk)` : "";
+        const who = name ? tr` (“${name}” on the desk)` : "";
         const fader = desk.faders[key];
         // A remembered mute (from before the desk reconnected) is exactly the
         // thing that showed "muted" on ProDeck while the desk was open. Say
@@ -752,26 +755,26 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
         if (remembered && desk.mutes[key] === true) {
           checks.push({
             state: "unknown",
-            text: `ProDeck's last record says channel ${num} is muted${who}, but the desk hasn't confirmed that since it reconnected — look at the mute button on ${num} first.`,
+            text: tr`ProDeck's last record says channel ${num} is muted${who}, but the desk hasn't confirmed that since it reconnected — look at the mute button on ${num} first.`,
             nodeId: n.id,
           });
         } else if (desk.mutes[key] === true) {
-          checks.push({ state: "bad", text: `Channel ${num} is muted on the desk${who}.`, fix: `Unmute channel ${num}.`, nodeId: n.id });
+          checks.push({ state: "bad", text: tr`Channel ${num} is muted on the desk${who}.`, fix: tr`Unmute channel ${num}.`, nodeId: n.id });
         } else if (typeof fader === "number" && fader <= FADER_DOWN_DB) {
-          checks.push({ state: "bad", text: `Channel ${num} is open but its fader is all the way down${who}.`, fix: `Bring channel ${num}'s fader up.`, nodeId: n.id });
+          checks.push({ state: "bad", text: tr`Channel ${num} is open but its fader is all the way down${who}.`, fix: tr`Bring channel ${num}'s fader up.`, nodeId: n.id });
         } else {
-          const f = typeof fader === "number" ? `, fader at ${fmtDb(fader)}` : "";
-          const asSeen = remembered ? " (as last seen — the desk hasn't confirmed it since reconnecting)" : "";
-          checks.push({ state: "ok", text: `Channel ${num} is open${f}${who}${asSeen}.`, nodeId: n.id });
+          const f = typeof fader === "number" ? tr`, fader at ${fmtDb(fader)}` : "";
+          const asSeen = remembered ? tr(" (as last seen — the desk hasn't confirmed it since reconnecting)") : "";
+          checks.push({ state: "ok", text: tr`Channel ${num} is open${f}${who}${asSeen}.`, nodeId: n.id });
         }
         if (n.kind === "channel") {
           for (const t of twinsOf(map, n)) {
             const tk = deskKeyFor(t);
             const tn = t.ref?.index ?? t.label;
             if (tk && desk.mutes[tk] === true) {
-              checks.push({ state: "ok", text: `Its twin, ${tn}, is muted — normal if it is the duplicate.`, nodeId: t.id });
+              checks.push({ state: "ok", text: tr`Its twin, ${tn}, is muted — normal if it is the duplicate.`, nodeId: t.id });
             } else if (tk) {
-              checks.push({ state: "ok", text: `Its twin, ${tn}, is open too — they share one socket and one gain.`, nodeId: t.id });
+              checks.push({ state: "ok", text: tr`Its twin, ${tn}, is open too — they share one socket and one gain.`, nodeId: t.id });
             }
           }
         }
@@ -779,7 +782,7 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
         // A desk is configured and unreachable. No desk at all says nothing:
         // the church simply has nothing for ProDeck to look at here.
         deskUnknownSaid = true;
-        checks.push({ state: "unknown", text: "ProDeck can't see the desk right now, so mute and fader are yours to check." });
+        checks.push({ state: "unknown", text: tr("ProDeck can't see the desk right now, so mute and fader are yours to check.") });
       }
     }
 
@@ -790,15 +793,15 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
       const p = cap?.peaks[n.bind.capture - 1];
       if (fresh && typeof p === "number") {
         seen = true;
-        if (peakDb(p) > SIGNAL_FLOOR_DB) checks.push({ state: "ok", text: `Signal is reaching the booth on input ${n.bind.capture}.`, nodeId: n.id });
-        else checks.push({ state: "bad", text: `Nothing is reaching the booth on input ${n.bind.capture} — the fault is upstream of it.`, nodeId: n.id });
+        if (peakDb(p) > SIGNAL_FLOOR_DB) checks.push({ state: "ok", text: tr`Signal is reaching the booth on input ${n.bind.capture}.`, nodeId: n.id });
+        else checks.push({ state: "bad", text: tr`Nothing is reaching the booth on input ${n.bind.capture} — the fault is upstream of it.`, nodeId: n.id });
       }
     }
 
     // A door the desk is talking through is at least a door the desk can see.
     if (n.kind === "door" && desk && (n.transport === "slink" || n.transport === "dante" || n.transport === "me")) {
       const e = edgesOutOf(map, n.id).find((x) => pathSet.has(x.to));
-      checks.push({ state: "ok", text: `Desk connected · ${n.label}${e?.at ? ` in ${e.at}` : ""} patched.`, nodeId: n.id });
+      checks.push({ state: "ok", text: tr`Desk connected · ${n.label}${e?.at ? tr` in ${e.at}` : ""} patched.`, nodeId: n.id });
       // A door the desk is talking through drops out of the walk: the pack,
       // the socket and the cable are where a person can do something. A
       // dropped Dante subscription is real but rare, and the door's own steps
@@ -810,8 +813,8 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
     for (const e of edgesInto(map, nid)) {
       if (e.watch && live.subsystems) {
         const s = live.subsystems[e.watch === "stage" ? "cam" : e.watch];
-        if (s === "ok") checks.push({ state: "ok", text: `${node(map, e.from)?.label ?? e.from} → ${n.label} is live.`, nodeId: n.id });
-        else if (s === "bad" || s === "warn") checks.push({ state: "bad", text: `${node(map, e.from)?.label ?? e.from} → ${n.label} is down as far as ProDeck can see.`, nodeId: n.id });
+        if (s === "ok") checks.push({ state: "ok", text: tr`${node(map, e.from)?.label ?? e.from} → ${n.label} is live.`, nodeId: n.id });
+        else if (s === "bad" || s === "warn") checks.push({ state: "bad", text: tr`${node(map, e.from)?.label ?? e.from} → ${n.label} is down as far as ProDeck can see.`, nodeId: n.id });
         if (s === "ok") seen = true;
       }
     }
@@ -836,7 +839,7 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
       if (!feedingSaid) {
         feedingSaid = true;
         const nums = feeding.map((c) => c.ref?.index ?? c.label).join(", ");
-        steps.push({ n: 0, text: `On the desk: are channels ${nums} unmuted, faders up, and still sending to this output?`, nodeId: n.id });
+        steps.push({ n: 0, text: tr`On the desk: are channels ${nums} unmuted, faders up, and still sending to this output?`, nodeId: n.id });
       }
       continue;
     }
@@ -850,13 +853,13 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
       const tn = twins.map((t) => t.ref?.index ?? t.label).join(" and ");
       steps.push({
         n: 0,
-        text: `Gain is set once for this socket and shared by channels ${target.ref?.index} and ${tn} — check it on the input, not the channel.`,
+        text: tr`Gain is set once for this socket and shared by channels ${target.ref?.index} and ${tn} — check it on the input, not the channel.`,
         rule: rt,
         nodeId: n.id,
       });
     }
     if (n.kind === "source" && stereo) {
-      steps.push({ n: 0, text: "Only one side missing? Odd socket is left, even is right — it is that side's cable.", rule: ruleText("stereo-pair"), nodeId: n.id });
+      steps.push({ n: 0, text: tr("Only one side missing? Odd socket is left, even is right — it is that side's cable."), rule: ruleText("stereo-pair"), nodeId: n.id });
     }
   }
   steps.forEach((s, i) => (s.n = i + 1));
@@ -867,14 +870,14 @@ export function walk(map: RoutingMap, targetId: string, live: LiveView): WalkRes
 
   const src = path.map((id) => node(map, id)!).find((n) => n.kind === "source");
   const subtitle = [
-    target.kind === "channel" ? `channel ${target.ref?.index ?? ""}`.trim() : target.kind,
+    target.kind === "channel" ? tr`channel ${target.ref?.index ?? ""}`.trim() : target.kind,
     src ? src.label : null,
   ]
     .filter(Boolean)
     .join(" · ");
 
   const liveName = target.kind === "channel" && desk ? (desk.names[deskKeyFor(target) ?? ""] ?? "").trim() : "";
-  const title = target.label || liveName || `Channel ${target.ref?.index ?? ""}`;
+  const title = target.label || liveName || tr`Channel ${target.ref?.index ?? ""}`;
 
   return {
     target,
@@ -919,13 +922,13 @@ export function searchNodes(map: RoutingMap, q: string, deskNames?: Record<strin
 
 /** "3 weeks ago" — the map's age, for the nag. */
 export function ageText(at: number | undefined, now: number): string {
-  if (!at) return "never verified";
+  if (!at) return tr("never verified");
   const d = Math.floor((now - at) / 86_400_000);
-  if (d < 1) return "verified today";
-  if (d < 14) return `verified ${d} day${d === 1 ? "" : "s"} ago`;
+  if (d < 1) return tr("verified today");
+  if (d < 14) return trn(d, "verified {0} day ago", "verified {0} days ago");
   const w = Math.floor(d / 7);
-  if (w < 9) return `verified ${w} weeks ago`;
-  return `verified ${Math.floor(d / 30)} months ago`;
+  if (w < 9) return tr`verified ${w} weeks ago`;
+  return tr`verified ${Math.floor(d / 30)} months ago`;
 }
 
 export const STALE_AFTER_MS = 90 * 86_400_000;
@@ -1008,7 +1011,7 @@ export function setSocketDead(map: RoutingMap, port: string, n: number, dead: bo
   let src = map.nodes.find((x) => x.kind === "source" && x.ref?.port === port && socketCovers(x.ref.index, n));
   if (!src) {
     if (!dead) return;
-    src = { id: `src:${slug(port)}:${n}`, kind: "source", label: port === "stage" ? `Stage socket ${n}` : `${port} ${n}`, sourceKind: "socket", ref: { port, index: String(n) } };
+    src = { id: `src:${slug(port)}:${n}`, kind: "source", label: port === "stage" ? tr`Stage socket ${n}` : `${port} ${n}`, sourceKind: "socket", ref: { port, index: String(n) } };
     map.nodes.push(src);
   }
   src.dead = dead || undefined;
@@ -1044,14 +1047,14 @@ export function exampleMap(): RoutingMap {
   const d = node(map, doorId("slink"));
   if (d) d.label = "Stage box";
   map.panels = [
-    { id: "pan-drums", label: "Drum riser pocket", port: "stage", from: 1, to: 8 },
-    { id: "pan-keys", label: "Keys pocket", port: "stage", from: 9, to: 12 },
+    { id: "pan-drums", label: tr("Drum riser pocket"), port: "stage", from: 1, to: 8 },
+    { id: "pan-keys", label: tr("Keys pocket"), port: "stage", from: 9, to: 12 },
   ];
   map.watchlist.push({
     id: "w-example",
     severity: "know",
-    symptom: "Click in the house",
-    detail: "Channel 16 must stay out of the main mix — it is for in-ears only. If the room hears a click, that assignment moved.",
+    symptom: tr("Click in the house"),
+    detail: tr("Channel 16 must stay out of the main mix — it is for in-ears only. If the room hears a click, that assignment moved."),
     nodes: [chId("16")],
   });
   return map;

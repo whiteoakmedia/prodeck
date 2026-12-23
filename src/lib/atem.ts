@@ -5,6 +5,7 @@
 // config, so two tiles on two screens can differ.
 
 import type { AtemSnapshot } from "./tauri";
+import { tr } from "./i18n";
 
 export interface AtemButton {
   id: number;
@@ -93,7 +94,7 @@ export function atemButtons(
       const name = i.name.trim();
       return {
         id: i.id,
-        label: own || name || i.short.trim() || `Source ${i.id}`,
+        label: own || name || i.short.trim() || tr`Source ${i.id}`,
         short: i.short.trim() || name.slice(0, 4) || String(i.id),
         program: bus.program === i.id,
         preview: bus.preview === i.id,
@@ -113,10 +114,10 @@ export function atemButtons(
 
 /** "Camera 2 Pulpit" for a source id (the tile's own label if it has one), or a plain fallback. */
 export function atemName(snap: AtemSnapshot | null, id: number | null, cfg: AtemTileConfig = {}): string {
-  if (id === null || !snap) return "Nothing";
+  if (id === null || !snap) return tr("Nothing");
   const own = cfg.labels?.[String(id)]?.trim();
   if (own) return own;
-  return snap.inputs.find((i) => i.id === id)?.name.trim() || `Source ${id}`;
+  return snap.inputs.find((i) => i.id === id)?.name.trim() || tr`Source ${id}`;
 }
 
 /** The new saved order after moving the button at `from` to `to` (indices into what edit mode shows). */

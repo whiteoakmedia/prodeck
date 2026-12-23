@@ -4,6 +4,7 @@
 // app's own colour tokens, so they follow the light and dark themes.
 
 import type { ReactNode } from "react";
+import { tr } from "../lib/i18n";
 
 type C = "t" | "m" | "f" | "a" | "g" | "w" | "l" | "s" | "b" | "as" | "ls" | "gs";
 const COL: Record<C, string> = {
@@ -56,9 +57,9 @@ const ART: Record<string, () => ReactNode> = {
   run_order: () => (
     <>
       {B(8, 8, 104, 22, "as", 3)}
-      {T(14, 17, "NOW", 6, "a")}
+      {T(14, 17, tr("NOW", "heading"), 6, "a")}
       {L(14, 21, 60, "t", 4)}
-      {T(14, 41, "NEXT", 6, "f")}
+      {T(14, 41, tr("NEXT"), 6, "f")}
       {L(14, 45, 48, "m")}
       {L(14, 55, 36, "f")}
     </>
@@ -136,7 +137,7 @@ const ART: Record<string, () => ReactNode> = {
   stage_message: () => (
     <>
       {B(8, 8, 104, 22, "as", 3)}
-      {T(14, 16, "ON STAGE", 5.5, "a")}
+      {T(14, 16, tr("ON STAGE"), 5.5, "a")}
       {L(14, 21, 70, "t", 4)}
       {O(8, 36, 76, 12, "b", 3)}
       {B(88, 36, 24, 12, "a", 3)}
@@ -177,10 +178,10 @@ const ART: Record<string, () => ReactNode> = {
   ),
   plan_item: () => (
     <>
-      {T(10, 16, "NOW", 6, "l")}
+      {T(10, 16, tr("NOW", "heading"), 6, "l")}
       {L(10, 21, 84, "t", 6)}
       {L(10, 31, 50, "m")}
-      {T(10, 48, "NEXT", 6, "f")}
+      {T(10, 48, tr("NEXT"), 6, "f")}
       {L(10, 52, 60, "m", 4)}
     </>
   ),
@@ -264,7 +265,7 @@ const ART: Record<string, () => ReactNode> = {
   automix: () => (
     <>
       {B(8, 6, 32, 9, "gs", 4)}
-      {T(24, 12.5, "ARMED", 5, "g", "middle")}
+      {T(24, 12.5, tr("ARMED"), 5, "g", "middle")}
       {rows(5, (i) => (
         <>
           {L(8, 22 + i * 9, 22, "m")}
@@ -324,9 +325,9 @@ const ART: Record<string, () => ReactNode> = {
   lx_room: () => (
     <>
       {O(8, 12, 104, 16, "l", 4)}
-      {T(60, 23, "HOLD FOR BLACKOUT", 5.5, "l", "middle")}
+      {T(60, 23, tr("HOLD FOR BLACKOUT"), 5.5, "l", "middle")}
       {B(8, 36, 104, 16, "s", 4)}
-      {T(60, 47, "HOUSE LIGHTS UP", 5.5, "t", "middle")}
+      {T(60, 47, tr("HOUSE LIGHTS UP"), 5.5, "t", "middle")}
     </>
   ),
   lx_atmos: () =>
@@ -368,7 +369,7 @@ const ART: Record<string, () => ReactNode> = {
   obs: () => (
     <>
       {B(8, 6, 28, 9, "l", 4)}
-      {T(22, 12.5, "LIVE", 5, "t", "middle")}
+      {T(22, 12.5, tr("LIVE"), 5, "t", "middle")}
       {rows(6, (i) => (
         <>
           {B(8 + (i % 3) * 36, 20 + Math.floor(i / 3) * 22, 32, 18, i === 0 ? "ls" : "s", 3)}
@@ -486,7 +487,7 @@ const ART: Record<string, () => ReactNode> = {
     rows(4, (i) => (
       <>
         {B(8, 7 + i * 14, 24, 10, i === 0 ? "l" : "s", 2)}
-        {T(20, 14 + i * 14, `CAM ${[2, 1, 3, 2][i]}`, 5, i === 0 ? "t" : "m", "middle")}
+        {T(20, 14 + i * 14, tr`CAM ${[2, 1, 3, 2][i]}`, 5, i === 0 ? "t" : "m", "middle")}
         {L(38, 10.5 + i * 14, [56, 44, 64, 40][i], i === 0 ? "t" : "f")}
       </>
     )),
@@ -514,55 +515,55 @@ const ART: Record<string, () => ReactNode> = {
 
 /** One plain line per tile, for the widget library. */
 export const WIDGET_BLURBS: Record<string, string> = {
-  health_strip: "Green, amber or red for Pro, Planning Center, audio, the desk and OBS.",
-  run_order: "What's on now and what's next, from Planning Center.",
-  service_timeline: "The whole service as a bar, with where you are and how you're tracking.",
-  service_clock: "Counts down to the next service time.",
-  service_tracking: "Each item's planned time against how long it really ran.",
-  slide_preview: "The slide on screen right now.",
-  slide_grid: "The playlist as slide pictures. Tap one to put it up.",
-  timer: "A ProPresenter timer, with start, stop and reset.",
-  tap_link: "What the NFC giving tap opens right now.",
-  lobby_tv: "What the lobby TVs are showing.",
-  stage_message: "Put a line of text on the stage displays.",
-  child_call: "Show a child's code on the screens with a ProPresenter message.",
-  confidence: "A big line for the band and pastor to read.",
-  show_flow: "The service order, with the live item marked.",
-  plan_item: "Now and Next in big type.",
-  people: "Who's serving and whether they've arrived.",
-  song_leaders: "Each song with its key and who leads it.",
-  mic_assignment: "Which mic goes to whom.",
-  stage_call: "Who's needed on stage next, and how long until.",
-  audio_meter: "Room level and the sound's shape, live.",
-  listen: "Hear the service audio on this screen.",
-  avantis: "Mutes and faders from the sound desk.",
-  key_change: "Send the song's key to Waves.",
-  automix: "Automix rides the mix; see what it's doing.",
-  recorder: "Start and watch the multitrack recording.",
-  readiness: "A checklist of what has to be ready for Sunday.",
-  obs: "OBS scenes, with the live one marked.",
-  vista: "Buttons that fire cues on a Chroma-Q Vista lighting desk.",
-  openlp: "What OpenLP has live, the next slide, and the service order.",
-  atem: "Program and Preview, with Cut and Auto.",
-  "atem-macros": "Run ATEM macros with one tap.",
-  pro_macros: "Run ProPresenter macros with one tap.",
-  video_input: "The stage camera feed from NDI.",
-  church_online: "Viewers, prayer requests and salvations from Church Online.",
-  stream_monitor: "Watch the livestream and its health.",
-  walk_in_music: "Play walk-in music; it fades before each service.",
-  live_viewers: "How many are watching online.",
-  switcher_cues: "Which camera is next for each moment.",
-  crew_qr: "A code volunteers scan to join the crew.",
-  lx_go: "What the lights are doing now, what's next, and GO.",
-  lx_looks: "Every look in a list. Tap one to fade to it.",
-  lx_stage: "The stage from above, lit the way it really is right now.",
-  lx_levels: "Faders for all the lights and each area.",
-  lx_room: "Press and hold for blackout or house lights up.",
-  lx_atmos: "Haze on or off, tap the tempo, stop effects, screen colours.",
-  lx_service: "The service as a strip, coloured by the looks each song plays.",
-  lx_status: "Whether the lights are connected, and the hazer and schedule.",
-  clock: "The time, big.",
-  checklist: "One of your checklists, to tick off.",
+  health_strip: tr("Green, amber or red for Pro, Planning Center, audio, the desk and OBS."),
+  run_order: tr("What's on now and what's next, from Planning Center."),
+  service_timeline: tr("The whole service as a bar, with where you are and how you're tracking."),
+  service_clock: tr("Counts down to the next service time."),
+  service_tracking: tr("Each item's planned time against how long it really ran."),
+  slide_preview: tr("The slide on screen right now."),
+  slide_grid: tr("The playlist as slide pictures. Tap one to put it up."),
+  timer: tr("A ProPresenter timer, with start, stop and reset."),
+  tap_link: tr("What the NFC giving tap opens right now."),
+  lobby_tv: tr("What the lobby TVs are showing."),
+  stage_message: tr("Put a line of text on the stage displays."),
+  child_call: tr("Show a child's code on the screens with a ProPresenter message."),
+  confidence: tr("A big line for the band and pastor to read."),
+  show_flow: tr("The service order, with the live item marked."),
+  plan_item: tr("Now and Next in big type."),
+  people: tr("Who's serving and whether they've arrived."),
+  song_leaders: tr("Each song with its key and who leads it."),
+  mic_assignment: tr("Which mic goes to whom."),
+  stage_call: tr("Who's needed on stage next, and how long until."),
+  audio_meter: tr("Room level and the sound's shape, live."),
+  listen: tr("Hear the service audio on this screen."),
+  avantis: tr("Mutes and faders from the sound desk."),
+  key_change: tr("Send the song's key to Waves."),
+  automix: tr("Automix rides the mix; see what it's doing."),
+  recorder: tr("Start and watch the multitrack recording."),
+  readiness: tr("A checklist of what has to be ready for Sunday."),
+  obs: tr("OBS scenes, with the live one marked."),
+  vista: tr("Buttons that fire cues on a Chroma-Q Vista lighting desk."),
+  openlp: tr("What OpenLP has live, the next slide, and the service order."),
+  atem: tr("Program and Preview, with Cut and Auto."),
+  "atem-macros": tr("Run ATEM macros with one tap."),
+  pro_macros: tr("Run ProPresenter macros with one tap."),
+  video_input: tr("The stage camera feed from NDI."),
+  church_online: tr("Viewers, prayer requests and salvations from Church Online."),
+  stream_monitor: tr("Watch the livestream and its health."),
+  walk_in_music: tr("Play walk-in music; it fades before each service."),
+  live_viewers: tr("How many are watching online."),
+  switcher_cues: tr("Which camera is next for each moment."),
+  crew_qr: tr("A code volunteers scan to join the crew."),
+  lx_go: tr("What the lights are doing now, what's next, and GO."),
+  lx_looks: tr("Every look in a list. Tap one to fade to it."),
+  lx_stage: tr("The stage from above, lit the way it really is right now."),
+  lx_levels: tr("Faders for all the lights and each area."),
+  lx_room: tr("Press and hold for blackout or house lights up."),
+  lx_atmos: tr("Haze on or off, tap the tempo, stop effects, screen colours."),
+  lx_service: tr("The service as a strip, coloured by the looks each song plays."),
+  lx_status: tr("Whether the lights are connected, and the hazer and schedule."),
+  clock: tr("The time, big."),
+  checklist: tr("One of your checklists, to tick off."),
 };
 
 export function WidgetPreview({ type }: { type: string }) {

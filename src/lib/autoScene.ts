@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePco } from "../pcoStore";
 import { useLiveSong } from "./liveSong";
 import { avantisRecallScene, followDebugLog, IS_WEB } from "./tauri";
+import { tr } from "./i18n";
 
 // Desk scenes by song leader: the live song's leader → this week's mic for
 // them (PCO mic assignments) → that mic's "Lead" scene on the Avantis. Its
@@ -44,20 +45,20 @@ export function useAutoScene() {
     if (prev === undefined || prev === id || !id || !item) return; // launch, or no change
     if (item.type !== "song") return;
     const now = Date.now();
-    if (!autoScene) return report({ at: now, song: item.title, ok: false, text: "Desk scenes is off (Planning Center → Desk scenes)" });
-    if (!item.leader) return report({ at: now, song: item.title, ok: false, text: "no leader on this song in Planning Center — scene left as is" });
+    if (!autoScene) return report({ at: now, song: item.title, ok: false, text: tr("Desk scenes is off (Planning Center → Desk scenes)") });
+    if (!item.leader) return report({ at: now, song: item.title, ok: false, text: tr("no leader on this song in Planning Center — scene left as is") });
     const mic = micForLeader(item.leader);
-    if (!mic) return report({ at: now, song: item.title, ok: false, text: `${item.leader} has no mic assigned this week — scene left as is` });
+    if (!mic) return report({ at: now, song: item.title, ok: false, text: tr`${item.leader} has no mic assigned this week — scene left as is` });
     const scene = micSceneMap[mic];
-    if (!scene) return report({ at: now, song: item.title, ok: false, text: `Mic ${mic} has no lead scene mapped — scene left as is` });
+    if (!scene) return report({ at: now, song: item.title, ok: false, text: tr`Mic ${mic} has no lead scene mapped — scene left as is` });
     const key = `${id}:${scene}`;
     if (st.current.fired === key) return;
     st.current.fired = key;
     avantisRecallScene(parseInt(scene))
-      .then(() => report({ at: Date.now(), song: item.title, ok: true, text: `${item.leader} → Mic ${mic} → scene ${scene}${via === "pro" ? " (from ProPresenter)" : " (from PCO LIVE)"}` }))
+      .then(() => report({ at: Date.now(), song: item.title, ok: true, text: tr`${item.leader} → Mic ${mic} → scene ${scene}${via === "pro" ? tr(" (from ProPresenter)") : tr(" (from PCO LIVE)")}` }))
       .catch((e) => {
         st.current.fired = "";
-        report({ at: Date.now(), song: item.title, ok: false, text: `the desk didn't take scene ${scene}: ${String(e)}` });
+        report({ at: Date.now(), song: item.title, ok: false, text: tr`the desk didn't take scene ${scene}: ${String(e)}` });
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id, autoScene, micSceneMap, micAssignments]);

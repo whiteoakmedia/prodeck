@@ -9,6 +9,7 @@ import {
   pcoOauthStatus,
   type PcoOauthStatus,
 } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 /**
  * Connecting ProDeck to Planning Center.
@@ -69,9 +70,9 @@ export function PcoConnect({
       if (e.ok) {
         setMsg("");
         void refresh();
-        void onConnectedRef.current(e.who || "Connected");
+        void onConnectedRef.current(e.who || tr("Connected"));
       } else {
-        setMsg(e.error || "Sign-in didn't complete.");
+        setMsg(e.error || tr("Sign-in didn't complete."));
       }
     });
     return () => void p.then((f) => f());
@@ -80,9 +81,7 @@ export function PcoConnect({
   if (IS_WEB) {
     return (
       <p className="hint">
-        Planning Center is connected at the booth computer, not from a browser —
-        signing in needs ProDeck itself. Open ProDeck on the booth Mac or PC and
-        use <strong>Planning Center → Connect</strong>.
+        {tr("Planning Center is connected at the booth computer, not from a browser — signing in needs ProDeck itself. Open ProDeck on the booth Mac or PC and use ")}<strong>{tr("Planning Center → Connect")}</strong>.
       </p>
     );
   }
@@ -127,11 +126,11 @@ export function PcoConnect({
 
   async function saveToken() {
     setBusy(true);
-    setMsg("Checking…");
+    setMsg(tr("Checking…"));
     try {
       const s = await getSettings();
       await updateSettings({ ...s, pco_app_id: appId.trim(), pco_secret: secret.trim() });
-      await onConnectedRef.current("Connected");
+      await onConnectedRef.current(tr("Connected"));
       setMsg("");
     } catch (e) {
       setMsg(String(e));
@@ -145,33 +144,27 @@ export function PcoConnect({
       {st?.connected ? (
         <div className="pco-connected">
           <p className="ob-ok" style={{ marginTop: 0 }}>
-            ✓ Connected to Planning Center{st.who ? ` as ${st.who}` : ""}.
+            {tr("✓ Connected to Planning Center")}{st.who ? tr` as ${st.who}` : ""}.
           </p>
           <p className="hint">
-            ProDeck can read your plans and your team, and nothing else. Revoke it
-            any time from your Planning Center account, or here.
+            {tr("ProDeck can read your plans and your team, and nothing else. Revoke it any time from your Planning Center account, or here.")}
           </p>
           <button className="btn ghost small" disabled={busy} onClick={disconnect}>
-            Disconnect
+            {tr("Disconnect")}
           </button>
         </div>
       ) : st?.configured ? (
         <>
           <p className="hint" style={{ marginTop: 0 }}>
-            You'll sign in on Planning Center's own page and approve ProDeck for
-            <strong> Services</strong> and <strong>People</strong>. Your password
-            is never typed into ProDeck.
+            {tr("You'll sign in on Planning Center's own page and approve ProDeck for")}
+            <strong> Services</strong>{tr(" and ")}<strong>People</strong>{tr(". Your password is never typed into ProDeck.")}
           </p>
           <button className="btn primary lg" disabled={busy} onClick={connect}>
-            {waiting ? "Waiting for your browser…" : "Connect Planning Center"}
+            {waiting ? tr("Waiting for your browser…") : tr("Connect Planning Center")}
           </button>
           {waiting && (
             <p className="hint">
-              A Planning Center tab has opened in your browser. <strong>Finish
-              signing in there</strong> — including any login code Planning Center
-              emails or texts you; that goes in the browser, not here. Once you
-              approve ProDeck, this page fills in on its own. Nothing is typed into
-              ProDeck.
+              {tr("A Planning Center tab has opened in your browser. ")}<strong>{tr("Finish signing in there")}</strong>{tr(" — including any login code Planning Center emails or texts you; that goes in the browser, not here. Once you approve ProDeck, this page fills in on its own. Nothing is typed into ProDeck.")}
             </p>
           )}
         </>
@@ -185,26 +178,22 @@ export function PcoConnect({
         />
       )}
 
-      {msg && <p className={msg === "Checking…" ? "hint" : "error"}>{msg}</p>}
+      {msg && <p className={msg === tr("Checking…") ? "hint" : "error"}>{msg}</p>}
 
       {!st?.connected && !showToken && (
         <div className="pco-token-fallback">
           <p className="hint" style={{ marginBottom: 6 }}>
-            Have an <strong>Application ID and Secret</strong> from Planning Center's
-            developer page instead?
+            {tr("Have an ")}<strong>{tr("Application ID and Secret")}</strong>{tr(" from Planning Center's developer page instead?")}
           </p>
           <button className="btn" onClick={() => setShowToken(true)}>
-            Use a Personal Access Token
+            {tr("Use a Personal Access Token")}
           </button>
         </div>
       )}
       {!st?.connected && showToken && (
         <div className="pco-token-fallback pco-token-open">
           <p className="hint">
-            Paste both halves from <code>api.planningcenteronline.com</code> →
-            Developers → Personal Access Tokens. A token carries that person's full
-            Planning Center access and never expires, so signing in above is the
-            safer option where you have it.
+            {tr("Paste both halves from ")}<code>api.planningcenteronline.com</code>{tr(" → Developers → Personal Access Tokens. A token carries that person's full Planning Center access and never expires, so signing in above is the safer option where you have it.")}
           </p>
           <label className="field">
             <span>Application ID</span>
@@ -216,10 +205,10 @@ export function PcoConnect({
           </label>
           <div style={{ display: "flex", gap: 8 }}>
             <button className="btn primary" disabled={busy || !appId.trim() || !secret.trim()} onClick={saveToken}>
-              Save token
+              {tr("Save token")}
             </button>
             <button className="btn ghost" onClick={() => setShowToken(false)}>
-              Back to sign-in
+              {tr("Back to sign-in")}
             </button>
           </div>
         </div>
@@ -231,7 +220,7 @@ export function PcoConnect({
   return (
     <div className="card connect-card pco-connect">
       <div className="card-head">
-        <h3>Connect Planning Center</h3>
+        <h3>{tr("Connect Planning Center")}</h3>
       </div>
       {body}
     </div>
@@ -262,38 +251,35 @@ function RegisterApp({
   return (
     <>
       <p className="hint" style={{ marginTop: 0 }}>
-        To sign in, ProDeck needs a Planning Center <em>application</em> to sign
-        in through. A <strong>Organization Administrator</strong> creates it once,
-        in about five minutes:
+        {tr("To sign in, ProDeck needs a Planning Center ")}<em>{tr("application")}</em>{tr(" to sign in through. A ")}<strong>Organization Administrator</strong>{tr(" creates it once, in about five minutes:")}
       </p>
       <ol className="pco-register-steps">
         <li>
-          Go to <code>api.planningcenteronline.com</code> → <strong>Developers</strong>{" "}
+          {tr("Go to ")}<code>api.planningcenteronline.com</code> → <strong>Developers</strong>{" "}
           → <strong>My Applications</strong> → <strong>New Application</strong>.
         </li>
         <li>
-          Name it <strong>ProDeck</strong> and set the type to{" "}
-          <strong>Public</strong>. A public application has no secret — that's
-          correct and intended.
+          {tr("Name it ")}<strong>ProDeck</strong>{tr(" and set the type to")}{" "}
+          <strong>Public</strong>{tr(". A public application has no secret — that's correct and intended.")}
         </li>
         <li>
-          Paste all three of these as its <strong>Redirect URIs</strong>:
+          {tr("Paste all three of these as its ")}<strong>Redirect URIs</strong>:
           <pre className="pco-redirects">{uris.join("\n")}</pre>
         </li>
-        <li>Save, then copy the <strong>Client ID</strong> it shows you.</li>
+        <li>{tr("Save, then copy the ")}<strong>Client ID</strong>{tr(" it shows you.")}</li>
       </ol>
       <label className="field">
         <span>Client ID</span>
         <input
           className="input"
           autoComplete="off"
-          placeholder="Paste the Client ID"
+          placeholder={tr("Paste the Client ID")}
           value={clientId}
           onChange={(e) => setClientId(e.target.value)}
         />
       </label>
       <button className="btn primary" disabled={busy || !clientId.trim()} onClick={onSave}>
-        Save
+        {tr("Save")}
       </button>
     </>
   );

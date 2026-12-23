@@ -6,13 +6,14 @@ import { IS_WEB, identityList, checkinList, type CrewPage, type CrewUser } from 
 import { CREW_SESSION_KEY } from "../chatStore";
 import { buzz, pageTone, PAGE_BUZZ_STAGES, patternMs } from "../lib/sound";
 import { useTallyMode } from "../lib/tallyMode";
+import { locale, tr } from "../lib/i18n";
 
 // S06a / S06b / S07a — pages (design/mobile/README.md).
 
 const hhmm = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 const hhmmss = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], {
+  new Date(ms).toLocaleTimeString(locale(), {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -102,7 +103,7 @@ export function CrewPageTakeover() {
     return (
       <div className="tally-page-strip" role="alert">
         <div className="tally-page-text">
-          <span className="mono">Page from {incoming.from.split(/\s+/)[0] || "the booth"}</span>
+          <span className="mono">{tr("Page from ")}{incoming.from.split(/\s+/)[0] || tr("the booth")}</span>
           <strong>{incoming.body}</strong>
           {error && <span className="tally-page-err">{error}</span>}
         </div>
@@ -112,7 +113,7 @@ export function CrewPageTakeover() {
           disabled={acking}
           onClick={() => (fatal ? dismiss(incoming.id) : ack(incoming.id).catch(() => {}))}
         >
-          {acking ? "Sending…" : fatal ? "Dismiss" : "Got it"}
+          {acking ? tr("Sending…") : fatal ? tr("Dismiss") : tr("Got it")}
         </button>
       </div>
     );
@@ -122,7 +123,7 @@ export function CrewPageTakeover() {
       <div className="crew-takeover-head">
         <span className="pulse-dot" style={{ background: "var(--warn)" }} />
         <span className="mono" style={{ color: "var(--warn)" }}>
-          Page · {hhmm(incoming.sent_ms)}
+          {tr("Page · ")}{hhmm(incoming.sent_ms)}
         </span>
       </div>
       <p className="crew-takeover-body">{incoming.body}</p>
@@ -131,7 +132,7 @@ export function CrewPageTakeover() {
         <div>
           <div className="crew-takeover-name">{incoming.from}</div>
           <div className="crew-takeover-sub">
-            {incoming.buzz ? "Booth · buzzing until you confirm" : "Booth"}
+            {incoming.buzz ? tr("Booth · buzzing until you confirm") : tr("Booth")}
           </div>
         </div>
       </div>
@@ -141,22 +142,22 @@ export function CrewPageTakeover() {
         onClick={() => ack(incoming.id).catch(() => {})}
       >
         <span className="crew-confirm-tick">✓</span>
-        <span className="crew-confirm-label">{acking ? "Sending…" : "Got it"}</span>
+        <span className="crew-confirm-label">{acking ? tr("Sending…") : tr("Got it")}</span>
       </button>
       {error ? (
         <>
           <p className="crew-takeover-hint err">
             {error}
-            {fatal ? "" : " Try again."}
+            {fatal ? "" : tr(" Try again.")}
           </p>
           {fatal && (
             <button className="btn small ghost" onClick={() => dismiss(incoming.id)}>
-              Dismiss this page
+              {tr("Dismiss this page")}
             </button>
           )}
         </>
       ) : (
-        <p className="crew-takeover-hint">Tap anywhere in the green to confirm</p>
+        <p className="crew-takeover-hint">{tr("Tap anywhere in the green to confirm")}</p>
       )}
     </div>
   );
@@ -166,7 +167,7 @@ export function CrewPageTakeover() {
 // Composer. Presets exist because most pages are one of five phrases and
 // typing one-handed mid-service is the failure mode. The count on the send
 // button is the last chance to catch a mis-selected recipient set.
-const PRESETS = ["Standby", "Go to black", "Mic check", "Cam 2 hot"];
+const PRESETS = [tr("Standby"), tr("Go to black"), tr("Mic check"), tr("Cam 2 hot")];
 
 export function CrewPageComposer({
   onClose,
@@ -253,15 +254,15 @@ export function CrewPageComposer({
     <div className="crew-sheet">
       <header className="crew-sheet-head">
         <button className="crew-sheet-cancel" onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </button>
-        <span className="crew-sheet-title">Send a page</span>
+        <span className="crew-sheet-title">{tr("Send a page")}</span>
         <span style={{ width: 54 }} />
       </header>
 
       <textarea
         className="crew-page-field"
-        placeholder="What do they need to do?"
+        placeholder={tr("What do they need to do?")}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
@@ -274,7 +275,7 @@ export function CrewPageComposer({
         ))}
       </div>
 
-      <span className="mono crew-sheet-label">Recipients</span>
+      <span className="mono crew-sheet-label">{tr("Recipients")}</span>
       <div className="crew-seg">
         {(["person", "role", "everyone"] as const).map((t) => (
           <button
@@ -282,7 +283,7 @@ export function CrewPageComposer({
             className={`crew-seg-btn ${scope === t ? "on" : ""}`}
             onClick={() => setScope(t)}
           >
-            {t === "person" ? "Person" : t === "role" ? "Role" : includeAll ? "Everyone" : "This Sunday"}
+            {t === "person" ? tr("Person") : t === "role" ? tr("Role") : includeAll ? tr("Everyone") : tr("This Sunday")}
           </button>
         ))}
       </div>
@@ -294,8 +295,8 @@ export function CrewPageComposer({
           onChange={(e) => setIncludeAll(e.target.checked)}
         />
         <span>
-          Include people not here or on this week&apos;s plan
-          {!includeAll && othersCount > 0 && ` (${othersCount} more)`}
+          {tr("Include people not here or on this week's plan")}
+          {!includeAll && othersCount > 0 && tr` (${othersCount} more)`}
         </span>
       </label>
 
@@ -303,7 +304,7 @@ export function CrewPageComposer({
         <div className="crew-recips">
           {roles.length === 0 ? (
             <p className="crew-hint muted">
-              No roles set yet. Give people a role under Settings, Crew Members.
+              {tr("No roles set yet. Give people a role under Settings, Crew Members.")}
             </p>
           ) : (
             roles.map((r) => {
@@ -318,7 +319,7 @@ export function CrewPageComposer({
                   <span className={`crew-check ${on ? "on" : ""}`}>{on ? "✓" : ""}</span>
                   <span className="crew-recip-name">{r}</span>
                   <span className="mono-data crew-recip-seen">
-                    {n} {includeAll ? "with accounts" : "here or scheduled"}
+                    {n} {includeAll ? tr("with accounts") : tr("here or scheduled")}
                   </span>
                 </button>
               );
@@ -331,7 +332,7 @@ export function CrewPageComposer({
         <div className="crew-recips">
           {universe.length === 0 && (
             <p className="crew-hint muted">
-              No approved crew yet. Approve someone under Settings, Crew Members.
+              {tr("No approved crew yet. Approve someone under Settings, Crew Members.")}
             </p>
           )}
           {universe.map((u) => {
@@ -347,11 +348,11 @@ export function CrewPageComposer({
                 <span className={`crew-check ${on ? "on" : ""}`}>{on ? "✓" : ""}</span>
                 <span className="crew-recip-name">{(u as any).nickname || u.name}</span>
                 {u.notify === false ? (
-                  <span className="mono-data crew-recip-seen">notifications off</span>
+                  <span className="mono-data crew-recip-seen">{tr("notifications off")}</span>
                 ) : (
                   u.last_seen_ms > 0 && (
                     <span className="mono-data crew-recip-seen">
-                      seen {hhmm(u.last_seen_ms)}
+                      {tr("seen ")}{hhmm(u.last_seen_ms)}
                     </span>
                   )
                 )}
@@ -363,8 +364,8 @@ export function CrewPageComposer({
 
       <div className="crew-buzz">
         <div>
-          <div className="crew-buzz-title">Buzz until read</div>
-          <div className="crew-buzz-sub">Re-fires to whoever hasn't confirmed</div>
+          <div className="crew-buzz-title">{tr("Buzz until read")}</div>
+          <div className="crew-buzz-sub">{tr("Re-fires to whoever hasn't confirmed")}</div>
         </div>
         <button
           className={`crew-toggle ${buzz ? "on" : ""}`}
@@ -384,7 +385,7 @@ export function CrewPageComposer({
         disabled={busy || here === null || !body.trim() || count === 0}
         onClick={go}
       >
-        {busy ? "Sending…" : here === null ? "Loading who's here…" : `Send page to ${count}`}
+        {busy ? tr("Sending…") : here === null ? tr("Loading who's here…") : tr`Send page to ${count}`}
       </button>
     </div>
   );
@@ -416,9 +417,9 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
     <div className="crew-sheet">
       <header className="crew-sheet-head">
         <span style={{ width: 54 }} />
-        <span className="crew-sheet-title">Page · {hhmm(page.sent_ms)}</span>
+        <span className="crew-sheet-title">{tr("Page · ")}{hhmm(page.sent_ms)}</span>
         <button className="crew-sheet-cancel" onClick={onClose}>
-          Done
+          {tr("Done")}
         </button>
       </header>
 
@@ -426,10 +427,10 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
         <p className="crew-quote">{page.body}</p>
         <div className="crew-quote-meta">
           <span className="mono-data">
-            {read.length} of {page.recipients.length} read
+            {read.length}{tr(" of ")}{page.recipients.length}{tr(" read", "page")}
           </span>
           <span className="mono-data" style={{ color: "var(--dim)" }}>
-            {elapsed(secsSince(page.sent_ms))} elapsed
+            {elapsed(secsSince(page.sent_ms))}{tr(" elapsed")}
           </span>
         </div>
         <div className="crew-progress">
@@ -439,7 +440,7 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
 
       {waiting.length > 0 && (
         <>
-          <span className="mono crew-sheet-label">Waiting</span>
+          <span className="mono crew-sheet-label">{tr("Waiting")}</span>
           {waiting.map((r) => (
             <div key={r.id} className="crew-wait-row edge-warn">
               <span className="pulse-dot" style={{ background: "var(--warn)" }} />
@@ -447,7 +448,7 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
                 {r.name}
                 {lastSeen(r.id) > 0 && (
                   <span className="mono-data crew-recip-seen">
-                    last seen {hhmm(lastSeen(r.id))}
+                    {tr("last seen ")}{hhmm(lastSeen(r.id))}
                   </span>
                 )}
               </div>
@@ -461,7 +462,7 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
 
       {read.length > 0 && (
         <>
-          <span className="mono crew-sheet-label">Read</span>
+          <span className="mono crew-sheet-label">{tr("Read")}</span>
           {read.map((r) => (
             <div key={r.user_id} className="crew-read-row">
               <span className="crew-check on green">✓</span>
@@ -481,11 +482,11 @@ export function CrewPageTracking({ page, onClose }: { page: CrewPage; onClose: (
           className="crew-rebuzz"
           onClick={() =>
             rebuzz(page.id)
-              .then((n) => setMsg(`Re-buzzed ${n}.`))
+              .then((n) => setMsg(tr`Re-buzzed ${n}.`))
               .catch((e) => setMsg(String(e)))
           }
         >
-          Re-buzz {waiting.length}
+          {tr("Re-buzz ")}{waiting.length}
         </button>
       )}
     </div>

@@ -2,6 +2,7 @@
 // tile and Settings describe it. The booth sends them (vista.rs).
 
 import type { Settings, VistaButton, VistaKind } from "./tauri";
+import { tr } from "./i18n";
 
 export type VistaField = "cue" | "list" | "panel" | "bank" | "row" | "col" | "grid" | "spb" | "level";
 
@@ -14,25 +15,25 @@ export interface VistaKindInfo {
 }
 
 export const VISTA_KINDS: VistaKindInfo[] = [
-  { kind: "go", label: "Go to a cue", via: "midi", fields: ["cue", "list"] },
-  { kind: "release", label: "Release a cuelist", via: "midi", fields: ["list"] },
-  { kind: "playback", label: "Press a playback button", via: "osc", fields: ["panel", "bank", "row", "col"] },
-  { kind: "grid", label: "Press an Action Grid cell", via: "osc", fields: ["grid", "row", "col"] },
+  { kind: "go", label: tr("Go to a cue"), via: "midi", fields: ["cue", "list"] },
+  { kind: "release", label: tr("Release a cuelist"), via: "midi", fields: ["list"] },
+  { kind: "playback", label: tr("Press a playback button"), via: "osc", fields: ["panel", "bank", "row", "col"] },
+  { kind: "grid", label: tr("Press an Action Grid cell"), via: "osc", fields: ["grid", "row", "col"] },
   { kind: "spb", label: "Super playback", via: "osc", fields: ["spb"] },
-  { kind: "fire", label: "Fire a snapshot", via: "midi", fields: ["cue"] },
-  { kind: "gm", label: "Set the grand master", via: "osc", fields: ["level"] },
+  { kind: "fire", label: tr("Fire a snapshot"), via: "midi", fields: ["cue"] },
+  { kind: "gm", label: tr("Set the grand master"), via: "osc", fields: ["level"] },
   { kind: "blackout", label: "Blackout", via: "midi", fields: [] },
-  { kind: "restore", label: "Restore from blackout", via: "midi", fields: [] },
-  { kind: "release_all", label: "Release everything", via: "midi", fields: [] },
+  { kind: "restore", label: tr("Restore from blackout"), via: "midi", fields: [] },
+  { kind: "release_all", label: tr("Release everything"), via: "midi", fields: [] },
 ];
 
 export const VISTA_SPB: { id: string; label: string }[] = [
-  { id: "spbPlay", label: "Play" },
-  { id: "spbPauseBack", label: "Pause / back" },
-  { id: "spbSkipForward", label: "Skip forward" },
-  { id: "spbSkipBack", label: "Skip back" },
-  { id: "spbNext", label: "Next" },
-  { id: "spbPrev", label: "Previous" },
+  { id: "spbPlay", label: tr("Play") },
+  { id: "spbPauseBack", label: tr("Pause / back") },
+  { id: "spbSkipForward", label: tr("Skip forward") },
+  { id: "spbSkipBack", label: tr("Skip back") },
+  { id: "spbNext", label: tr("Next") },
+  { id: "spbPrev", label: tr("Previous") },
 ];
 
 export const VISTA_COLORS = ["", "red", "amber", "green", "blue", "purple", "white"] as const;
@@ -47,20 +48,20 @@ export function newVistaButton(kind: VistaKind = "go"): VistaButton {
 export function vistaSummary(b: VistaButton): string {
   switch (b.kind) {
     case "go":
-      return b.list.trim() ? `Go to cue ${b.cue.trim() || "?"} in cuelist ${b.list.trim()}` : `Go to cue ${b.cue.trim() || "?"}`;
+      return b.list.trim() ? tr`Go to cue ${b.cue.trim() || "?"} in cuelist ${b.list.trim()}` : tr`Go to cue ${b.cue.trim() || "?"}`;
     case "release":
-      return `Release cuelist ${b.list.trim() || "?"}`;
+      return tr`Release cuelist ${b.list.trim() || "?"}`;
     case "fire":
-      return `Fire snapshot ${b.cue.trim() || "?"}`;
+      return tr`Fire snapshot ${b.cue.trim() || "?"}`;
     case "playback":
       // Vista's own numbers, as Help, External I/O Reference shows them.
-      return `Playback button, panel ${b.panel}, bank ${b.bank}, row ${b.row}, column ${b.col}`;
+      return tr`Playback button, panel ${b.panel}, bank ${b.bank}, row ${b.row}, column ${b.col}`;
     case "grid":
-      return `Action Grid ${b.grid}, row ${b.row}, column ${b.col}`;
+      return tr`Action Grid ${b.grid}, row ${b.row}, column ${b.col}`;
     case "spb":
-      return `Super playback ${(VISTA_SPB.find((s) => s.id === b.spb)?.label ?? "Play").toLowerCase()}`;
+      return `Super playback ${(VISTA_SPB.find((s) => s.id === b.spb)?.label ?? tr("Play")).toLowerCase()}`;
     case "gm":
-      return `Grand master to ${b.level}%`;
+      return tr`Grand master to ${b.level}%`;
     default:
       return kindInfo(b.kind).label;
   }
@@ -74,14 +75,14 @@ const NUM = /^\d{1,8}(\.\d{1,8})?$/;
 /** Why this button can't be pressed yet, or null when it's ready. */
 export function vistaProblem(b: VistaButton, s: Partial<Settings> | null | undefined): string | null {
   const info = kindInfo(b.kind);
-  if (info.via === "osc" && !s?.vista_host?.trim()) return "Needs the Vista computer's address";
-  if (info.via === "midi" && !s?.vista_midi_out?.trim()) return "Needs a MIDI output to Vista";
-  if (b.kind === "go" && !NUM.test(b.cue.trim())) return "Needs a cue number";
-  if ((b.kind === "go" || b.kind === "release") && b.list.trim() && !NUM.test(b.list.trim())) return "Cuelist should be a number";
-  if (b.kind === "release" && !b.list.trim()) return "Needs a cuelist number";
+  if (info.via === "osc" && !s?.vista_host?.trim()) return tr("Needs the Vista computer's address");
+  if (info.via === "midi" && !s?.vista_midi_out?.trim()) return tr("Needs a MIDI output to Vista");
+  if (b.kind === "go" && !NUM.test(b.cue.trim())) return tr("Needs a cue number");
+  if ((b.kind === "go" || b.kind === "release") && b.list.trim() && !NUM.test(b.list.trim())) return tr("Cuelist should be a number");
+  if (b.kind === "release" && !b.list.trim()) return tr("Needs a cuelist number");
   if (b.kind === "fire") {
     const n = Number(b.cue.trim());
-    if (!b.cue.trim() || !Number.isInteger(n) || n < 0 || n > 127) return "Needs a snapshot number, 0 to 127";
+    if (!b.cue.trim() || !Number.isInteger(n) || n < 0 || n > 127) return tr("Needs a snapshot number, 0 to 127");
   }
   return null;
 }

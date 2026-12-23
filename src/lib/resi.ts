@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // Resi stream monitor: the church's Resi web player, as viewers see it.
 //
 // Only a Resi embed ID is ever accepted, and the player address is built here,
@@ -62,11 +64,11 @@ export interface ResiEvent {
 export async function resiLatestEvent(id: string, fetchImpl: typeof fetch = fetch): Promise<ResiEvent | null> {
   const res = await fetchImpl(`https://webevents.resi.io/api/v1/eventprofiles/latest/${id}`);
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Resi didn't answer (error ${res.status}).`);
+  if (!res.ok) throw new Error(tr`Resi didn't answer (error ${res.status}).`);
   const j = (await res.json()) as any;
   const hls = String(j?.cloud?.hlsUrl ?? "");
   if (!isResiMedia(hls)) return null;
-  return { name: String(j?.name ?? "Live stream"), hlsUrl: hls };
+  return { name: String(j?.name ?? tr("Live stream")), hlsUrl: hls };
 }
 
 /** Only Resi's own media host is ever played. */

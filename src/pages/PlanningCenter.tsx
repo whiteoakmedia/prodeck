@@ -25,6 +25,7 @@ import { Markdown } from "../lib/markdown";
 import { ProSetlistSwap } from "../components/ProSetlistSwap";
 import { ServiceWizard } from "../components/ServiceWizard";
 import { PcoConnect } from "../components/PcoConnect";
+import { locale, tr } from "../lib/i18n";
 
 // The page has two jobs that used to share one five-card grid: RUNNING the
 // service (Show Flow + transport) and everything around it (who's here, mics,
@@ -33,7 +34,7 @@ import { PcoConnect } from "../components/PcoConnect";
 // the screen mid-service only ever has one live surface to watch.
 
 const hhmm = (ts: number) =>
-  new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function PlanningCenter() {
   const { settings: pdSettings, connected: proUp } = useProDeck();
@@ -69,14 +70,14 @@ export function PlanningCenter() {
             Clearing the token is what gets them there. */}
         <button
           className="btn ghost small"
-          title="Forget the saved Planning Center credentials and connect again"
+          title={tr("Forget the saved Planning Center credentials and connect again")}
           onClick={async () => {
-            if (await askConfirm("Disconnect Planning Center? You can sign in again straight away — plans and mic assignments are kept.")) {
+            if (await askConfirm(tr("Disconnect Planning Center? You can sign in again straight away — plans and mic assignments are kept."))) {
               await pco.saveCredentials("", "");
             }
           }}
         >
-          Disconnect
+          {tr("Disconnect")}
         </button>
         <div className="pco-controls">
           <select
@@ -84,7 +85,7 @@ export function PlanningCenter() {
             value={pco.selectedServiceTypeId ?? ""}
             onChange={(e) => pco.selectServiceType(e.target.value)}
           >
-            <option value="">Service type…</option>
+            <option value="">{tr("Service type…")}</option>
             {pco.serviceTypes.map((st) => (
               <option key={st.id} value={st.id}>
                 {st.name}
@@ -106,7 +107,7 @@ export function PlanningCenter() {
           </select>
           {pco.syncing ? (
             <button className="btn small danger" onClick={() => pco.stopSync()}>
-              <span className="rec-dot" /> Stop Sync
+              <span className="rec-dot" />{tr(" Stop Sync")}
             </button>
           ) : (
             <button
@@ -114,18 +115,18 @@ export function PlanningCenter() {
               onClick={() => pco.startSync()}
               disabled={!pco.selectedPlanId}
             >
-              Sync
+              {tr("Sync")}
             </button>
           )}
           <button className="btn small ghost" onClick={() => pco.refresh()}>
-            <Icon name="search" size={14} /> Refresh
+            <Icon name="search" size={14} />{tr(" Refresh")}
           </button>
           <button
             className="btn small"
-            title="Guided setup: service, ProPresenter setlist, mics, desk names"
+            title={tr("Guided setup: service, ProPresenter setlist, mics, desk names")}
             onClick={() => setWizard(true)}
           >
-            ✨ Service setup
+            {tr("✨ Service setup")}
           </button>
         </div>
       </header>
@@ -137,18 +138,18 @@ export function PlanningCenter() {
       {!pco.selectedPlanId ? (
         <div className="dash-empty">
           <Icon name="slides" size={32} />
-          <h2>Select a plan</h2>
-          <p className="muted">Choose a service type and plan to load the rundown.</p>
+          <h2>{tr("Select a plan")}</h2>
+          <p className="muted">{tr("Choose a service type and plan to load the rundown.")}</p>
         </div>
       ) : (
         <div className="pco-layout">
           <section className="card pco-flow">
             <div className="card-head">
-              <h3>Show Flow</h3>
-              <span className="count">{fmtLen(total)} total</span>
+              <h3>{tr("Show Flow")}</h3>
+              <span className="count">{fmtLen(total)}{tr(" total")}</span>
               {pco.liveItemId && (
                 <span className="live-badge">
-                  <span className="rec-dot" /> LIVE
+                  <span className="rec-dot" />{tr(" LIVE")}
                 </span>
               )}
             </div>
@@ -165,10 +166,10 @@ export function PlanningCenter() {
                     disabled={pco.liveBusy}
                     onClick={() => pco.liveAction("toggle_control")}
                   >
-                    Take control of PCO Live
+                    {tr("Take control of PCO Live")}
                   </button>
                   <span className="hint pco-transport-hint">
-                    Next / Previous only work while this booth holds control.
+                    {tr("Next / Previous only work while this booth holds control.")}
                   </span>
                 </>
               ) : (
@@ -176,57 +177,57 @@ export function PlanningCenter() {
                   <button
                     className="btn"
                     disabled={pco.liveBusy}
-                    title="Previous item"
+                    title={tr("Previous item")}
                     onClick={() => pco.liveAction("go_to_previous_item")}
                   >
-                    <Icon name="prev" size={14} /> Prev
+                    <Icon name="prev" size={14} />{tr(" Prev")}
                   </button>
                   <button
                     className="btn primary pco-next"
                     disabled={pco.liveBusy}
-                    title="Advance PCO Live to the next item"
+                    title={tr("Advance PCO Live to the next item")}
                     onClick={() => pco.liveAction("go_to_next_item")}
                   >
-                    Next <Icon name="next" size={16} />
+                    {tr("Next ", "crono")}<Icon name="next" size={16} />
                   </button>
                 </>
               )}
               <div className="pco-transport-toggles">
                 <button
                   className={`btn small ${pco.autoAdvance ? "primary" : "ghost"}`}
-                  title="When the live item changes, its linked ProPresenter presentation fires automatically (slide actions included)"
+                  title={tr("When the live item changes, its linked ProPresenter presentation fires automatically (slide actions included)")}
                   onClick={() => pco.setAutoAdvance(!pco.autoAdvance)}
                 >
-                  {pco.autoAdvance ? "✓ " : ""}Auto-fire slides
+                  {pco.autoAdvance ? "✓ " : ""}{tr("Auto-fire slides")}
                 </button>
                 <button
                   className={`btn small ${pco.followPro ? "primary" : "ghost"}`}
-                  title="When ProPresenter (or OpenLP) changes presentations, PCO Live advances to the matching item by name, from 5 minutes before each service time"
+                  title={tr("When ProPresenter (or OpenLP) changes presentations, PCO Live advances to the matching item by name, from 5 minutes before each service time")}
                   onClick={() => pco.setFollowPro(!pco.followPro)}
                 >
                   {pco.followPro ? "✓ " : ""}{followLabel(pdSettings, proUp)}
                 </button>
                 <button
                   className={`btn small ${pco.autoScene ? "primary" : "ghost"}`}
-                  title="When a song goes live (ProPresenter first, else PCO LIVE), recall its leader's Avantis scene (set up under Setup → Leader scenes). Independent of Automix."
+                  title={tr("When a song goes live (ProPresenter first, else PCO LIVE), recall its leader's Avantis scene (set up under Setup → Leader scenes). Independent of Automix.")}
                   onClick={() => pco.setAutoScene(!pco.autoScene)}
                 >
-                  {pco.autoScene ? "✓ " : ""}Desk scenes
+                  {pco.autoScene ? "✓ " : ""}{tr("Desk scenes")}
                 </button>
               </div>
             </div>
             <AutoSceneLine />
             {pco.followPro && pco.followStatus?.held && (
               <p className="hint small">
-                Practice, so Follow is keeping Planning Center Live where it is.
+                {tr("Practice, so Follow is keeping Planning Center Live where it is.")}
                 {pco.followStatus.heldUntil
-                  ? ` It starts moving it at ${new Date(pco.followStatus.heldUntil).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, 5 minutes before the service.`
-                  : " It starts moving it 5 minutes before the next service."}
+                  ? tr` It starts moving it at ${new Date(pco.followStatus.heldUntil).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}, 5 minutes before the service.`
+                  : tr(" It starts moving it 5 minutes before the next service.")}
               </p>
             )}
 
             {pco.items.length === 0 ? (
-              <p className="muted">No items.</p>
+              <p className="muted">{tr("No items.")}</p>
             ) : (
               <div className="showflow">
                 {pco.items.map((it) => {
@@ -254,19 +255,19 @@ export function PlanningCenter() {
                           <span className="sf-linked">
                             <button
                               className="sf-link-name"
-                              title="Trigger this presentation now (fires its slide actions too)"
+                              title={tr("Trigger this presentation now (fires its slide actions too)")}
                               onClick={() => pco.triggerPresentation(linked.uuid, true)}
                             >
                               ▶ {linked.name}
                             </button>
                             {linked.auto && (
-                              <span className="sf-auto" title="Matched to this item by name">
-                                auto
+                              <span className="sf-auto" title={tr("Matched to this item by name")}>
+                                {tr("auto")}
                               </span>
                             )}
                             <button
                               className="sf-unlink"
-                              title="Pick a different presentation"
+                              title={tr("Pick a different presentation")}
                               onClick={openPicker}
                             >
                               ⋯
@@ -275,8 +276,8 @@ export function PlanningCenter() {
                               className="sf-unlink"
                               title={
                                 linked.auto
-                                  ? "Stop matching this item by name"
-                                  : "Remove this slide link"
+                                  ? tr("Stop matching this item by name")
+                                  : tr("Remove this slide link")
                               }
                               onClick={() =>
                                 linked.auto ? pco.suppressLink(it.title) : pco.setLink(it.title, null)
@@ -287,10 +288,10 @@ export function PlanningCenter() {
                           </span>
                         ) : (
                           <button className="sf-link" onClick={openPicker}>
-                            Link slide…
+                            {tr("Link slide…")}
                           </button>
                         )}
-                        {live && <span className="sf-live">LIVE</span>}
+                        {live && <span className="sf-live">{tr("LIVE")}</span>}
                         <span className="sf-len">{fmtLen(it.length)}</span>
                       </div>
                       {linkingItem === it.id && (
@@ -298,14 +299,14 @@ export function PlanningCenter() {
                           <input
                             className="input"
                             autoFocus
-                            placeholder="Search ProPresenter presentations…"
+                            placeholder={tr("Search ProPresenter presentations…")}
                             value={linkQuery}
                             onChange={(e) => setLinkQuery(e.target.value)}
                           />
                           <div className="sf-picker-results">
                             {pco.library.length === 0 ? (
                               <span className="muted small">
-                                Connect ProPresenter to load presentations.
+                                {tr("Connect ProPresenter to load presentations.")}
                               </span>
                             ) : (
                               pco.library
@@ -342,19 +343,19 @@ export function PlanningCenter() {
                 className={`pco-side-tab ${tab === "people" ? "active" : ""}`}
                 onClick={() => setTab("people")}
               >
-                People
+                {tr("People")}
               </button>
               <button
                 className={`pco-side-tab ${tab === "mics" ? "active" : ""}`}
                 onClick={() => setTab("mics")}
               >
-                Mics
+                {tr("Mics")}
               </button>
               <button
                 className={`pco-side-tab ${tab === "setup" ? "active" : ""}`}
                 onClick={() => setTab("setup")}
               >
-                Setup
+                {tr("Setup", "planning center")}
               </button>
             </div>
             {tab === "people" && <PeoplePanel />}
@@ -434,7 +435,7 @@ function PeoplePanel() {
     );
   }
 
-  if (pco.team.length === 0) return <p className="muted">No one scheduled.</p>;
+  if (pco.team.length === 0) return <p className="muted">{tr("No one scheduled.")}</p>;
 
   const now = Date.now();
   return (
@@ -447,8 +448,8 @@ function PeoplePanel() {
             <div className="team-name">
               <span>{teamName}</span>
               <span className="team-counts">
-                {inCount > 0 && <span className="tc-ok">{inCount} in</span>}
-                {outCount > 0 && <span className="tc-no">{outCount} out</span>}
+                {inCount > 0 && <span className="tc-ok">{inCount}{tr(" in")}</span>}
+                {outCount > 0 && <span className="tc-no">{outCount}{tr(" out")}</span>}
               </span>
             </div>
             {members.map((m) => {
@@ -468,11 +469,11 @@ function PeoplePanel() {
                         className={`t-arrival ${arrivedAt ? "here" : late ? "late" : ""}`}
                       >
                         {arrivedAt
-                          ? `here ${hhmm(arrivedAt)} ✓`
+                          ? tr`here ${hhmm(arrivedAt)} ✓`
                           : expected != null
                             ? late
-                              ? `expected ${hhmm(expected)} — not here`
-                              : `expected ${hhmm(expected)}`
+                              ? tr`expected ${hhmm(expected)} — not here`
+                              : tr`expected ${hhmm(expected)}`
                             : ""}
                       </span>
                     )}
@@ -485,8 +486,8 @@ function PeoplePanel() {
         );
       })}
       <p className="hint">
-        "Here" means they checked in on their phone. Call times are set under{" "}
-        <strong>Setup</strong>.
+        {tr("\"Here\" means they checked in on their phone. Call times are set under")}{" "}
+        <strong>{tr("Setup", "planning center")}</strong>.
       </p>
     </>
   );
@@ -541,14 +542,14 @@ function MicsPanel() {
       {conflicts.length > 0 && (
         <div className="banner">
           {conflicts
-            .map(([mic, n]) => `Mic ${mic} is assigned to ${n} people`)
+            .map(([mic, n]) => tr`Mic ${mic} is assigned to ${n} people`)
             .join(" · ")}
         </div>
       )}
       {roster.length === 0 ? (
         <p className="muted">
-          No one is on a mic yet. Open <strong>Set up mic positions</strong>{" "}
-          below and check the positions that wear one.
+          {tr("No one is on a mic yet. Open ")}<strong>{tr("Set up mic positions")}</strong>{" "}
+          {tr("below and check the positions that wear one.")}
         </p>
       ) : (
         <div className="mic-grid">
@@ -573,24 +574,23 @@ function MicsPanel() {
         </div>
       )}
       {roster.length > 0 && (
-        <p className="hint">Dimmed number = filled in from the position's default.</p>
+        <p className="hint">{tr("Dimmed number = filled in from the position's default.")}</p>
       )}
 
       <button
         className="btn small ghost pco-mic-setup"
         onClick={() => setEditPositions((v) => !v)}
       >
-        {editPositions ? "▾" : "▸"} Set up mic positions…
+        {editPositions ? "▾" : "▸"}{tr(" Set up mic positions…")}
       </button>
       {editPositions && (
         <>
           <p className="muted small">
-            Check a position to put it on mics; give it a default mic number and
-            every week's assignment starts there (e.g.{" "}
-            <strong>Worship Leader → 6</strong>).
+            {tr("Check a position to put it on mics; give it a default mic number and every week's assignment starts there (e.g.")}{" "}
+            <strong>{tr("Worship Leader → 6")}</strong>).
           </p>
           <label className="mic-count-field">
-            Number of mics
+            {tr("Number of mics")}
             <input
               className="input"
               type="number"
@@ -604,7 +604,7 @@ function MicsPanel() {
             />
           </label>
           {positions.length === 0 ? (
-            <p className="muted">Positions appear here once a plan is loaded.</p>
+            <p className="muted">{tr("Positions appear here once a plan is loaded.")}</p>
           ) : (
             <div className="mic-list">
               {positions.map((pos) => {
@@ -666,10 +666,10 @@ function MicDeskMapEditor({ desk }: { desk: AvantisSnapshot }) {
     const plan = weeklyNames();
     if (plan.length === 0) return;
     const total = plan.reduce((n, p) => n + p.targets.length, 0);
-    const summary = plan.map((p) => `Mic ${p.mic} → ${p.label}`).join(" · ");
+    const summary = plan.map((p) => tr`Mic ${p.mic} → ${p.label}`).join(" · ");
     if (
       !(await askConfirm(
-        `Rename ${total} channels on the Avantis for this week?\n${summary}`,
+        tr`Rename ${total} channels on the Avantis for this week?\n${summary}`,
       ))
     )
       return;
@@ -689,49 +689,46 @@ function MicDeskMapEditor({ desk }: { desk: AvantisSnapshot }) {
   return (
     <>
       <div className="card-head" style={{ marginTop: 14, marginBottom: 0 }}>
-        <h3>Desk channels</h3>
+        <h3>{tr("Desk channels")}</h3>
         <button
           className="btn small primary"
           disabled={pushing || weeklyNames().length === 0 || !deskControlSupported(desk.model)}
-          title={deskControlSupported(desk.model) ? "Rename each mic's desk channels (primary + mirror) to this week's vocalist" : "ProDeck can only watch a Yamaha desk for now, so it can't rename channels on it."}
+          title={deskControlSupported(desk.model) ? tr("Rename each mic's desk channels (primary + mirror) to this week's vocalist") : tr("ProDeck can only watch a Yamaha desk for now, so it can't rename channels on it.")}
           onClick={pushNames}
         >
-          {pushing ? "Renaming…" : "Push names to desk"}
+          {pushing ? tr("Renaming…") : tr("Push names to desk")}
         </button>
       </div>
       <p className="muted small">
-        Which Avantis channels each mic lands on — the primary drives the
-        muted-mic alerts; the mirror is the second, differently-processed
-        channel. <strong>Push names</strong> stamps this week's vocalists onto
-        both.
+        {tr("Which Avantis channels each mic lands on — the primary drives the muted-mic alerts; the mirror is the second, differently-processed channel. ")}<strong>{tr("Push names")}</strong>{tr(" stamps this week's vocalists onto both.")}
       </p>
       {micsInUse.map((mic) => (
         <div key={mic} className="field-row" style={{ alignItems: "center", padding: "3px 0" }}>
-          <span style={{ width: 52, fontWeight: 600 }}>Mic {mic}</span>
+          <span style={{ width: 52, fontWeight: 600 }}>{tr("Mic ")}{mic}</span>
           <select
             className="input"
-            title="Primary channel (alerts + rename)"
+            title={tr("Primary channel (alerts + rename)")}
             value={pco.micDeskMap[mic] ?? ""}
             onChange={(e) => pco.setMicDeskChannel(mic, e.target.value || null)}
           >
-            <option value="">primary…</option>
+            <option value="">{tr("primary…")}</option>
             {deskInputs.map((d) => (
               <option key={d.id} value={d.id}>
-                In {d.idx}
+                {tr("In ")}{d.idx}
                 {d.name ? ` — ${d.name}` : ""}
               </option>
             ))}
           </select>
           <select
             className="input"
-            title="Mirror channel (rename only)"
+            title={tr("Mirror channel (rename only)")}
             value={pco.micDeskMap2[mic] ?? ""}
             onChange={(e) => pco.setMicDeskChannel2(mic, e.target.value || null)}
           >
-            <option value="">mirror…</option>
+            <option value="">{tr("mirror…")}</option>
             {deskInputs.map((d) => (
               <option key={d.id} value={d.id}>
-                In {d.idx}
+                {tr("In ")}{d.idx}
                 {d.name ? ` — ${d.name}` : ""}
               </option>
             ))}
@@ -773,14 +770,11 @@ function SetupPanel() {
       <ProSetlistSwap />
 
       <div className="card-head" style={{ marginBottom: 0 }}>
-        <h3>Call times</h3>
+        <h3>{tr("Call times")}</h3>
         {rows.length > 0 && <span className="count">{rows.length}</span>}
       </div>
       <p className="muted small">
-        When each position should arrive, shown on their phones and on the
-        People tab. Positions without a time here fall back to their Planning
-        Center schedule, then the service start. "Camera" covers "Camera 1" and
-        "Camera 2".
+        {tr("When each position should arrive, shown on their phones and on the People tab. Positions without a time here fall back to their Planning Center schedule, then the service start. \"Camera\" covers \"Camera 1\" and \"Camera 2\".")}
       </p>
       {rows.map(([r, t]) => (
         <div key={r} className="field-row" style={{ alignItems: "center", padding: "4px 0" }}>
@@ -794,7 +788,7 @@ function SetupPanel() {
           />
           <button
             className="btn small ghost"
-            title="Remove this call time"
+            title={tr("Remove this call time")}
             onClick={() => pco.setCheckinTime(r, null)}
           >
             ×
@@ -805,7 +799,7 @@ function SetupPanel() {
         <input
           className="input"
           list="checkin-positions"
-          placeholder="Position (e.g. Camera)"
+          placeholder={tr("Position (e.g. Camera)")}
           value={role}
           onChange={(e) => setRole(e.target.value)}
         />
@@ -830,7 +824,7 @@ function SetupPanel() {
             setTime("");
           }}
         >
-          Add
+          {tr("Add")}
         </button>
       </div>
 
@@ -838,25 +832,19 @@ function SetupPanel() {
       <FileFiltersEditor />
 
       <div className="card-head" style={{ marginTop: 18, marginBottom: 0 }}>
-        <h3>Lead scenes by mic</h3>
+        <h3>{tr("Lead scenes by mic")}</h3>
         {Object.keys(pco.micSceneMap).length > 0 && (
           <span className="count">{Object.keys(pco.micSceneMap).length}</span>
         )}
       </div>
       <p className="muted small">
-        Which Avantis scene puts each MIC in the lead-vocal bus (your "Lead:
-        Mic N" scenes). With <strong>Desk scenes</strong> on (transport bar),
-        the booth resolves each song's leader to this week's mic assignment
-        and recalls that mic's scene automatically — set this up once; the
-        weekly vocalist rotation rides on the mic assignments. Save each
-        softkey's routing as a scene with recall-safes so it only touches the
-        vocal bus.
+        {tr("Which Avantis scene puts each MIC in the lead-vocal bus (your \"Lead: Mic N\" scenes). With ")}<strong>{tr("Desk scenes")}</strong>{tr(" on (transport bar), the booth resolves each song's leader to this week's mic assignment and recalls that mic's scene automatically — set this up once; the weekly vocalist rotation rides on the mic assignments. Save each softkey's routing as a scene with recall-safes so it only touches the vocal bus.")}
       </p>
       {Object.entries(pco.micSceneMap)
         .sort((a, b) => parseInt(a[0]) - parseInt(b[0]))
         .map(([mic, sc]) => (
           <div key={mic} className="field-row" style={{ alignItems: "center", padding: "4px 0" }}>
-            <span style={{ flex: 1, fontWeight: 600 }}>Mic {mic}</span>
+            <span style={{ flex: 1, fontWeight: 600 }}>{tr("Mic ")}{mic}</span>
             <input
               className="input"
               type="number"
@@ -868,7 +856,7 @@ function SetupPanel() {
             />
             <button
               className="btn small ghost"
-              title="Remove this mic's lead scene"
+              title={tr("Remove this mic's lead scene")}
               onClick={() => pco.setMicScene(mic, null)}
             >
               ×
@@ -881,7 +869,7 @@ function SetupPanel() {
           list="lead-mic-nums"
           type="number"
           min={1}
-          placeholder="Mic #"
+          placeholder={tr("Mic #")}
           style={{ width: 100 }}
           value={micNum}
           onChange={(e) => setMicNum(e.target.value)}
@@ -896,7 +884,7 @@ function SetupPanel() {
           type="number"
           min={1}
           max={500}
-          placeholder="Scene"
+          placeholder={tr("Scene")}
           style={{ width: 100 }}
           value={scene}
           onChange={(e) => setScene(e.target.value)}
@@ -910,7 +898,7 @@ function SetupPanel() {
             setScene("");
           }}
         >
-          Add
+          {tr("Add")}
         </button>
       </div>
     </>
@@ -925,7 +913,7 @@ function SetupPanel() {
 function fileToBase64(f: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
-    r.onerror = () => reject(new Error("could not read that file"));
+    r.onerror = () => reject(new Error(tr("could not read that file")));
     r.onload = () => {
       const s = String(r.result);
       resolve(s.slice(s.indexOf(",") + 1)); // strip the data: prefix
@@ -980,15 +968,13 @@ function PositionGuidesEditor() {
   return (
     <>
       <div className="card-head" style={{ marginTop: 18, marginBottom: 0 }}>
-        <h3>Position guides</h3>
+        <h3>{tr("Position guides")}</h3>
         {Object.keys(pco.positionGuides).length > 0 && (
           <span className="count">{Object.keys(pco.positionGuides).length}</span>
         )}
       </div>
       <p className="muted small">
-        Job description &amp; expectations per position, shown on the phone of
-        whoever is scheduled to it each week. "Camera" covers "Camera 1" and
-        "Camera 2".
+        {tr("Job description & expectations per position, shown on the phone of whoever is scheduled to it each week. \"Camera\" covers \"Camera 1\" and \"Camera 2\".")}
       </p>
       {fileErr && <p className="err small">{fileErr}</p>}
       {positions.map((pos) => {
@@ -998,7 +984,7 @@ function PositionGuidesEditor() {
           <div key={pos}>
             <div className="field-row" style={{ alignItems: "center", padding: "3px 0" }}>
               <span style={{ flex: 1, fontWeight: 600 }}>{pos}</span>
-              <span className="muted small">{has ? `${pco.positionGuides[pos].length} chars` : "no guide"}</span>
+              <span className="muted small">{has ? tr`${pco.positionGuides[pos].length} chars` : tr("no guide")}</span>
               <button
                 className="btn small ghost"
                 onClick={() => {
@@ -1009,7 +995,7 @@ function PositionGuidesEditor() {
                   }
                 }}
               >
-                {open ? "Close" : has ? "Edit" : "Write…"}
+                {open ? tr("Close") : has ? tr("Edit") : tr("Write…")}
               </button>
             </div>
             {/* Files sit with the position, not inside the guide editor: they
@@ -1026,7 +1012,7 @@ function PositionGuidesEditor() {
                     <span className="muted small">{prettySize(f.size)}</span>
                     <button
                       className="btn small ghost"
-                      title="Remove this file"
+                      title={tr("Remove this file")}
                       onClick={() => {
                         posfileRemove(f.id)
                           .then(() => posfileList().then(setFiles))
@@ -1038,7 +1024,7 @@ function PositionGuidesEditor() {
                   </span>
                 ))}
               <label className="btn small ghost pos-file-add">
-                {busyPos === pos ? "Uploading…" : "+ Attach file"}
+                {busyPos === pos ? tr("Uploading…") : tr("+ Attach file")}
                 <input
                   type="file"
                   hidden
@@ -1050,26 +1036,26 @@ function PositionGuidesEditor() {
             {open && (
               <>
                 <p className="muted small">
-                  Formatting: <code>#</code> heading · <code>-</code> bullet ·{" "}
-                  <code>1.</code> numbered · <code>**bold**</code> · <code>*italic*</code> ·{" "}
-                  <code>---</code> divider. Plain text works fine on its own.
+                  {tr("Formatting: ")}<code>#</code>{tr(" heading · ")}<code>-</code>{tr(" bullet ·")}{" "}
+                  <code>1.</code>{tr(" numbered · ")}<code>{tr("**bold**")}</code> · <code>{tr("*italic*")}</code> ·{" "}
+                  <code>---</code>{tr(" divider. Plain text works fine on its own.")}
                 </p>
                 <div className="guide-split">
                   <textarea
                     className="input"
                     rows={14}
-                    placeholder={`What does ${pos} do? Arrival expectations, responsibilities, who to ask for help…`}
+                    placeholder={tr`What does ${pos} do? Arrival expectations, responsibilities, who to ask for help…`}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                   />
                   {/* Live preview, styled exactly like the phone renders it —
                       the whole point of formatting is seeing what they'll see. */}
                   <div className="guide-preview">
-                    <span className="mono muted small">Preview</span>
+                    <span className="mono muted small">{tr("Preview")}</span>
                     {draft.trim() ? (
                       <Markdown text={draft} />
                     ) : (
-                      <p className="muted small">Nothing yet.</p>
+                      <p className="muted small">{tr("Nothing yet.")}</p>
                     )}
                   </div>
                 </div>
@@ -1081,7 +1067,7 @@ function PositionGuidesEditor() {
                       setEditing(null);
                     }}
                   >
-                    Save guide
+                    {tr("Save guide")}
                   </button>
                   {has && (
                     <button
@@ -1091,7 +1077,7 @@ function PositionGuidesEditor() {
                         setEditing(null);
                       }}
                     >
-                      Delete
+                      {tr("Delete")}
                     </button>
                   )}
                 </div>
@@ -1103,7 +1089,7 @@ function PositionGuidesEditor() {
       <div className="field-row" style={{ marginTop: 8 }}>
         <input
           className="input"
-          placeholder="Add a position not on this week's plan…"
+          placeholder={tr("Add a position not on this week's plan…")}
           value={newPos}
           onChange={(e) => setNewPos(e.target.value)}
         />
@@ -1117,7 +1103,7 @@ function PositionGuidesEditor() {
             setNewPos("");
           }}
         >
-          Add
+          {tr("Add")}
         </button>
       </div>
     </>
@@ -1142,16 +1128,13 @@ function FileFiltersEditor() {
   return (
     <>
       <div className="card-head" style={{ marginTop: 18, marginBottom: 0 }}>
-        <h3>Files by position</h3>
+        <h3>{tr("Files by position")}</h3>
         {Object.keys(pco.fileFilters).length > 0 && (
           <span className="count">{Object.keys(pco.fileFilters).length}</span>
         )}
       </div>
       <p className="muted small">
-        Which song files show on each band position's phone (matched against
-        the filename — e.g. Bass: <code>chord, bass, master</code>). Built-in
-        defaults cover Vocals, Bass, Keys, Drums, and Guitars; add a row to
-        override one. Everyone can still expand "all files" per song.
+        {tr("Which song files show on each band position's phone (matched against the filename — e.g. Bass: ")}<code>{tr("chord, bass, master")}</code>{tr("). Built-in defaults cover Vocals, Bass, Keys, Drums, and Guitars; add a row to override one. Everyone can still expand \"all files\" per song.")}
       </p>
       {Object.entries(pco.fileFilters)
         .sort((a, b) => a[0].localeCompare(b[0]))
@@ -1173,7 +1156,7 @@ function FileFiltersEditor() {
             />
             <button
               className="btn small ghost"
-              title="Remove override (fall back to the built-in default)"
+              title={tr("Remove override (fall back to the built-in default)")}
               onClick={() => pco.setFileFilter(p, null)}
             >
               ×
@@ -1184,7 +1167,7 @@ function FileFiltersEditor() {
         <input
           className="input"
           list="filefilter-positions"
-          placeholder="Position (e.g. Bass)"
+          placeholder={tr("Position (e.g. Bass)")}
           style={{ maxWidth: 180 }}
           value={pos}
           onChange={(e) => setPos(e.target.value)}
@@ -1196,7 +1179,7 @@ function FileFiltersEditor() {
         </datalist>
         <input
           className="input"
-          placeholder="keywords, comma separated (chord, bass, master)"
+          placeholder={tr("keywords, comma separated (chord, bass, master)")}
           value={words}
           onChange={(e) => setWords(e.target.value)}
         />
@@ -1215,7 +1198,7 @@ function FileFiltersEditor() {
             setWords("");
           }}
         >
-          Add
+          {tr("Add")}
         </button>
       </div>
     </>
@@ -1228,7 +1211,7 @@ function AutoSceneLine() {
   if (!st) return null;
   return (
     <p className={`small ${st.ok ? "muted" : ""}`} style={{ margin: "4px 0 8px", color: st.ok ? undefined : "var(--warn)" }}>
-      Desk scene · {st.song}: {st.text} · {new Date(st.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+      {tr("Desk scene · ")}{st.song}: {st.text} · {new Date(st.at).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
     </p>
   );
 }

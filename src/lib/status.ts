@@ -1,5 +1,6 @@
 import type { PpStatus } from "../store";
 import type { Json } from "./tauri";
+import { tr } from "./i18n";
 
 export interface SlideRef {
   uuid: string | null;
@@ -60,12 +61,12 @@ export interface LayerState {
 }
 
 const LAYER_LABELS: Record<string, string> = {
-  video_input: "Video Input",
-  media: "Media",
-  slide: "Slide",
-  announcements: "Announcements",
+  video_input: tr("Video Input"),
+  media: tr("Media"),
+  slide: tr("Slide"),
+  announcements: tr("Announcements"),
   props: "Props",
-  messages: "Messages",
+  messages: tr("Messages"),
   audio: "Audio",
 };
 

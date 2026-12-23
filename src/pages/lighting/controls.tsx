@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Look, Trigger } from "../../lib/lighting/show";
+import { tr } from "../../lib/i18n";
 
 /** The look's colours as a strip, for its tile. */
 export function lookPreview(l: Look): string {
@@ -17,10 +18,10 @@ export function lookPreview(l: Look): string {
 }
 
 export function triggerText(t: Trigger, fade: number) {
-  if (t.kind === "pco") return `Plan: ${t.title}`;
-  if (t.kind === "pro") return `Pro: ${t.presentation}, slide ${t.slide + 1}`;
-  if (t.kind === "group") return t.song ? `${t.song}: every ${t.name}` : `Every ${t.name}`;
-  return `Fade ${fade}s`;
+  if (t.kind === "pco") return tr`Plan: ${t.title}`;
+  if (t.kind === "pro") return tr`Pro: ${t.presentation}, slide ${t.slide + 1}`;
+  if (t.kind === "group") return t.song ? tr`${t.song}: every ${t.name}` : tr`Every ${t.name}`;
+  return tr`Fade ${fade}s`;
 }
 
 export function HoldButton({ label, active, activeLabel, onDone }: { label: string; active: boolean; activeLabel: string; onDone: () => void }) {
@@ -53,7 +54,7 @@ export function HoldButton({ label, active, activeLabel, onDone }: { label: stri
       onContextMenu={(e) => e.preventDefault()}
     >
       <span className="lx-hold-fill" style={{ width: `${p}%` }} />
-      <span className="lx-hold-label">{active ? activeLabel : p > 0 ? "Keep holding" : label}</span>
+      <span className="lx-hold-label">{active ? activeLabel : p > 0 ? tr("Keep holding") : label}</span>
     </button>
   );
 }

@@ -7,27 +7,28 @@ import { kindOf, modeOf, useLighting } from "../../lightingStore";
 import { switchesOnly } from "../../lib/lighting/haze";
 import { usePco } from "../../pcoStore";
 import { DAY_SHORT, describeService, describeWhen, isStretch, nextStart, serviceOfDay, type ScheduleItem, type ScheduleWhat, type ScheduleWhen, type WeeklyService } from "../../lib/lighting/schedule";
+import { locale, tr } from "../../lib/i18n";
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_NAMES = [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")];
 import type { Show } from "../../lib/lighting/show";
 import { askConfirm } from "../../lib/dialogs";
 
 /** "House lights at 60%", "Hazer", "Play Walk-in", "All lights off". */
 export function describeWhat(w: ScheduleWhat, show: Show): string {
-  if (w.kind === "haze") return "Hazer";
-  if (w.kind === "off") return "All lights off";
-  if (w.kind === "look") return `Play ${show.looks.find((l) => l.id === w.lookId)?.name ?? "a look that's been deleted"}`;
+  if (w.kind === "haze") return tr("Hazer");
+  if (w.kind === "off") return tr("All lights off");
+  if (w.kind === "look") return tr`Play ${show.looks.find((l) => l.id === w.lookId)?.name ?? tr("a look that's been deleted")}`;
   const [kind, id] = w.target.split(":");
-  const name = (kind === "area" ? show.areas : show.groups).find((x) => x.id === id)?.name ?? "Lights that are gone";
-  return `${name} at ${Math.round(w.level * 100)}%`;
+  const name = (kind === "area" ? show.areas : show.groups).find((x) => x.id === id)?.name ?? tr("Lights that are gone");
+  return tr`${name} at ${Math.round(w.level * 100)}%`;
 }
 
 export function whenNext(at: number): string {
   const d = new Date(at);
   const today = new Date();
   const sameDay = d.toDateString() === today.toDateString();
-  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return sameDay ? `today ${time}` : `${d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} ${time}`;
+  const time = d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+  return sameDay ? tr`today ${time}` : `${d.toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" })} ${time}`;
 }
 
 function blank(show: Show): ScheduleItem {
@@ -49,7 +50,7 @@ export function SchedulePanel() {
   const services = L.services;
   const now = Date.now();
   const save = (item: ScheduleItem) => {
-    L.updateShow((s) => ({ ...s, schedule: s.schedule.some((x) => x.id === item.id) ? s.schedule.map((x) => (x.id === item.id ? item : x)) : [...s.schedule, item] }), "changing the schedule", ["schedule"]);
+    L.updateShow((s) => ({ ...s, schedule: s.schedule.some((x) => x.id === item.id) ? s.schedule.map((x) => (x.id === item.id ? item : x)) : [...s.schedule, item] }), tr("changing the schedule"), ["schedule"]);
     setEditing(null);
   };
   const running = new Set(L.scheduleNow.running.map((r) => r.item.id));
@@ -59,7 +60,7 @@ export function SchedulePanel() {
     <ServiceTimes />
     <section className="lx-panel">
       <div className="lx-row">
-        <span className="lx-cap">Schedule</span>
+        <span className="lx-cap">{tr("Schedule")}</span>
         {!editing && (
           <button
             className="lx-link"
@@ -68,33 +69,33 @@ export function SchedulePanel() {
               setIsNew(true);
             }}
           >
-            Add
+            {tr("Add")}
           </button>
         )}
       </div>
-      {show.schedule.length === 0 && !editing && <span className="lx-muted">House lights before church, the hazer around each service, everything off at night. Add one and ProDeck runs it on this computer, whichever page is open.</span>}
+      {show.schedule.length === 0 && !editing && <span className="lx-muted">{tr("House lights before church, the hazer around each service, everything off at night. Add one and ProDeck runs it on this computer, whichever page is open.")}</span>}
       {show.schedule.map((item) =>
         editing?.id === item.id ? (
           <ScheduleEditor key={item.id} item={editing} onChange={setEditing} onSave={save} onCancel={() => setEditing(null)} isNew={false} />
         ) : (
           <div key={item.id} className={`lx-sched${item.on ? "" : " off"}`}>
-            <button className="lx-sched-main" onClick={() => (setEditing(item), setIsNew(false))} aria-label={`Change ${describeWhat(item.what, show)}`}>
+            <button className="lx-sched-main" onClick={() => (setEditing(item), setIsNew(false))} aria-label={tr`Change ${describeWhat(item.what, show)}`}>
               <span className="lx-strong">
                 {describeWhat(item.what, show)}
-                {running.has(item.id) && <span className="lx-sched-now">On now</span>}
+                {running.has(item.id) && <span className="lx-sched-now">{tr("On now")}</span>}
               </span>
               <span className="lx-muted">{describeWhen(item)}</span>
               {item.on && (() => {
                 const n = nextStart(item, services, now);
-                return <span className="lx-muted">{n ? `Next ${whenNext(n)}` : item.when.kind === "service" ? "No services coming up. Add your service times above." : "Not coming up again"}</span>;
+                return <span className="lx-muted">{n ? tr`Next ${whenNext(n)}` : item.when.kind === "service" ? tr("No services coming up. Add your service times above.") : tr("Not coming up again")}</span>;
               })()}
             </button>
             <button
               role="switch"
               aria-checked={item.on}
-              aria-label={`${describeWhat(item.what, show)} on the schedule`}
+              aria-label={tr`${describeWhat(item.what, show)} on the schedule`}
               className={`lx-switch small${item.on ? " on" : ""}`}
-              onClick={() => L.updateShow((s) => ({ ...s, schedule: s.schedule.map((x) => (x.id === item.id ? { ...x, on: !x.on } : x)) }), "switching a schedule entry", ["schedule"])}
+              onClick={() => L.updateShow((s) => ({ ...s, schedule: s.schedule.map((x) => (x.id === item.id ? { ...x, on: !x.on } : x)) }), tr("switching a schedule entry"), ["schedule"])}
             >
               <span />
             </button>
@@ -106,26 +107,26 @@ export function SchedulePanel() {
         <button
           className="lx-link danger"
           onClick={async () => {
-            if (await askConfirm(`Take "${describeWhat(editing.what, show)}" off the schedule?`, "Remove")) {
-              L.updateShow((s) => ({ ...s, schedule: s.schedule.filter((x) => x.id !== editing.id) }), "deleting a schedule entry", ["schedule"]);
+            if (await askConfirm(tr`Take "${describeWhat(editing.what, show)}" off the schedule?`, tr("Remove"))) {
+              L.updateShow((s) => ({ ...s, schedule: s.schedule.filter((x) => x.id !== editing.id) }), tr("deleting a schedule entry"), ["schedule"]);
               setEditing(null);
             }
           }}
         >
-          Remove from the schedule
+          {tr("Remove from the schedule")}
         </button>
       )}
       <div className="lx-row">
-        <label htmlFor="lx-hl">Hazer output</label>
+        <label htmlFor="lx-hl">{tr("Hazer output")}</label>
         <input id="lx-hl" type="range" min={5} max={100} value={Math.round(show.haze.level * 100)} onChange={(e) => L.updateShow((s) => ({ ...s, haze: { ...s.haze, level: Number(e.target.value) / 100 } }))} />
       </div>
       {(() => {
         const chans = show.fixtures
           .filter((f) => kindOf(f) === "haze")
           .flatMap((f) => modeOf(f)?.channels.filter((c) => c.attr === "haze") ?? []);
-        return chans.length > 0 && chans.every(switchesOnly) ? <span className="lx-muted">Your hazer only switches fully on or off, so it always runs at full when it's on.</span> : null;
+        return chans.length > 0 && chans.every(switchesOnly) ? <span className="lx-muted">{tr("Your hazer only switches fully on or off, so it always runs at full when it's on.")}</span> : null;
       })()}
-      <span className="lx-muted">Turned on by hand, the hazer goes off by itself after 45 minutes. Turned off by hand, it stays off until its next scheduled time.</span>
+      <span className="lx-muted">{tr("Turned on by hand, the hazer goes off by itself after 45 minutes. Turned off by hand, it stays off until its next scheduled time.")}</span>
     </section>
     </>
   );
@@ -144,30 +145,30 @@ function ServiceTimes() {
   return (
     <section className="lx-panel">
       <div className="lx-row">
-        <span className="lx-cap">Service times</span>
+        <span className="lx-cap">{tr("Service times")}</span>
         {!adding && (
           <button className="lx-link" onClick={() => setAdding({ id: `svc${Date.now().toString(36)}`, days: [0], at: show.serviceTimes.length ? "11:00" : "09:00", minutes: 75 })}>
-            Add
+            {tr("Add")}
           </button>
         )}
       </div>
       <span className="lx-muted">
         {fromPlan.length
-          ? `From Planning Center for this plan: ${fromPlan.map((t) => new Date(t.ts).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })).join(", ")}. `
-          : "Planning Center has no service times for the plan that's loaded. "}
-        Add your usual times so the schedule works every week, plan or no plan.
+          ? tr`From Planning Center for this plan: ${fromPlan.map((t) => new Date(t.ts).toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" })).join(", ")}. `
+          : tr("Planning Center has no service times for the plan that's loaded. ")}
+        {tr("Add your usual times so the schedule works every week, plan or no plan.")}
       </span>
       {show.serviceTimes.map((w) => (
         <div key={w.id} className="lx-row">
           <span>{describeService(w)}</span>
-          <button className="lx-link danger" onClick={() => save(show.serviceTimes.filter((x) => x.id !== w.id), "removing a service time")}>
-            Remove
+          <button className="lx-link danger" onClick={() => save(show.serviceTimes.filter((x) => x.id !== w.id), tr("removing a service time"))}>
+            {tr("Remove")}
           </button>
         </div>
       ))}
       {adding && (
         <div className="lx-sched-edit">
-          <div className="lx-days" role="group" aria-label="Days">
+          <div className="lx-days" role="group" aria-label={tr("Days")}>
             {DAY_SHORT.map((d, i) => {
               const on = adding.days.includes(i);
               return (
@@ -179,35 +180,35 @@ function ServiceTimes() {
           </div>
           <div className="lx-sched-fields">
             <label>
-              <span className="lx-muted">Starts</span>
+              <span className="lx-muted">{tr("Starts")}</span>
               <input className="lx-input" type="time" value={adding.at} onChange={(e) => setAdding({ ...adding, at: e.target.value })} />
             </label>
             <label>
-              <span className="lx-muted">Runs</span>
+              <span className="lx-muted">{tr("Runs")}</span>
               <input className="lx-input tiny" type="number" min={10} max={300} value={adding.minutes} onChange={(e) => setAdding({ ...adding, minutes: Math.max(10, Math.min(300, Number(e.target.value) || 75)) })} />
-              <span className="lx-muted">minutes</span>
+              <span className="lx-muted">{tr("minutes")}</span>
             </label>
           </div>
           <div className="lx-row">
             <button className="lx-btn" onClick={() => setAdding(null)}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button
               className="lx-btn primary"
               disabled={!adding.days.length || !adding.at}
               onClick={() => {
-                save([...show.serviceTimes, adding], "adding a service time");
+                save([...show.serviceTimes, adding], tr("adding a service time"));
                 setAdding(null);
               }}
             >
-              Add service time
+              {tr("Add service time")}
             </button>
           </div>
         </div>
       )}
       {upcoming.length > 0 && (
         <span className="lx-muted">
-          Coming up: {upcoming.map((x) => whenNext(x.start)).join(", ")}
+          {tr("Coming up: ")}{upcoming.map((x) => whenNext(x.start)).join(", ")}
         </span>
       )}
     </section>
@@ -220,41 +221,41 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
   const stretch = isStretch(item.what);
   const setWhat = (what: ScheduleWhat) => onChange({ ...item, what });
   const setWhen = (when: ScheduleWhen) => onChange({ ...item, when });
-  const targets = [...show.areas.map((a) => ({ id: `area:${a.id}`, name: a.name })), ...show.groups.filter((g) => !show.areas.some((a) => a.name === g.name)).map((g) => ({ id: `group:${g.id}`, name: g.name }))];
+  const targets = [...show.areas.map((a) => ({ id: `area:${a.id}`, name: tr(a.name) })), ...show.groups.filter((g) => !show.areas.some((a) => a.name === g.name)).map((g) => ({ id: `group:${g.id}`, name: tr(g.name) }))];
   const w = item.when;
   // The most services any one day has, so Third shows when there are three.
   const perDay = Math.max(0, ...L.services.map((x) => serviceOfDay(L.services, x)));
   const problem =
     item.what.kind === "look" && !show.looks.some((l) => l.id === (item.what as { lookId: string }).lookId)
-      ? "Pick a look."
+      ? tr("Pick a look.")
       : item.what.kind === "level" && !targets.some((t) => t.id === (item.what as { target: string }).target)
-        ? "Pick which lights."
+        ? tr("Pick which lights.")
         : w.kind === "weekly" && !w.days.length
-          ? "Pick at least one day."
+          ? tr("Pick at least one day.")
           : stretch && (w.kind === "weekly" || w.kind === "once") && !w.to
-            ? "Say when it ends."
+            ? tr("Say when it ends.")
             : stretch && (w.kind === "weekly" || w.kind === "once") && w.to === w.from
-              ? "It ends when it starts. Change one of the times."
+              ? tr("It ends when it starts. Change one of the times.")
               : w.kind === "once" && !w.date
-                ? "Pick a date."
+                ? tr("Pick a date.")
                 : "";
 
   const kinds: { kind: ScheduleWhat["kind"]; name: string }[] = [
-    { kind: "level", name: "Lights at a level" },
-    { kind: "haze", name: "Hazer" },
-    { kind: "look", name: "Play a look" },
-    { kind: "off", name: "All lights off" },
+    { kind: "level", name: tr("Lights at a level") },
+    { kind: "haze", name: tr("Hazer") },
+    { kind: "look", name: tr("Play a look") },
+    { kind: "off", name: tr("All lights off") },
   ];
   const whens: { kind: ScheduleWhen["kind"]; name: string }[] = [
-    { kind: "weekly", name: "Every week" },
-    { kind: "service", name: "Around each service" },
-    { kind: "once", name: "One day" },
+    { kind: "weekly", name: tr("Every week") },
+    { kind: "service", name: tr("Around each service") },
+    { kind: "once", name: tr("One day") },
   ];
 
   return (
     <div className="lx-sched-edit">
-      <span className="lx-cap">What</span>
-      <div className="lx-seg small wrap" role="group" aria-label="What happens">
+      <span className="lx-cap">{tr("What")}</span>
+      <div className="lx-seg small wrap" role="group" aria-label={tr("What happens")}>
         {kinds.map((k) => (
           <button
             key={k.kind}
@@ -276,21 +277,21 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
       </div>
       {item.what.kind === "level" && (
         <div className="lx-sched-fields">
-          <select className="lx-select" aria-label="Which lights" value={item.what.target} onChange={(e) => setWhat({ ...(item.what as { kind: "level"; level: number }), kind: "level", target: e.target.value })}>
+          <select className="lx-select" aria-label={tr("Which lights")} value={item.what.target} onChange={(e) => setWhat({ ...(item.what as { kind: "level"; level: number }), kind: "level", target: e.target.value })}>
             {targets.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
           </select>
-          <input type="range" min={5} max={100} aria-label="How bright" value={Math.round(item.what.level * 100)} onChange={(e) => setWhat({ ...(item.what as { kind: "level"; target: string }), kind: "level", level: Number(e.target.value) / 100 })} />
+          <input type="range" min={5} max={100} aria-label={tr("How bright")} value={Math.round(item.what.level * 100)} onChange={(e) => setWhat({ ...(item.what as { kind: "level"; target: string }), kind: "level", level: Number(e.target.value) / 100 })} />
           <span className="lx-num">{Math.round(item.what.level * 100)}%</span>
         </div>
       )}
-      {item.what.kind === "level" && <span className="lx-muted">Holds them at least this bright while it runs. A look can make them brighter, not darker.</span>}
+      {item.what.kind === "level" && <span className="lx-muted">{tr("Holds them at least this bright while it runs. A look can make them brighter, not darker.")}</span>}
       {item.what.kind === "look" &&
         (show.looks.length ? (
-          <select className="lx-select" aria-label="Which look" value={item.what.lookId} onChange={(e) => setWhat({ kind: "look", lookId: e.target.value })}>
+          <select className="lx-select" aria-label={tr("Which look")} value={item.what.lookId} onChange={(e) => setWhat({ kind: "look", lookId: e.target.value })}>
             {show.looks.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
@@ -298,12 +299,12 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
             ))}
           </select>
         ) : (
-          <span className="lx-muted">Make a look in Build first.</span>
+          <span className="lx-muted">{tr("Make a look in Build first.")}</span>
         ))}
-      {item.what.kind === "haze" && <span className="lx-muted">The hazer runs for the whole stretch, at the output set below.</span>}
+      {item.what.kind === "haze" && <span className="lx-muted">{tr("The hazer runs for the whole stretch, at the output set below.")}</span>}
 
-      <span className="lx-cap">When</span>
-      <div className="lx-seg small wrap" role="group" aria-label="When it happens">
+      <span className="lx-cap">{tr("When")}</span>
+      <div className="lx-seg small wrap" role="group" aria-label={tr("When it happens")}>
         {whens.map((k) => (
           <button
             key={k.kind}
@@ -324,27 +325,27 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
         ))}
       </div>
       {w.kind === "weekly" && (
-        <div className="lx-days" role="group" aria-label="Days">
+        <div className="lx-days" role="group" aria-label={tr("Days")}>
           {DAY_SHORT.map((d, i) => {
             const on = w.days.includes(i);
             return (
-              <button key={i} className={on ? "on" : ""} aria-pressed={on} aria-label={["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][i]} onClick={() => setWhen({ ...w, days: on ? w.days.filter((x) => x !== i) : [...w.days, i].sort() })}>
+              <button key={i} className={on ? "on" : ""} aria-pressed={on} aria-label={[tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")][i]} onClick={() => setWhen({ ...w, days: on ? w.days.filter((x) => x !== i) : [...w.days, i].sort() })}>
                 {d}
               </button>
             );
           })}
         </div>
       )}
-      {w.kind === "once" && <input className="lx-input" type="date" aria-label="Date" value={w.date} onChange={(e) => setWhen({ ...w, date: e.target.value })} />}
+      {w.kind === "once" && <input className="lx-input" type="date" aria-label={tr("Date")} value={w.date} onChange={(e) => setWhen({ ...w, date: e.target.value })} />}
       {(w.kind === "weekly" || w.kind === "once") && (
         <div className="lx-sched-fields">
           <label>
-            <span className="lx-muted">{stretch ? "From" : "At"}</span>
+            <span className="lx-muted">{stretch ? tr("From", "time") : tr("At")}</span>
             <input className="lx-input" type="time" value={w.from} onChange={(e) => setWhen({ ...w, from: e.target.value })} />
           </label>
           {stretch && (
             <label>
-              <span className="lx-muted">To</span>
+              <span className="lx-muted">{tr("To", "time")}</span>
               <input className="lx-input" type="time" value={w.to ?? ""} onChange={(e) => setWhen({ ...w, to: e.target.value })} />
             </label>
           )}
@@ -353,23 +354,23 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
       {w.kind === "service" && (
         <div className="lx-sched-fields">
           <label>
-            <span className="lx-muted">Start</span>
+            <span className="lx-muted">{tr("Start", "time")}</span>
             <input className="lx-input tiny" type="number" min={0} max={240} value={w.before} onChange={(e) => setWhen({ ...w, before: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} />
-            <span className="lx-muted">minutes before it starts</span>
+            <span className="lx-muted">{tr("minutes before it starts")}</span>
           </label>
           {stretch && (
             <label>
-              <span className="lx-muted">until</span>
+              <span className="lx-muted">{tr("until")}</span>
               <input className="lx-input tiny" type="number" min={0} max={240} value={w.after ?? 0} onChange={(e) => setWhen({ ...w, after: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} />
-              <span className="lx-muted">minutes after it ends</span>
+              <span className="lx-muted">{tr("minutes after it ends")}</span>
             </label>
           )}
         </div>
       )}
       {w.kind === "service" && (
-        <div className="lx-seg small wrap" role="group" aria-label="Which services">
+        <div className="lx-seg small wrap" role="group" aria-label={tr("Which services")}>
           <button className={!w.which?.length ? "on" : ""} aria-pressed={!w.which?.length} onClick={() => setWhen({ ...w, which: undefined })}>
-            Every service
+            {tr("Every service")}
           </button>
           {[1, 2, 3].slice(0, Math.max(2, perDay)).map((n) => {
             const on = !!w.which?.includes(n);
@@ -383,25 +384,25 @@ function ScheduleEditor({ item, onChange, onSave, onCancel, isNew }: { item: Sch
                   setWhen({ ...w, which: next.length ? next : undefined });
                 }}
               >
-                {["First", "Second", "Third"][n - 1]}
+                {[tr("First"), tr("Second"), tr("Third")][n - 1]}
               </button>
             );
           })}
         </div>
       )}
-      {w.kind === "service" && <span className="lx-muted">Uses the service times above: Planning Center's and your own.{w.which?.length ? " First means the first service of that day." : ""}</span>}
+      {w.kind === "service" && <span className="lx-muted">{tr("Uses the service times above: Planning Center's and your own.")}{w.which?.length ? tr(" First means the first service of that day.") : ""}</span>}
       {!stretch && (
         <label className="lx-check">
-          <input type="checkbox" checked={!!item.skipIfBusy} onChange={(e) => onChange({ ...item, skipIfBusy: e.target.checked })} /> Skip it if someone has run the lights by hand in the last 15 minutes
+          <input type="checkbox" checked={!!item.skipIfBusy} onChange={(e) => onChange({ ...item, skipIfBusy: e.target.checked })} />{tr(" Skip it if someone has run the lights by hand in the last 15 minutes")}
         </label>
       )}
       {problem && <span className="lx-err">{problem}</span>}
       <div className="lx-row">
         <button className="lx-btn" onClick={onCancel}>
-          Cancel
+          {tr("Cancel")}
         </button>
         <button className="lx-btn primary" disabled={!!problem} onClick={() => onSave(stretch ? item : { ...item, when: "to" in item.when ? { ...item.when, to: undefined } : item.when.kind === "service" ? { ...item.when, after: undefined } : item.when })}>
-          {isNew ? "Add to the schedule" : "Save"}
+          {isNew ? tr("Add to the schedule") : tr("Save")}
         </button>
       </div>
     </div>

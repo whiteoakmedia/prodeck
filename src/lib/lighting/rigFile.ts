@@ -2,6 +2,7 @@
 // (.v3s) or a patch list (tab or comma separated text).
 
 import { parsePatchList, type PatchRow } from "./patchImport";
+import { tr } from "../i18n";
 
 /** For the file picker. */
 export const RIG_FILE_TYPES = ".v3s,.tsv,.txt,.csv,text/tab-separated-values,text/csv,text/plain";
@@ -24,13 +25,13 @@ export async function readRigFile(name: string, bytes: Uint8Array): Promise<RigF
   const rows = parsePatchList(new TextDecoder().decode(bytes));
   return {
     rows,
-    from: "the patch list",
-    problems: rows.length ? [] : ["That file has no rows ProDeck can read. It needs a header row naming Universe, Address, Model and Mode, then one light per row."],
+    from: tr("the patch list"),
+    problems: rows.length ? [] : [tr("That file has no rows ProDeck can read. It needs a header row naming Universe, Address, Model and Mode, then one light per row.")],
   };
 }
 
 async function readVista(bytes: Uint8Array): Promise<RigFile> {
   const { parseVistaShow, vistaPatchRows } = await import("./vista");
   const show = await parseVistaShow(bytes);
-  return { rows: vistaPatchRows(show), from: "the Vista show", problems: show.problems };
+  return { rows: vistaPatchRows(show), from: tr("the Vista show"), problems: show.problems };
 }

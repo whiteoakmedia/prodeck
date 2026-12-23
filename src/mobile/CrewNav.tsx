@@ -4,6 +4,7 @@
 // they take the whole screen.
 
 import type { ReactElement } from "react";
+import { tr } from "../lib/i18n";
 
 export type CrewTab = "home" | "chat" | "checklist" | "dashboards" | "director" | "more";
 
@@ -54,10 +55,10 @@ const ICONS: Record<CrewTab, ReactElement> = {
 const LABELS: Record<CrewTab, string> = {
   home: "Home",
   chat: "Chat",
-  checklist: "Checklist",
-  dashboards: "Dashboards",
+  checklist: tr("Checklist"),
+  dashboards: tr("Dashboards"),
   director: "Director",
-  more: "More",
+  more: tr("More"),
 };
 
 /** The five tabs. Director takes Dashboards' place for whoever has it

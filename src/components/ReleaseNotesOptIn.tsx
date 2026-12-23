@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { IS_WEB } from "../lib/tauri";
 import { getChoice, setChoice, subscribe, type OptInChoice } from "../lib/releaseNotes";
+import { tr } from "../lib/i18n";
 
 /**
  * "Get release notes by email". Optional, one line, asked once per computer.
@@ -17,7 +18,7 @@ export function ReleaseNotesOptIn({ compact = false }: { compact?: boolean }) {
   if (IS_WEB) return null;
   if (choice === "declined") return null;
   if (choice === "subscribed") {
-    return msg ? <p className="hint">✓ {msg}</p> : compact ? <p className="hint">✓ Release notes come to your inbox.</p> : null;
+    return msg ? <p className="hint">✓ {msg}</p> : compact ? <p className="hint">{tr("✓ Release notes come to your inbox.")}</p> : null;
   }
 
   const decide = (c: OptInChoice) => {
@@ -27,10 +28,9 @@ export function ReleaseNotesOptIn({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="release-optin">
-      {!compact && <strong>Get release notes by email</strong>}
+      {!compact && <strong>{tr("Get release notes by email")}</strong>}
       <span className="muted small">
-        {compact ? "Get release notes by email: " : ""}About once a month, only when there's something worth telling you. Your
-        address goes to White Oak Media for these emails and nothing else; ask to be removed any time.
+        {compact ? tr("Get release notes by email: ") : ""}{tr("About once a month, only when there's something worth telling you. Your address goes to White Oak Media for these emails and nothing else; ask to be removed any time.")}
       </span>
       <form
         className="release-optin-row"
@@ -52,16 +52,16 @@ export function ReleaseNotesOptIn({ compact = false }: { compact?: boolean }) {
         <input
           className="input"
           type="email"
-          placeholder="you@yourchurch.org"
+          placeholder={tr("you@yourchurch.org")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          aria-label="Email for release notes"
+          aria-label={tr("Email for release notes")}
         />
         <button className="btn small primary" type="submit" disabled={busy || !email.trim()}>
-          {busy ? "Sending…" : "Send me updates"}
+          {busy ? tr("Sending…") : tr("Send me updates")}
         </button>
         <button className="btn small ghost" type="button" onClick={() => decide("declined")}>
-          No thanks
+          {tr("No thanks")}
         </button>
       </form>
       {err && <span className="release-optin-err">{err}</span>}

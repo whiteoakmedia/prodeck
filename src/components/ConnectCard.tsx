@@ -9,6 +9,7 @@ import {
   type LocalNetworkReport,
 } from "../lib/tauri";
 import { Icon } from "./Icon";
+import { tr } from "../lib/i18n";
 
 export function ConnectCard() {
   const { connected, host: connectedHost, connect, disconnect, connectError, settings, ppConnecting } =
@@ -85,11 +86,11 @@ export function ConnectCard() {
       <div className="card connect-card">
         <div className="card-head">
           <h3>ProPresenter</h3>
-          <span className="chip online">Connected</span>
+          <span className="chip online">{tr("Connected")}</span>
         </div>
         <p className="muted">{connectedHost}</p>
         <button className="btn ghost" onClick={() => disconnect()}>
-          Disconnect
+          {tr("Disconnect")}
         </button>
       </div>
     );
@@ -102,12 +103,10 @@ export function ConnectCard() {
       <div className="card connect-card">
         <div className="card-head">
           <h3>ProPresenter</h3>
-          <span className="chip">Not connected</span>
+          <span className="chip">{tr("Not connected")}</span>
         </div>
         <p className="muted">
-          ProPresenter connects from the Mac running ProDeck, not from a
-          browser — this view is along for the ride. Once that Mac connects, the
-          live widgets here light up on their own.
+          {tr("ProPresenter connects from the Mac running ProDeck, not from a browser — this view is along for the ride. Once that Mac connects, the live widgets here light up on their own.")}
         </p>
       </div>
     );
@@ -122,15 +121,14 @@ export function ConnectCard() {
       <div className="card connect-card">
         <div className="card-head">
           <h3>ProPresenter</h3>
-          <span className="chip">Connecting…</span>
+          <span className="chip">{tr("Connecting…")}</span>
         </div>
         <p className="muted">
-          Reaching {settings?.pp_host || "ProPresenter"} — this usually takes a
-          few seconds after ProDeck starts.
+          {tr("Reaching ")}{settings?.pp_host || "ProPresenter"}{tr(" — this usually takes a few seconds after ProDeck starts.")}
         </p>
         <button className="btn ghost small" onClick={scan} disabled={scanning}>
           <Icon name="search" size={13} />
-          {scanning ? "Looking…" : "Find it on the network instead"}
+          {scanning ? tr("Looking…") : tr("Find it on the network instead")}
         </button>
       </div>
     );
@@ -139,19 +137,17 @@ export function ConnectCard() {
   return (
     <div className="card connect-card">
       <div className="card-head">
-        <h3>Connect to ProPresenter</h3>
+        <h3>{tr("Connect to ProPresenter")}</h3>
       </div>
 
       {/* Finding it is the happy path; typing an IP is the fallback. */}
       <button className="btn primary" onClick={scan} disabled={scanning}>
         <Icon name="search" size={14} />
-        {scanning ? "Looking for ProPresenter…" : "Find ProPresenter on this network"}
+        {scanning ? tr("Looking for ProPresenter…") : tr("Find ProPresenter on this network")}
       </button>
       {scanned && !scanning && found.length === 0 && (
         <p className="muted small">
-          Nothing found. Make sure ProPresenter is open and its network API is
-          on (Preferences → Network → Enable Network), then try again — or
-          enter the address by hand below.
+          {tr("Nothing found. Make sure ProPresenter is open and its network API is on (Preferences → Network → Enable Network), then try again — or enter the address by hand below.")}
         </p>
       )}
 
@@ -181,7 +177,7 @@ export function ConnectCard() {
               <span className="dot online" />
               <span className="d-name">{s.name}</span>
               <span className={`d-kind ${s.kind}`}>
-                {s.kind === "propresenter" ? "API" : "Stage"}
+                {s.kind === "propresenter" ? "API" : tr("Stage")}
               </span>
               <span className="d-meta">{bestHost(s) + ":" + s.port}</span>
             </button>
@@ -194,7 +190,7 @@ export function ConnectCard() {
         style={{ marginTop: 10 }}
         onClick={() => setAdvanced((v) => !v)}
       >
-        {advanced ? "▾" : "▸"} Enter address manually
+        {advanced ? "▾" : "▸"}{tr(" Enter address manually")}
       </button>
       {advanced && (
         <>
@@ -203,22 +199,21 @@ export function ConnectCard() {
               className="input"
               value={host}
               onChange={(e) => setHost(e.target.value)}
-              placeholder="Host / IP"
+              placeholder={tr("Host / IP")}
             />
             <input
               className="input port"
               type="number"
               value={port}
               onChange={(e) => setPort(parseInt(e.target.value) || 0)}
-              placeholder="Port"
+              placeholder={tr("Port")}
             />
           </div>
           <button className="btn" onClick={doConnect} disabled={busy}>
-            {busy ? "Connecting…" : "Connect"}
+            {busy ? tr("Connecting…") : tr("Connect")}
           </button>
           <p className="hint">
-            The address is on the ProPresenter Mac under Preferences → Network
-            (default port 1025).
+            {tr("The address is on the ProPresenter Mac under Preferences → Network (default port 1025).")}
           </p>
         </>
       )}
@@ -226,19 +221,15 @@ export function ConnectCard() {
           because "unreachable / firewalled" actively misdirects here. */}
       {lanReport?.likely_blocked ? (
         <div className="lan-blocked">
-          <strong>macOS is blocking ProDeck from your local network.</strong>
+          <strong>{tr("macOS is blocking ProDeck from your local network.")}</strong>
           <p>
-            Planning Center still works, so the machine is online — but nothing
-            in the building is reachable: {lanReport.lan.map((t) => t.label).join(", ")}.
-            That is a macOS privacy permission, not your network. It can switch
-            itself off when ProDeck updates.
+            {tr("Planning Center still works, so the machine is online — but nothing in the building is reachable: ")}{lanReport.lan.map((t) => t.label).join(", ")}{tr(". That is a macOS privacy permission, not your network. It can switch itself off when ProDeck updates.")}
           </p>
           <button className="btn primary" onClick={() => openLocalNetworkSettings()}>
-            Open Local Network settings
+            {tr("Open Local Network settings")}
           </button>
           <p className="hint">
-            Turn <strong>ProDeck</strong> on in that list. Everything reconnects on its own
-            within a few seconds — no restart needed.
+            {tr("Turn ")}<strong>ProDeck</strong>{tr(" on in that list. Everything reconnects on its own within a few seconds — no restart needed.")}
           </p>
         </div>
       ) : (

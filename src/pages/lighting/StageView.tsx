@@ -9,6 +9,7 @@ import { lookFromFrame } from "../../lib/lighting/dmx";
 import { ROW_Y, frontOf } from "../../lib/lighting/show";
 import { onFloor } from "./PlanView";
 import { dmxToAim, mountOf, stageBeamAngle } from "../../lib/lighting/aim";
+import { tr } from "../../lib/i18n";
 
 export function StageView({ mode, height = 500, children, frame: frameIn }: { mode: "run" | "pick"; height?: number; children?: React.ReactNode; /** Draw this instead of what's going out (Build's Preview only). */ frame?: number[] | null }) {
   const { show, snapshot, selected, setSelected, watchOutput, programmer } = useLighting();
@@ -28,14 +29,14 @@ export function StageView({ mode, height = 500, children, frame: frameIn }: { mo
   const floor = w > 0 ? `rgba(${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)}, ${Math.min(0.45, 0.05 + w / 80)})` : "transparent";
 
   return (
-    <div className={`lx-stage lx-stage-${mode}`} style={{ height }} role="group" aria-label="Stage">
+    <div className={`lx-stage lx-stage-${mode}`} style={{ height }} role="group" aria-label={tr("Stage")}>
       <div className="lx-haze" style={{ background: `radial-gradient(60% 55% at 50% 40%, ${ambient}, transparent 72%)` }} aria-hidden />
       <div className="lx-floor" aria-hidden />
       <div className="lx-floor-glow" style={{ background: `radial-gradient(55% 80% at 50% 0%, ${floor}, transparent 75%)` }} aria-hidden />
       {ROW_Y.slice(0, 2).map((y) => (
         <div key={y} className="lx-truss" style={{ top: `calc(${y * 100}% - 10px)` }} aria-hidden />
       ))}
-      {show.fixtures.length === 0 && <p className="lx-stage-empty">Import your patch list in Setup to see your stage here.</p>}
+      {show.fixtures.length === 0 && <p className="lx-stage-empty">{tr("Import your patch list in Setup to see your stage here.")}</p>}
 
       {looks.map(({ f, pos, look, kind, mover }) => {
         const on = look.level > 0.02;
@@ -72,8 +73,8 @@ export function StageView({ mode, height = 500, children, frame: frameIn }: { mo
             <button
               className={`lx-fx lx-k-${mover ? "mover" : kind}${sel ? " sel" : ""}${programmer[f.id] ? " inlook" : ""}`}
               aria-pressed={mode === "pick" ? sel : undefined}
-              aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ", off"}`}
-              title={`${f.name} · channel ${f.address}`}
+              aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : tr(", off")}`}
+              title={tr`${f.name} · channel ${f.address}`}
               tabIndex={mode === "run" ? -1 : 0}
               onClick={() => mode === "pick" && setSelected(sel ? selected.filter((s) => s !== f.id) : [...selected, f.id])}
               style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level) }}

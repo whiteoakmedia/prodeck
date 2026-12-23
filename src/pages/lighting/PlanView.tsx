@@ -10,6 +10,7 @@ import { inBox, poolOf, snap, stageFront, type Pos } from "../../lib/lighting/pl
 import { cellOffsets } from "../../lib/lighting/beams";
 import type { PersonKind, RoomThing } from "../../lib/lighting/show";
 import type { PatchedFixture } from "../../lib/lighting/types";
+import { tr } from "../../lib/i18n";
 
 type Drag =
   | { kind: "lights"; from: Pos; starts: Record<string, Pos>; moved: boolean }
@@ -254,7 +255,7 @@ export function PlanView({
         style={{ aspectRatio: String(room.aspect), backgroundSize: `2.5% ${2.5 * room.aspect}%` }}
         tabIndex={mode === "watch" ? -1 : 0}
         role="group"
-        aria-label={edit ? "Room plan. Drag lights and platforms; arrow keys nudge what's picked." : mode === "pick" ? "Room plan. Tap lights to pick them." : "Room plan"}
+        aria-label={edit ? tr("Room plan. Drag lights and platforms; arrow keys nudge what's picked.") : mode === "pick" ? tr("Room plan. Tap lights to pick them.") : tr("Room plan")}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -273,7 +274,7 @@ export function PlanView({
                 onPointerDown={(e) => downThing(e, t0)}
               >
                 <span className="lx-plat-name">{t.name}</span>
-                {edit && thingId === t.id && <span className="lx-plat-size" aria-label={`Resize ${t.name}`} onPointerDown={(e) => downThing(e, t0, true)} />}
+                {edit && thingId === t.id && <span className="lx-plat-size" aria-label={tr`Resize ${t.name}`} onPointerDown={(e) => downThing(e, t0, true)} />}
               </div>
             );
           })}
@@ -358,7 +359,7 @@ export function PlanView({
                 style={{ ["--glow" as string]: on ? look.color : "transparent", ["--lvl" as string]: String(look.level), ["--turn" as string]: `${-facing(f, look, mover)}deg` }}
                 aria-pressed={sel}
                 aria-label={`${f.name}${on ? `, ${Math.round(look.level * 100)}%` : ""}`}
-                title={`${f.name} · ${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`}
+                title={tr`${f.name} · ${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`}
                 tabIndex={-1}
                 onPointerDown={(e) => downLight(e, f)}
               >
@@ -369,9 +370,9 @@ export function PlanView({
                 <span
                   className="lx-turn-handle"
                   role="slider"
-                  aria-label={`Which way ${f.name} faces`}
+                  aria-label={tr`Which way ${f.name} faces`}
                   aria-valuenow={turnNow(f)}
-                  title="Drag round to turn it. Hold Option to turn freely."
+                  title={tr("Drag round to turn it. Hold Option to turn freely.")}
                   style={{ ["--turn" as string]: `${-turnNow(f)}deg` }}
                   onPointerDown={(e) => downTurn(e, f)}
                 />
@@ -382,9 +383,9 @@ export function PlanView({
         })}
 
         {boxRect && <div className="lx-lasso" style={{ left: `${boxRect.x * 100}%`, top: `${boxRect.y * 100}%`, width: `${boxRect.w * 100}%`, height: `${boxRect.h * 100}%` }} />}
-        {show.fixtures.length === 0 && <p className="lx-stage-empty">Import your patch list to lay out your lights.</p>}
+        {show.fixtures.length === 0 && <p className="lx-stage-empty">{tr("Import your patch list to lay out your lights.")}</p>}
         <span className="lx-plan-room" aria-hidden>
-          Seats
+          {tr("Seats")}
         </span>
       </div>
     </div>

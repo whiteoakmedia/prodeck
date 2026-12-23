@@ -22,6 +22,7 @@ import {
   type RoutingMap,
   type Transport,
 } from "./routing";
+import { tr } from "./i18n";
 
 export const COLUMNS: NodeKind[] = ["source", "door", "channel", "bus", "output", "destination"];
 
@@ -198,7 +199,7 @@ export function layoutGraph(map: RoutingMap, filter: GraphFilter): Graph {
       out.push({
         id: n.id,
         kind,
-        label: n.label || (n.kind === "channel" ? `Channel ${n.ref?.index ?? ""}` : n.id),
+        label: n.label || (n.kind === "channel" ? tr`Channel ${n.ref?.index ?? ""}` : n.id),
         x: pinned ? n.pos!.x : colX(kind),
         y: pinned ? n.pos!.y : y,
         pinned,

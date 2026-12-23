@@ -36,6 +36,7 @@ import { isFreshInstall, readSetupDone, writeSetupDone, ONBOARDING_EVENT } from 
 import { ConnectCard } from "./ConnectCard";
 import { Icon } from "./Icon";
 import { CONSOLES, OTHER_CONSOLE, consoleInfo, consoleLabel, isNrpnConsole, setupChoiceFromSettings, setupFields, type SetupChoice } from "../lib/consoles";
+import { tr, trn } from "../lib/i18n";
 
 /**
  * First-run onboarding — a full-screen, staged setup for a fresh install.
@@ -64,16 +65,16 @@ type Stage =
   | "done";
 
 const STAGES: { id: Stage; label: string }[] = [
-  { id: "welcome", label: "Welcome" },
-  { id: "tools", label: "What you have" },
+  { id: "welcome", label: tr("Welcome") },
+  { id: "tools", label: tr("What you have") },
   { id: "propresenter", label: "ProPresenter" },
   { id: "pco", label: "Planning Center" },
-  { id: "web", label: "Phones & kiosks" },
-  { id: "console", label: "Sound console" },
-  { id: "team", label: "Your team" },
-  { id: "taplink", label: "Lobby tap discs" },
-  { id: "dashboards", label: "Dashboards" },
-  { id: "done", label: "Done" },
+  { id: "web", label: tr("Phones & kiosks") },
+  { id: "console", label: tr("Sound console") },
+  { id: "team", label: tr("Your team") },
+  { id: "taplink", label: tr("Lobby tap discs") },
+  { id: "dashboards", label: tr("Dashboards") },
+  { id: "done", label: tr("Done") },
 ];
 const STAGE_KEY = "prodeck.setupStage";
 
@@ -88,12 +89,12 @@ function skipStage(st: Stage, have: Set<GearId> | null): boolean {
 // Optional connections the Done screen hands off to Settings, with the exact
 // card each one lives in.
 const ADDONS: { name: string; what: string; page: string; anchor: string }[] = [
-  { name: "Audio & SPL", what: "Pick the input ProDeck listens to; calibrate the meter.", page: "settings", anchor: "set-audio" },
-  { name: "Song-key MIDI", what: "Send the live key to Waves / plugin scenes.", page: "settings", anchor: "set-songkey" },
-  { name: "Live viewers", what: "Connect Google Analytics for a realtime count.", page: "settings", anchor: "set-ga4" },
-  { name: "TapLink discs", what: "Point NFC discs at links that follow the service.", page: "settings", anchor: "set-taplink" },
-  { name: "Your own domain", what: "Public URL, crew phones anywhere, booth-off fallback.", page: "settings", anchor: "set-web" },
-  { name: "Desk watchdog", what: "Page one person when the console's setup changes.", page: "settings", anchor: "set-avantis" },
+  { name: tr("Audio & SPL"), what: tr("Pick the input ProDeck listens to; calibrate the meter."), page: "settings", anchor: "set-audio" },
+  { name: tr("Song-key MIDI"), what: tr("Send the live key to Waves / plugin scenes."), page: "settings", anchor: "set-songkey" },
+  { name: tr("Live viewers"), what: tr("Connect Google Analytics for a realtime count."), page: "settings", anchor: "set-ga4" },
+  { name: tr("TapLink discs"), what: tr("Point NFC discs at links that follow the service."), page: "settings", anchor: "set-taplink" },
+  { name: tr("Your own domain"), what: tr("Public URL, crew phones anywhere, booth-off fallback."), page: "settings", anchor: "set-web" },
+  { name: tr("Desk watchdog"), what: tr("Page one person when the console's setup changes."), page: "settings", anchor: "set-avantis" },
 ];
 
 function readStage(): Stage {
@@ -250,7 +251,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
       try {
         const s = (await getSettings()) as Settings;
         if (!(s as any).web_enabled) {
-          setJoinMsg("Phones & kiosks is off — turn it on in the previous step and this QR appears.");
+          setJoinMsg(tr("Phones & kiosks is off — turn it on in the previous step and this QR appears."));
           setJoinUrl("");
           return;
         }
@@ -269,7 +270,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
         const png = await Q.toDataURL(url, { margin: 1, width: 260 });
         if (alive) setJoinQr(png);
       } catch (e) {
-        if (alive) setJoinMsg(`Couldn't prepare the join code (${String(e)}). You can always get it later from Settings → Browser Access.`);
+        if (alive) setJoinMsg(tr`Couldn't prepare the join code (${String(e)}). You can always get it later from Settings → Browser Access.`);
       }
     })();
     return () => {
@@ -413,11 +414,11 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
     try {
       await pcoTest();
       await pco.reconnect();
-      setPcoMsg("✓ Connected to Planning Center");
+      setPcoMsg(tr("✓ Connected to Planning Center"));
       setPcoDone(true);
       setTimeout(next, 800);
     } catch (e) {
-      setPcoMsg(`Connected, but Planning Center wouldn't answer: ${String(e)}`);
+      setPcoMsg(tr`Connected, but Planning Center wouldn't answer: ${String(e)}`);
     }
   }
 
@@ -441,7 +442,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
         await webStop().catch(() => {});
       }
       await refreshSettings();
-      setWebMsg(webOn ? "✓ Phones and kiosks can connect now" : "✓ Saved");
+      setWebMsg(webOn ? tr("✓ Phones and kiosks can connect now") : tr("✓ Saved"));
       setTimeout(next, 600);
     } catch (e) {
       setWebMsg(String(e));
@@ -468,7 +469,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
       } as unknown as Settings);
       await refreshSettings();
       setDeskSaved(true);
-      setDeskMsg("Saved. ProDeck is connecting to the desk…");
+      setDeskMsg(tr("Saved. ProDeck is connecting to the desk…"));
     } catch (e) {
       setDeskMsg(String(e));
     } finally {
@@ -492,10 +493,10 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
         if (withChecklists) {
           const n = await addStarterChecklists().catch(() => 0);
           setChecklistsAdded(n);
-          setDashMsg(n > 0 ? `✓ Added ${n} starter checklist${n === 1 ? "" : "s"}.` : "Nothing selected that you don't already have.");
+          setDashMsg(n > 0 ? trn(n, "✓ Added {0} starter checklist.", "✓ Added {0} starter checklists.") : tr("Nothing selected that you don't already have."));
           if (n > 0) createdRef.current += 1;
         } else {
-          setDashMsg("Nothing selected that you don't already have.");
+          setDashMsg(tr("Nothing selected that you don't already have."));
         }
         return;
       }
@@ -508,12 +509,12 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
         try {
           const n = await addStarterChecklists();
           setChecklistsAdded(n);
-          if (n > 0) extra = ` and ${n} starter checklist${n === 1 ? "" : "s"}`;
+          if (n > 0) extra = trn(n, " and {0} starter checklist", " and {0} starter checklists");
         } catch {
           /* checklists are a bonus — never fail the step over them */
         }
       }
-      setDashMsg(`✓ Created ${add.length} dashboard${add.length === 1 ? "" : "s"}${extra} — Dashboard → Edit to make them yours.`);
+      setDashMsg(trn(add.length, "✓ Created {0} dashboard{1} — Dashboard → Edit to make them yours.", "✓ Created {0} dashboards{1} — Dashboard → Edit to make them yours.", extra));
     } catch (e) {
       setDashMsg(String(e));
     } finally {
@@ -583,9 +584,9 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
           })}
         </ol>
         <div className="ob-rail-foot">
-          <span className="muted small">Progress is saved — close and come back anytime.</span>
+          <span className="muted small">{tr("Progress is saved — close and come back anytime.")}</span>
           <button className="ob-skip" onClick={finish}>
-            Skip &amp; explore on my own
+            {tr("Skip & explore on my own")}
           </button>
         </div>
       </aside>
@@ -594,85 +595,77 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
       <main className="ob-main">
         {stage === "welcome" && (
           <div className="ob-stage ob-welcome">
-            <span className="ob-eyebrow">Welcome</span>
-            <h1>Your production booth, in one app.</h1>
+            <span className="ob-eyebrow">{tr("Welcome")}</span>
+            <h1>{tr("Your production booth, in one app.")}</h1>
             <p className="ob-lead">
-              ProDeck runs on a computer in your booth and ties the room together —
-              ProPresenter, Planning Center, your sound console, crew phones, and
-              the livestream — then shows it all as live dashboards anyone on your
-              team can open. Free, open source, no account.
+              {tr("ProDeck runs on a computer in your booth and ties the room together — ProPresenter, Planning Center, your sound console, crew phones, and the livestream — then shows it all as live dashboards anyone on your team can open. Free, open source, no account.")}
             </p>
             <div className="ob-how">
               <div className="ob-how-item">
                 <Icon name="dashboard" size={20} />
-                <strong>One hub</strong>
-                <span>This computer connects to your tools and reads their live state.</span>
+                <strong>{tr("One hub")}</strong>
+                <span>{tr("This computer connects to your tools and reads their live state.")}</span>
               </div>
               <div className="ob-how-item">
                 <Icon name="grid" size={20} />
-                <strong>Dashboards everywhere</strong>
-                <span>The same view on the booth screen, phones, and kiosks.</span>
+                <strong>{tr("Dashboards everywhere")}</strong>
+                <span>{tr("The same view on the booth screen, phones, and kiosks.")}</span>
               </div>
               <div className="ob-how-item">
                 <Icon name="checklist" size={20} />
-                <strong>Pick what you use</strong>
-                <span>Every connection is optional — ignore what you don't need.</span>
+                <strong>{tr("Pick what you use")}</strong>
+                <span>{tr("Every connection is optional — ignore what you don't need.")}</span>
               </div>
             </div>
-            <p className="muted small ob-note">About 10 minutes with everything in the room turned on. Each step shows you it worked before you move on.</p>
+            <p className="muted small ob-note">{tr("About 10 minutes with everything in the room turned on. Each step shows you it worked before you move on.")}</p>
             <div className="ob-actions">
               <button className="btn ghost" onClick={() => setDemo(true)}>
-                Explore with sample data
+                {tr("Explore with sample data")}
               </button>
               <button className="btn primary lg" onClick={next}>
-                Let's set it up →
+                {tr("Let's set it up →")}
               </button>
             </div>
             <p className="muted small ob-note">
-              Not ready to connect anything? <strong>Explore with sample data</strong> fills every
-              dashboard with a pretend Sunday so you can see what ProDeck does. It writes nothing
-              and you can leave it at any time.
+              {tr("Not ready to connect anything? ")}<strong>{tr("Explore with sample data")}</strong>{tr(" fills every dashboard with a pretend Sunday so you can see what ProDeck does. It writes nothing and you can leave it at any time.")}
             </p>
           </div>
         )}
 
         {stage === "tools" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">What you have</span>
-            <h1>Tick what your church uses.</h1>
+            <span className="ob-eyebrow">{tr("What you have")}</span>
+            <h1>{tr("Tick what your church uses.")}</h1>
             <p className="ob-lead">
-              ProDeck connects to a lot. It shows you the pages, settings and tiles for what you tick, and skips the
-              setup steps for the rest. Change it any time in Settings, or tick nothing to see everything.
+              {tr("ProDeck connects to a lot. It shows you the pages, settings and tiles for what you tick, and skips the setup steps for the rest. Change it any time in Settings, or tick nothing to see everything.")}
             </p>
             <GearPicker value={gearPick} locked={configuredGear(settings)} onChange={setGearPick} />
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
-              <button className="btn primary lg" onClick={() => void saveGear().then(next)}>Let's connect →</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
+              <button className="btn primary lg" onClick={() => void saveGear().then(next)}>{tr("Let's connect →")}</button>
             </div>
           </div>
         )}
 
         {stage === "propresenter" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 1 · Essential</span>
-            <h1>Connect ProPresenter.</h1>
+            <span className="ob-eyebrow">{tr("Step 1 · Essential")}</span>
+            <h1>{tr("Connect ProPresenter.")}</h1>
             <p className="ob-lead">
-              On the ProPresenter computer, open <strong>Preferences → Network</strong>{" "}
-              and turn on <strong>Enable Network</strong>. Then press{" "}
-              <strong>Find</strong> — ProDeck discovers the address and port for
-              you. Typing them by hand is the fallback; ProPresenter's Network
-              screen shows the exact port.
+              {tr("On the ProPresenter computer, open ")}<strong>{tr("Preferences → Network")}</strong>{" "}
+              {tr("and turn on ")}<strong>{tr("Enable Network")}</strong>{tr(". Then press")}{" "}
+              <strong>{tr("Find")}</strong>{tr(" — ProDeck discovers the address and port for you. Typing them by hand is the fallback; ProPresenter's Network screen shows the exact port.")}
             </p>
             <div className="ob-embed">
               <ConnectCard />
             </div>
-            <StatusLine ok={connected} okText="Connected — slides and the rundown are live." waitText="Waiting for ProPresenter…" />
+            <StatusLine ok={connected} okText={tr("Connected — slides and the rundown are live.")} waitText={tr("Waiting for ProPresenter…")} />
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
               <div className="ob-actions-r">
-                <button className="btn ghost" onClick={next}>Skip for now</button>
+                <button className="btn ghost" onClick={next}>{tr("Skip for now")}</button>
                 <button className="btn primary lg" disabled={!connected} onClick={next}>
-                  {connected ? "Next →" : "Waiting for connection…"}
+                  {connected ? tr("Next →") : tr("Waiting for connection…")}
                 </button>
               </div>
             </div>
@@ -681,24 +674,22 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
         {stage === "pco" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 2 · Essential</span>
-            <h1>Connect Planning Center.</h1>
+            <span className="ob-eyebrow">{tr("Step 2 · Essential")}</span>
+            <h1>{tr("Connect Planning Center.")}</h1>
             <p className="ob-lead">
-              ProDeck reads this week's plan, the running order and who's
-              serving. You'll approve it on Planning Center's own page — no
-              password is typed into ProDeck.
+              {tr("ProDeck reads this week's plan, the running order and who's serving. You'll approve it on Planning Center's own page — no password is typed into ProDeck.")}
             </p>
             <div className="ob-form">
               <PcoConnect compact onConnected={pcoConnected} />
               {pcoMsg && <p className={pcoMsg.startsWith("✓") ? "ob-ok" : "error small"}>{pcoMsg}</p>}
-              {!pcoMsg && state.pco && <StatusLine ok okText="Planning Center is connected." waitText="" />}
+              {!pcoMsg && state.pco && <StatusLine ok okText={tr("Planning Center is connected.")} waitText="" />}
             </div>
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
               <div className="ob-actions-r">
-                <button className="btn ghost" onClick={next}>Skip for now</button>
+                <button className="btn ghost" onClick={next}>{tr("Skip for now")}</button>
                 <button className="btn primary lg" disabled={!state.pco} onClick={next}>
-                  {state.pco ? "Next →" : "Waiting for Planning Center…"}
+                  {state.pco ? tr("Next →") : tr("Waiting for Planning Center…")}
                 </button>
               </div>
             </div>
@@ -707,36 +698,34 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
         {stage === "web" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 3 · Recommended</span>
-            <h1>Open it to phones &amp; kiosks.</h1>
+            <span className="ob-eyebrow">{tr("Step 3 · Recommended")}</span>
+            <h1>{tr("Open it to phones & kiosks.")}</h1>
             <p className="ob-lead">
-              Serves these dashboards to any device on your network — and it's
-              what your team's phones connect to. The <strong>admin</strong>{" "}
-              password unlocks everything; the <strong>member</strong> password is
-              view + chat only, for the team.
+              {tr("Serves these dashboards to any device on your network — and it's what your team's phones connect to. The ")}<strong>{tr("admin")}</strong>{" "}
+              {tr("password unlocks everything; the ")}<strong>{tr("member")}</strong>{tr(" password is view + chat only, for the team.")}
             </p>
             <div className="ob-form">
               <label className="field check">
                 <input type="checkbox" checked={webOn} onChange={(e) => setWebOn(e.target.checked)} />
-                <span>Enable phones &amp; kiosks (port 8088)</span>
+                <span>{tr("Enable phones & kiosks (port 8088)")}</span>
               </label>
               <label className="field">
-                <span>Admin password</span>
+                <span>{tr("Admin password")}</span>
                 <input className="input" type="password" autoComplete="new-password" value={adminPw} onChange={(e) => setAdminPw(e.target.value)} />
               </label>
               <label className="field">
-                <span>Member password <span className="muted">(the team)</span></span>
+                <span>{tr("Member password ")}<span className="muted">{tr("(the team)")}</span></span>
                 <input className="input" type="password" autoComplete="new-password" value={memberPw} onChange={(e) => setMemberPw(e.target.value)} />
               </label>
               {webMsg && <p className={webMsg.startsWith("✓") ? "ob-ok" : "error small"}>{webMsg}</p>}
-              {!webMsg && state.web && <StatusLine ok okText="Phones and kiosks can connect." waitText="" />}
+              {!webMsg && state.web && <StatusLine ok okText={tr("Phones and kiosks can connect.")} waitText="" />}
             </div>
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
               <div className="ob-actions-r">
-                <button className="btn ghost" onClick={next}>Skip for now</button>
+                <button className="btn ghost" onClick={next}>{tr("Skip for now")}</button>
                 <button className="btn primary lg" disabled={webBusy || (webOn && !adminPw && !s.web_password)} onClick={saveWeb}>
-                  {webBusy ? "Starting…" : "Save & start →"}
+                  {webBusy ? tr("Starting…") : tr("Save & start →")}
                 </button>
               </div>
             </div>
@@ -745,12 +734,10 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
         {stage === "console" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 4 · Optional</span>
-            <h1>Mirror your sound console.</h1>
+            <span className="ob-eyebrow">{tr("Step 4 · Optional")}</span>
+            <h1>{tr("Mirror your sound console.")}</h1>
             <p className="ob-lead">
-              Digital desks talk over the network. Pick yours, give ProDeck its IP,
-              and mutes, faders, scenes and channel names show up live on every
-              dashboard. Control stays admin-only.
+              {tr("Digital desks talk over the network. Pick yours, give ProDeck its IP, and mutes, faders, scenes and channel names show up live on every dashboard. Control stays admin-only.")}
             </p>
             <div className="ob-consoles">
               {CONSOLES.map((c) => (
@@ -776,19 +763,19 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
               </button>
             </div>
             {deskModel === "" && (
-              <p className="muted small ob-note">Pick your desk to see what ProDeck needs. No console, or not now? Skip this step.</p>
+              <p className="muted small ob-note">{tr("Pick your desk to see what ProDeck needs. No console, or not now? Skip this step.")}</p>
             )}
             {deskFields.unsupported && <p className="ob-note">{OTHER_CONSOLE.explain}</p>}
             {deskFields.form && consoleMeta && (
               <>
                 <div className="ob-form ob-form-row">
                   <label className="field">
-                    <span>Console IP address</span>
+                    <span>{tr("Console IP address")}</span>
                     <input className="input" placeholder="192.168.1.20" value={deskHost} onChange={(e) => setDeskHost(e.target.value)} />
                   </label>
                   {deskFields.midi && (
                     <label className="field narrow">
-                      <span>{isNrpnConsole(deskModel) ? "MIDI channel" : "Base MIDI ch."}</span>
+                      <span>{isNrpnConsole(deskModel) ? tr("MIDI channel") : tr("Base MIDI ch.")}</span>
                       <input className="input" type="number" min={1} max={consoleMeta.maxBase} value={deskBase}
                         onChange={(e) => { const n = parseInt(e.target.value); if (Number.isFinite(n)) setDeskBase(Math.min(consoleMeta.maxBase, Math.max(1, n))); }} />
                     </label>
@@ -797,43 +784,43 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                 {/* The port is the desk's own default and almost never changes,
                     so it sits folded away instead of asking a question. */}
                 <details className="ob-note">
-                  <summary className="muted small">Port {deskPort || consoleMeta.port} (rarely needs a change)</summary>
+                  <summary className="muted small">{tr("Port ")}{deskPort || consoleMeta.port}{tr(" (rarely needs a change)")}</summary>
                   <label className="field narrow">
-                    <span>Port</span>
+                    <span>{tr("Port")}</span>
                     <input className="input" type="number" value={deskPort} onChange={(e) => setDeskPort(parseInt(e.target.value) || consoleMeta.port)} />
                   </label>
                 </details>
                 <p className="muted small ob-note">
                   {deskModel === "x32"
-                    ? "Nothing to set on the console itself. ProDeck subscribes over OSC. "
+                    ? tr("Nothing to set on the console itself. ProDeck subscribes over OSC. ")
                     : deskModel === "wing"
-                      ? "Nothing to set on the console itself, as long as Remote Lock for OSC is off under Setup, Remote. "
+                      ? tr("Nothing to set on the console itself, as long as Remote Lock for OSC is off under Setup, Remote. ")
                     : deskModel === "yamaha"
-                      ? "Nothing to set on the console itself. ProDeck reads it over Yamaha's remote control protocol and only watches for now: it can't change anything on a Yamaha desk yet. "
-                      : `Set the desk's MIDI channel under ${isNrpnConsole(deskModel) ? "Utility → General → MIDI" : "Utility → Control → MIDI"} and enter the same number here. `}
-                  Give the desk a fixed IP (or a DHCP reservation) so this keeps working after a router restart.
+                      ? tr("Nothing to set on the console itself. ProDeck reads it over Yamaha's remote control protocol and only watches for now: it can't change anything on a Yamaha desk yet. ")
+                      : tr`Set the desk's MIDI channel under ${isNrpnConsole(deskModel) ? tr("Utility → General → MIDI") : tr("Utility → Control → MIDI")} and enter the same number here. `}
+                  {tr("Give the desk a fixed IP (or a DHCP reservation) so this keeps working after a router restart.")}
                 </p>
               </>
             )}
-            {deskMsg && <p className={deskMsg.startsWith("Saved") ? "ob-ok" : "error small"}>{deskMsg}</p>}
+            {deskMsg && <p className={deskMsg === tr("Saved. ProDeck is connecting to the desk…") ? "ob-ok" : "error small"}>{deskMsg}</p>}
             {deskSaved && consoleMeta && (
               <StatusLine
                 ok={deskUp}
-                okText={`Connected to the ${consoleMeta.label}. The mirror is live.`}
-                waitText={`Reaching the desk (a few seconds). Not connecting? Check the IP and that the desk is on the same network${consoleMeta.midi ? ", and that MIDI over TCP is enabled on it" : ""}.`}
+                okText={tr`Connected to the ${consoleMeta.label}. The mirror is live.`}
+                waitText={tr`Reaching the desk (a few seconds). Not connecting? Check the IP and that the desk is on the same network${consoleMeta.midi ? tr(", and that MIDI over TCP is enabled on it") : ""}.`}
               />
             )}
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
               <div className="ob-actions-r">
                 {deskFields.unsupported ? (
-                  <button className="btn primary lg" onClick={next}>Continue →</button>
+                  <button className="btn primary lg" onClick={next}>{tr("Continue →")}</button>
                 ) : (
                   <>
-                    <button className="btn ghost" onClick={next}>{deskSaved ? "Next →" : "No console / later"}</button>
+                    <button className="btn ghost" onClick={next}>{deskSaved ? tr("Next →") : tr("No console / later")}</button>
                     {deskFields.form && (
                       <button className="btn primary lg" disabled={deskBusy || !deskHost.trim()} onClick={saveConsole}>
-                        {deskBusy ? "Saving…" : deskSaved ? "Save again" : "Connect the desk"}
+                        {deskBusy ? tr("Saving…") : deskSaved ? tr("Save again") : tr("Connect the desk")}
                       </button>
                     )}
                   </>
@@ -845,88 +832,80 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
 
         {stage === "team" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 5 · Your team</span>
-            <h1>Get your crew on their phones.</h1>
+            <span className="ob-eyebrow">{tr("Step 5 · Your team")}</span>
+            <h1>{tr("Get your crew on their phones.")}</h1>
             <p className="ob-lead">
-              Anyone who scans this joins with their name and a PIN; you approve
-              them once (a badge appears on Settings). Installed to the home
-              screen, their phone gets pages and chat even when the app is closed.
-              Print it and hang it in the booth — the code never changes.
+              {tr("Anyone who scans this joins with their name and a PIN; you approve them once (a badge appears on Settings). Installed to the home screen, their phone gets pages and chat even when the app is closed. Print it and hang it in the booth — the code never changes.")}
             </p>
             <p className="muted small">
               {joinLeft === null
-                ? "Opening joining…"
+                ? tr("Opening joining…")
                 : joinLeft > 0
-                  ? `Joining is open for the next ${Math.ceil(joinLeft / 60)} min — long enough for a volunteer meeting. After that, open it again from Settings → Crew Members whenever you're signing people up.`
-                  : "Joining is closed. Open it from Settings → Crew Members when you're ready to sign people up."}
+                  ? tr`Joining is open for the next ${Math.ceil(joinLeft / 60)} min — long enough for a volunteer meeting. After that, open it again from Settings → Crew Members whenever you're signing people up.`
+                  : tr("Joining is closed. Open it from Settings → Crew Members when you're ready to sign people up.")}
               {" "}
-              <button className="link-btn" onClick={() => openHelp("crew-joining")}>How joining works</button>
+              <button className="link-btn" onClick={() => openHelp("crew-joining")}>{tr("How joining works")}</button>
             </p>
             {joinMsg && <p className="error small">{joinMsg}</p>}
             {joinUrl && (
               <div className="ob-join">
-                {joinQr ? <img src={joinQr} alt="Join ProDeck Crew" className="ob-join-qr" /> : <div className="ob-join-qr ob-join-ph" />}
+                {joinQr ? <img src={joinQr} alt={tr("Join ProDeck Crew")} className="ob-join-qr" /> : <div className="ob-join-qr ob-join-ph" />}
                 <div className="ob-join-side">
-                  <span className="ob-join-h">Join link</span>
+                  <span className="ob-join-h">{tr("Join link")}</span>
                   <code className="ob-join-url">{joinUrl}</code>
                   <div className="ob-join-actions">
-                    <button className="btn small" onClick={copyJoin}>{copied ? "Copied ✓" : "Copy link"}</button>
+                    <button className="btn small" onClick={copyJoin}>{copied ? tr("Copied ✓") : tr("Copy link")}</button>
                     <button className="btn small ghost" onClick={printJoinPoster} disabled={!joinQr}>
-                      Print poster…
+                      {tr("Print poster…")}
                     </button>
                   </div>
                   <p className="muted small">
-                    Works on the church Wi-Fi now. Add your own domain later (Settings → Browser Access → Public URL) and the same code works from anywhere.
+                    {tr("Works on the church Wi-Fi now. Add your own domain later (Settings → Browser Access → Public URL) and the same code works from anywhere.")}
                   </p>
                 </div>
               </div>
             )}
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
-              <button className="btn primary lg" onClick={next}>Next →</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
+              <button className="btn primary lg" onClick={next}>{tr("Next →")}</button>
             </div>
           </div>
         )}
 
         {stage === "taplink" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 6 · Optional</span>
-            <h1>Lobby tap discs that follow the service.</h1>
+            <span className="ob-eyebrow">{tr("Step 6 · Optional")}</span>
+            <h1>{tr("Lobby tap discs that follow the service.")}</h1>
             <p className="ob-lead">
-              TapLink is NFC discs in your lobby that all open <strong>one</strong> link —
-              and that link points at giving while the giving slide is up, at sermon
-              notes during the message, and at your connect card the rest of the
-              time. You tag slides in ProPresenter; the discs do the rest.
+              {tr("TapLink is NFC discs in your lobby that all open ")}<strong>{tr("one")}</strong>{tr(" link — and that link points at giving while the giving slide is up, at sermon notes during the message, and at your connect card the rest of the time. You tag slides in ProPresenter; the discs do the rest.")}
             </p>
             <div className="ob-tools">
               <div className="ob-tool">
-                <strong>You'll need</strong>
-                <span>A free Cloudflare account, a computer with Node.js to deploy from once, and NFC discs (NTAG213 or better, a few dollars each).</span>
+                <strong>{tr("You'll need")}</strong>
+                <span>{tr("A free Cloudflare account, a computer with Node.js to deploy from once, and NFC discs (NTAG213 or better, a few dollars each).")}</span>
               </div>
               <div className="ob-tool">
-                <strong>Setting it up takes about 20 minutes</strong>
-                <span>Settings → TapLink walks you through it with copyable commands, then you set your own links and write the discs.</span>
+                <strong>{tr("Setting it up takes about 20 minutes")}</strong>
+                <span>{tr("Settings → TapLink walks you through it with copyable commands, then you set your own links and write the discs.")}</span>
               </div>
             </div>
             <p className="muted small">
-              This is optional and can wait until everything else is running. Nothing else depends on it.
+              {tr("This is optional and can wait until everything else is running. Nothing else depends on it.")}
             </p>
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
-              <button className="btn" onClick={() => { requestSettingsJump("set-taplink"); onNavigate?.("settings"); }}>Set it up now</button>
-              <button className="btn primary lg" onClick={next}>Skip for now →</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
+              <button className="btn" onClick={() => { requestSettingsJump("set-taplink"); onNavigate?.("settings"); }}>{tr("Set it up now")}</button>
+              <button className="btn primary lg" onClick={next}>{tr("Skip for now →")}</button>
             </div>
           </div>
         )}
 
         {stage === "dashboards" && (
           <div className="ob-stage">
-            <span className="ob-eyebrow">Step 7 · Dashboards</span>
-            <h1>Start with layouts that already work.</h1>
+            <span className="ob-eyebrow">{tr("Step 7 · Dashboards")}</span>
+            <h1>{tr("Start with layouts that already work.")}</h1>
             <p className="ob-lead">
-              Each one is a real dashboard built from what you connected — open it,
-              press <strong>Edit</strong>, and drag things around. We pre-selected
-              the ones that fit your setup.
+              {tr("Each one is a real dashboard built from what you connected — open it, press ")}<strong>{tr("Edit")}</strong>{tr(", and drag things around. We pre-selected the ones that fit your setup.")}
             </p>
             <div className="ob-tpls">
               {templatesToShow.map((t) => {
@@ -942,7 +921,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                     <div>
                       <strong>{t.name}</strong>
                       <span>{t.blurb}</span>
-                      {have && <em>Already in your dashboards</em>}
+                      {have && <em>{tr("Already in your dashboards")}</em>}
                     </div>
                   </label>
                 );
@@ -951,22 +930,22 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
             <label className={`ob-tpl ob-tpl-wide ${withChecklists ? "on" : ""}`}>
               <input type="checkbox" checked={withChecklists} onChange={(e) => setWithChecklists(e.target.checked)} disabled={checklistsAdded > 0} />
               <div>
-                <strong>Also add starter volunteer checklists</strong>
+                <strong>{tr("Also add starter volunteer checklists")}</strong>
                 <span>
-                  {STARTER_CHECKLISTS.map((c) => c.name).join(" · ")} — written by someone who has run a booth; edit anything.
+                  {STARTER_CHECKLISTS.map((c) => c.name).join(" · ")}{tr(" — written by someone who has run a booth; edit anything.")}
                 </span>
-                {checklistsAdded > 0 && <em>Added — see the Checklists page</em>}
+                {checklistsAdded > 0 && <em>{tr("Added — see the Checklists page")}</em>}
               </div>
             </label>
             {dashMsg && <p className={dashMsg.startsWith("✓") ? "ob-ok" : "muted small"}>{dashMsg}</p>}
             <div className="ob-actions">
-              <button className="btn ghost" onClick={back}>← Back</button>
+              <button className="btn ghost" onClick={back}>{tr("← Back")}</button>
               <div className="ob-actions-r">
-                <button className="btn ghost" onClick={next}>Skip</button>
+                <button className="btn ghost" onClick={next}>{tr("Skip")}</button>
                 <button className="btn primary lg" disabled={dashBusy || (!Object.values(picked).some(Boolean) && !(withChecklists && checklistsAdded === 0))} onClick={createDashboards}>
-                  {dashBusy ? "Creating…" : `Create ${Object.values(picked).filter(Boolean).length || ""} dashboard${Object.values(picked).filter(Boolean).length === 1 ? "" : "s"}`}
+                  {dashBusy ? tr("Creating…") : trn(Object.values(picked).filter(Boolean).length, "Create {1} dashboard", "Create {1} dashboards", Object.values(picked).filter(Boolean).length || "")}
                 </button>
-                {createdRef.current > 0 && <button className="btn primary lg" onClick={next}>Next →</button>}
+                {createdRef.current > 0 && <button className="btn primary lg" onClick={next}>{tr("Next →")}</button>}
               </div>
             </div>
           </div>
@@ -975,8 +954,8 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
         {stage === "done" && (
           <div className="ob-stage ob-done">
             <div className="ob-done-badge"><span>✓</span></div>
-            <h1>You're set up.</h1>
-            <p className="ob-lead">Here's where you landed — anything grey is one click away later.</p>
+            <h1>{tr("You're set up.")}</h1>
+            <p className="ob-lead">{tr("Here's where you landed — anything grey is one click away later.")}</p>
             {keep && !(keep.installed && keep.matchesCurrent) && (
               <div className="ob-keep">
                 <div>
@@ -985,15 +964,15 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                       crash-relaunch that a Run key cannot deliver, and told
                       them to use an Applications folder they don't have. */}
                   <strong>
-                    {keep.supervises === false ? "Start ProDeck at login" : "Keep ProDeck running"}
+                    {keep.supervises === false ? tr("Start ProDeck at login") : tr("Keep ProDeck running")}
                   </strong>
                   <span>
                     {!keep.inApplications
                       ? (keep.installHint ??
-                        "Move ProDeck to your Applications folder, then turn this on from Settings → Reliability.")
+                        tr("Move ProDeck to your Applications folder, then turn this on from Settings → Reliability."))
                       : keep.supervises === false
-                        ? "Open ProDeck automatically whenever you sign in, so a restart doesn't leave the booth dark. Recommended for a booth computer."
-                        : "Start at login and relaunch within seconds of any crash — so a Sunday-morning hiccup never leaves the booth dark. Recommended for a booth computer."}
+                        ? tr("Open ProDeck automatically whenever you sign in, so a restart doesn't leave the booth dark. Recommended for a booth computer.")
+                        : tr("Start at login and relaunch within seconds of any crash — so a Sunday-morning hiccup never leaves the booth dark. Recommended for a booth computer.")}
                   </span>
                   {keepMsg && <em>{keepMsg}</em>}
                 </div>
@@ -1005,7 +984,7 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                     setKeepMsg("");
                     try {
                       setKeep(await keepaliveInstall());
-                      setKeepMsg("✓ On — ProDeck will come back on its own.");
+                      setKeepMsg(tr("✓ On — ProDeck will come back on its own."));
                     } catch (e) {
                       setKeepMsg(String(e));
                     } finally {
@@ -1013,27 +992,26 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                     }
                   }}
                 >
-                  {keepBusy ? "Turning on…" : "Turn on"}
+                  {keepBusy ? tr("Turning on…") : tr("Turn on")}
                 </button>
               </div>
             )}
             {keep && keep.installed && keep.matchesCurrent && (
-              <p className="ob-ok"><span className="ob-check">✓</span> {keep.supervises === false ? "Start at login is on." : "Keep ProDeck running is on — it starts at login and relaunches after a crash."}</p>
+              <p className="ob-ok"><span className="ob-check">✓</span> {keep.supervises === false ? tr("Start at login is on.") : tr("Keep ProDeck running is on — it starts at login and relaunches after a crash.")}</p>
             )}
             <ul className="ob-summary">
-              <SummaryRow ok={state.pro} label="ProPresenter" okText="connected" offText="not connected — ProPresenter page" />
+              <SummaryRow ok={state.pro} label="ProPresenter" okText={tr("connected")} offText={tr("not connected — ProPresenter page")} />
               <SummaryRow ok={state.pco} label="Planning Center" okText="connected" offText="not connected — open the Planning Center page" />
-              <SummaryRow ok={state.web} label="Phones & kiosks" okText="serving" offText="off — Settings → Browser Access" />
-              <SummaryRow ok={state.console} label="Sound console" okText={`${consoleLabel(s.avantis_model)} mirrored`} offText={s.avantis_enabled ? "configured, not reachable yet" : "none yet, Settings → Sound Console"} />
-              <SummaryRow ok={state.team} label="Team join code" okText="ready to scan" offText="needs Phones & kiosks on" />
-              <SummaryRow ok={state.dashboards} label="Dashboards" okText={`${existing?.length ?? "your"} ready — Dashboard → Edit`} offText="use Dashboard → New" />
+              <SummaryRow ok={state.web} label={tr("Phones & kiosks")} okText={tr("serving")} offText={tr("off — Settings → Browser Access")} />
+              <SummaryRow ok={state.console} label={tr("Sound console")} okText={tr`${consoleLabel(s.avantis_model)} mirrored`} offText={s.avantis_enabled ? tr("configured, not reachable yet") : tr("none yet, Settings → Sound Console")} />
+              <SummaryRow ok={state.team} label={tr("Team join code")} okText={tr("ready to scan")} offText={tr("needs Phones & kiosks on")} />
+              <SummaryRow ok={state.dashboards} label={tr("Dashboards")} okText={tr`${existing?.length ?? tr("your")} ready — Dashboard → Edit`} offText={tr("use Dashboard → New")} />
             </ul>
             <ReleaseNotesOptIn />
             <p className="muted small">
-              When something breaks, ProDeck sends White Oak Media a crash report so it gets fixed. It never includes
-              names, plans or passwords. Turn it off in Settings → Help &amp; support.
+              {tr("When something breaks, ProDeck sends White Oak Media a crash report so it gets fixed. It never includes names, plans or passwords. Turn it off in Settings → Help & support.")}
             </p>
-            <h3 className="ob-h3">Also available — set up anytime</h3>
+            <h3 className="ob-h3">{tr("Also available — set up anytime")}</h3>
             <div className="ob-addons">
               {ADDONS.map((a) => (
                 <button key={a.name} className="ob-addon" onClick={() => openAddon(a)}>
@@ -1041,16 +1019,16 @@ export function FirstRunSetup({ onNavigate }: { onNavigate?: (p: string) => void
                     <strong>{a.name}</strong>
                     <span>{a.what}</span>
                   </div>
-                  <span className="ob-addon-go">Open →</span>
+                  <span className="ob-addon-go">{tr("Open →")}</span>
                 </button>
               ))}
             </div>
             <p className="muted small ob-note">
-              The <strong>Setup</strong> page keeps this checklist alive with plain-English fixes whenever something goes red. You can re-run this guide from there.
+              {tr("The ", "setup page")}<strong>{tr("Setup")}</strong>{tr(" page keeps this checklist alive with plain-English fixes whenever something goes red. You can re-run this guide from there.")}
             </p>
             <div className="ob-actions">
               <span />
-              <button className="btn primary lg" onClick={finish}>Open ProDeck →</button>
+              <button className="btn primary lg" onClick={finish}>{tr("Open ProDeck →")}</button>
             </div>
           </div>
         )}

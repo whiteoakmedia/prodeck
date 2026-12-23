@@ -13,6 +13,7 @@ import {
   submitFeedback,
 } from "../lib/feedback";
 import { IS_WEB, diagBundle } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 declare const __APP_VERSION__: string;
 
@@ -22,40 +23,40 @@ declare const __APP_VERSION__: string;
 
 const URGENCY: Record<Kind, { id: string; label: string }[]> = {
   bug: [
-    { id: "service", label: "It stopped a service, or could" },
-    { id: "workaround", label: "I can work around it" },
-    { id: "minor", label: "Small thing" },
+    { id: "service", label: tr("It stopped a service, or could") },
+    { id: "workaround", label: tr("I can work around it") },
+    { id: "minor", label: tr("Small thing") },
   ],
   feature: [
-    { id: "need", label: "We really need this" },
-    { id: "nice", label: "Nice to have" },
+    { id: "need", label: tr("We really need this") },
+    { id: "nice", label: tr("Nice to have") },
   ],
 };
 
 const COPY: Record<Kind, { heading: string; title: string; titleHint: string; details: string; detailsHint: string; expected: string; expectedHint: string }> = {
   bug: {
-    heading: "Report a bug",
-    title: "In a few words, what went wrong?",
-    titleHint: "Lyrics stopped following on the second song",
-    details: "What happened, and what were you doing just before?",
-    detailsHint: "Steps help most: which page, what you pressed, what you saw.",
-    expected: "What did you expect instead? (optional)",
+    heading: tr("Report a bug"),
+    title: tr("In a few words, what went wrong?"),
+    titleHint: tr("Lyrics stopped following on the second song"),
+    details: tr("What happened, and what were you doing just before?"),
+    detailsHint: tr("Steps help most: which page, what you pressed, what you saw."),
+    expected: tr("What did you expect instead? (optional)"),
     expectedHint: "",
   },
   feature: {
-    heading: "Request a feature",
-    title: "What would you like ProDeck to do?",
-    titleHint: "Show the next song's key on the stage display",
-    details: "Tell me about it",
-    detailsHint: "What's the problem it solves on a Sunday? How do you handle it today?",
-    expected: "Anything else that would help? (optional)",
-    expectedHint: "Other apps that do it well, your setup, screenshots of how you picture it.",
+    heading: tr("Request a feature"),
+    title: tr("What would you like ProDeck to do?"),
+    titleHint: tr("Show the next song's key on the stage display"),
+    details: tr("Tell me about it"),
+    detailsHint: tr("What's the problem it solves on a Sunday? How do you handle it today?"),
+    expected: tr("Anything else that would help? (optional)"),
+    expectedHint: tr("Other apps that do it well, your setup, screenshots of how you picture it."),
   },
 };
 
 function systemFacts(): { os: string; arch: string } {
   const ua = navigator.userAgent;
-  const os = /Windows/.test(ua) ? "Windows" : /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : "Unknown";
+  const os = /Windows/.test(ua) ? "Windows" : /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "macOS" : tr("Unknown");
   return { os, arch: "" };
 }
 
@@ -175,20 +176,20 @@ export function FeedbackDialog({
             ))}
           </div>
           <button className="btn small ghost" onClick={onClose} disabled={busy}>
-            Close
+            {tr("Close")}
           </button>
         </div>
 
         {sentId !== null ? (
           <div className="fb-body fb-done">
-            <h3>{kind === "bug" ? "Thanks, that's on its way." : "Thanks for the idea."}</h3>
+            <h3>{kind === "bug" ? tr("Thanks, that's on its way.") : tr("Thanks for the idea.")}</h3>
             <p>
-              It went straight to Zach at White Oak Media, who reads every one.
-              {contact.email ? ` If he has a question he'll write to ${contact.email}.` : " You didn't leave an email, so he can't reply, but it still counts."}
+              {tr("It went straight to Zach at White Oak Media, who reads every one.")}
+              {contact.email ? tr` If he has a question he'll write to ${contact.email}.` : tr(" You didn't leave an email, so he can't reply, but it still counts.")}
             </p>
-            {sentId && <p className="muted small">Reference {sentId}</p>}
+            {sentId && <p className="muted small">{tr("Reference ")}{sentId}</p>}
             <div className="fb-actions">
-              <button className="btn primary" onClick={onClose}>Done</button>
+              <button className="btn primary" onClick={onClose}>{tr("Done")}</button>
             </div>
           </div>
         ) : (
@@ -231,7 +232,7 @@ export function FeedbackDialog({
             </label>
 
             <fieldset className="fb-urgency">
-              <legend>How much does it matter?</legend>
+              <legend>{tr("How much does it matter?")}</legend>
               {URGENCY[kind].map((u) => (
                 <label key={u.id} className={`fb-chip ${urgencyNow === u.id ? "on" : ""}`}>
                   <input type="radio" name="fb-urgency" id={`fb-urgency-${u.id}`} checked={urgencyNow === u.id} onChange={() => setUrgency(u.id)} />
@@ -242,13 +243,13 @@ export function FeedbackDialog({
 
             <div className="fb-attach">
               <button className="btn small" type="button" onClick={() => fileRef.current?.click()}>
-                {picture ? "Change picture" : "Attach a screenshot"}
+                {picture ? tr("Change picture") : tr("Attach a screenshot")}
               </button>
               <input ref={fileRef} id="fb-picture" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(e) => onPicture(e.target.files?.[0])} />
               {picture && (
                 <span className="muted small">
                   {picture.name}{" "}
-                  <button className="link-btn" type="button" onClick={() => setPicture(null)}>Remove</button>
+                  <button className="link-btn" type="button" onClick={() => setPicture(null)}>{tr("Remove")}</button>
                 </span>
               )}
               {pictureErr && <span className="error small">{pictureErr}</span>}
@@ -256,15 +257,15 @@ export function FeedbackDialog({
 
             <div className="fb-contact">
               <label className="field">
-                <span>Your name</span>
+                <span>{tr("Your name")}</span>
                 <input id="fb-name" className="input" maxLength={LIMITS.short} value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} />
               </label>
               <label className="field">
-                <span>Church</span>
+                <span>{tr("Church")}</span>
                 <input id="fb-church" className="input" maxLength={LIMITS.short} value={contact.church} onChange={(e) => setContact({ ...contact, church: e.target.value })} />
               </label>
               <label className="field">
-                <span>Email, if you'd like a reply</span>
+                <span>{tr("Email, if you'd like a reply")}</span>
                 <input id="fb-email" className="input" type="email" maxLength={LIMITS.short} value={contact.email} onChange={(e) => setContact({ ...contact, email: e.target.value })} />
               </label>
             </div>
@@ -272,26 +273,26 @@ export function FeedbackDialog({
             <label className="field check">
               <input type="checkbox" id="fb-diag" checked={withDiag} onChange={(e) => setWithDiag(e.target.checked)} />
               <span>
-                Include diagnostics: ProDeck's version, this computer's system, which connections are up, settings with every password and key removed, and the last few minutes of the log.{" "}
+                {tr("Include diagnostics: ProDeck's version, this computer's system, which connections are up, settings with every password and key removed, and the last few minutes of the log.")}{" "}
                 <button
                   className="link-btn"
                   type="button"
-                  onClick={async () => setShowDiag(showDiag === null ? (await diagnostics()) || "Diagnostics aren't available from this screen." : null)}
+                  onClick={async () => setShowDiag(showDiag === null ? (await diagnostics()) || tr("Diagnostics aren't available from this screen.") : null)}
                 >
-                  {showDiag === null ? "See exactly what's sent" : "Hide"}
+                  {showDiag === null ? tr("See exactly what's sent") : tr("Hide")}
                 </button>
               </span>
             </label>
             {showDiag !== null && <pre className="fb-diag">{showDiag}</pre>}
 
             <p className="muted small">
-              This goes privately to White Oak Media, not to a public page. Your name and email are saved on this computer for next time.
+              {tr("This goes privately to White Oak Media, not to a public page. Your name and email are saved on this computer for next time.")}
             </p>
             {err && <p className="error small">{err}</p>}
             <div className="fb-actions">
-              <button className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
+              <button className="btn ghost" onClick={onClose} disabled={busy}>{tr("Cancel")}</button>
               <button className="btn primary" onClick={send} disabled={busy || !title.trim() || !details.trim()}>
-                {busy ? "Sending…" : kind === "bug" ? "Send report" : "Send idea"}
+                {busy ? tr("Sending…") : kind === "bug" ? tr("Send report") : tr("Send idea")}
               </button>
             </div>
           </div>

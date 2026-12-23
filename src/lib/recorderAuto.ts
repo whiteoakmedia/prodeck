@@ -1,4 +1,5 @@
 import { pcoWallTime } from "./planPick";
+import { tr } from "./i18n";
 // When the multitrack recorder starts and stops by itself (booth, with
 // "Record every service" on). Pure, clock-injected; tested.
 //
@@ -45,7 +46,7 @@ export function sameLocalDay(iso: string | undefined, now: number): boolean {
 export function serviceLabel(serviceType: string | null | undefined, planTitle: string | null | undefined, planDates?: string): string {
   const st = (serviceType ?? "").trim();
   let t = (planTitle ?? "").trim();
-  if (!t || t === "Untitled plan" || (planDates && t === planDates.trim()) || /^\w+ \d{1,2}(,? \d{4})?$/.test(t)) t = "";
+  if (!t || t === tr("Untitled plan") || (planDates && t === planDates.trim()) || /^\w+ \d{1,2}(,? \d{4})?$/.test(t)) t = "";
   let out = !t ? st : !st || t.toLowerCase().includes(st.toLowerCase()) ? t : st.toLowerCase().includes(t.toLowerCase()) ? st : `${st} – ${t}`;
   out = out.replace(/[/:\\]/g, "-").trim();
   return out.slice(0, 60) || "Recording";

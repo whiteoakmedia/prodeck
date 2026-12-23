@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { lightingDeck, lightingDeckState, type LightingDeckState } from "../lib/tauri";
 import { HoldButton } from "./CrewDirector";
+import { tr } from "../lib/i18n";
 
 export function DirectorLights({ onBack }: { onBack: () => void }) {
   const [st, setSt] = useState<LightingDeckState | null>(null);
@@ -30,22 +31,22 @@ export function DirectorLights({ onBack }: { onBack: () => void }) {
   return (
     <div className="crew-page">
       <header className="crew-thread-head">
-        <button className="crew-back" onClick={onBack} aria-label="Back">
+        <button className="crew-back" onClick={onBack} aria-label={tr("Back")}>
           ‹
         </button>
-        <h1 className="crew-title">Lights</h1>
+        <h1 className="crew-title">{tr("Lights")}</h1>
       </header>
       {!st ? (
-        <p className="crew-hint">{err || "Waiting for the booth's lighting. It needs ProDeck's Lighting set up on the booth computer."}</p>
+        <p className="crew-hint">{err || tr("Waiting for the booth's lighting. It needs ProDeck's Lighting set up on the booth computer.")}</p>
       ) : (
         <>
           <section className="crew-card accent dir-lights-now">
-            <span className="mono dir-dim">Now</span>
-            <span className="dir-lights-look">{st.blackout ? "Blackout" : st.look || "Nothing playing"}</span>
-            <span className="mono-data dir-dim">{st.next ? `Next: ${st.next}` : "End of the list"}</span>
+            <span className="mono dir-dim">{tr("Now", "heading")}</span>
+            <span className="dir-lights-look">{st.blackout ? "Blackout" : st.look || tr("Nothing playing", "lighting")}</span>
+            <span className="mono-data dir-dim">{st.next ? tr`Next: ${st.next}` : tr("End of the list")}</span>
             <div className="dir-pair even">
               <button className="dir-btn" onClick={() => void press("back")}>
-                Back
+                {tr("Back")}
               </button>
               <button className="dir-btn primary" onClick={() => void press("go")}>
                 GO
@@ -67,18 +68,18 @@ export function DirectorLights({ onBack }: { onBack: () => void }) {
           <section className="crew-card dir-lights-actions">
             {st.blackout ? (
               <button className="dir-btn primary" onClick={() => void press("blackout-off")}>
-                Lights back on
+                {tr("Lights back on")}
               </button>
             ) : (
-              <HoldButton label="Hold for blackout" holding="Keep holding" done="Blackout" onDone={() => void press("blackout-on")} />
+              <HoldButton label={tr("Hold for blackout")} holding="Keep holding" done="Blackout" onDone={() => void press("blackout-on")} />
             )}
-            <HoldButton label="Hold for house up, stage off" holding="Keep holding" done="House up" onDone={() => void press("house")} />
+            <HoldButton label={tr("Hold for house up, stage off")} holding="Keep holding" done="House up" onDone={() => void press("house")} />
             <div className="dir-pair even">
               <button className="dir-btn small" onClick={() => void press(st.haze ? "haze-off" : "haze-on")}>
-                {st.haze ? "Haze off" : "Haze on"}
+                {st.haze ? tr("Haze off") : tr("Haze on")}
               </button>
               <button className="dir-btn small" onClick={() => void press("stop-effects")}>
-                Stop effects
+                {tr("Stop effects")}
               </button>
             </div>
           </section>

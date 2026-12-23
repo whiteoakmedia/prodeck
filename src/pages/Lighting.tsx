@@ -37,6 +37,7 @@ import { EFFECTS, newEffect, paceBeats, withoutLights, type LookEffect } from ".
 import { SEASONS, describeTheme } from "../lib/lighting/themes";
 import { MOVE_PRESETS, aimToDmx, dmxToAim, mountOf as mountOfFx0, turnOf } from "../lib/lighting/aim";
 import type { PatchedFixture } from "../lib/lighting/types";
+import { locale, tr } from "../lib/i18n";
 
 const mountOfFx = (f: PatchedFixture) => mountOfFx0(f.mount);
 import { usePco } from "../pcoStore";
@@ -70,22 +71,22 @@ export function LightingPage() {
   return (
     <div className={`page lx${mode === "run" ? " lx-on-run" : ""}`}>
       <header className="lx-head">
-        <h1>Lighting</h1>
-        <nav className="lx-seg" aria-label="Lighting mode">
+        <h1>{tr("Lighting")}</h1>
+        <nav className="lx-seg" aria-label={tr("Lighting mode")}>
           {(["run", "show", "build", "setup"] as Mode[]).map((m) => (
             <button key={m} className={mode === m ? "on" : ""} aria-current={mode === m ? "page" : undefined} onClick={() => pick(m)}>
-              {{ run: "Run", show: "Show", build: "Build", setup: "Setup" }[m]}
+              {{ run: tr("Run", "lighting"), show: tr("Show", "lighting"), build: tr("Build"), setup: tr("Setup", "lighting") }[m]}
               {m !== "run" && !unlocked && <LockIcon />}
             </button>
           ))}
         </nav>
         <div className="lx-spacer" />
         <button className="lx-link" onClick={() => openHelp(mode === "run" ? "lighting-run" : mode === "show" ? "lighting-show" : mode === "build" ? "lighting-build" : "lighting-start")}>
-          Help
+          {tr("Help")}
         </button>
         <span className={`lx-status ${outputLive(st) ? "good" : "warn"}`}>
           <span className="lx-dot" />
-          {outputLive(st) ? `${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? "Another app has the DMX box" : show.output.net.length ? "Not reaching the lights" : "No DMX box"}
+          {outputLive(st) ? tr`${show.fixtures.length} lights connected` : st?.error?.startsWith("Another app") ? tr("Another app has the DMX box") : show.output.net.length ? tr("Not reaching the lights") : tr("No DMX box")}
         </span>
       </header>
       {mode === "run" && !show.fixtures.length && (
@@ -111,7 +112,7 @@ export function LightingPage() {
 
 function LockIcon() {
   return (
-    <svg className="lx-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-label="Locked" role="img">
+    <svg className="lx-lock" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-label={tr("Locked")} role="img">
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </svg>
@@ -136,16 +137,16 @@ function PinAsk({ onDone }: { onDone: (ok: boolean) => void }) {
           }
         }}
       >
-        <h2 id="lx-pin-title">Lighting PIN</h2>
-        <p className="lx-muted">Build and Setup change the looks for everyone. Ask whoever runs lighting for the PIN.</p>
+        <h2 id="lx-pin-title">{tr("Lighting PIN")}</h2>
+        <p className="lx-muted">{tr("Build and Setup change the looks for everyone. Ask whoever runs lighting for the PIN.")}</p>
         <input className="lx-pin" autoFocus inputMode="numeric" aria-label="PIN" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))} />
-        {err && <p className="lx-err">That PIN didn't match.</p>}
+        {err && <p className="lx-err">{tr("That PIN didn't match.")}</p>}
         <div className="lx-modal-btns">
           <button type="button" className="lx-btn" onClick={() => onDone(false)}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button className="lx-btn primary" disabled={pin.length < 4}>
-            Open
+            {tr("Open")}
           </button>
         </div>
       </form>
@@ -190,26 +191,26 @@ function Run() {
   const placed = show.fixtures.some((f) => f.plan);
   const runOn = placed ? L.view : "stage";
   const nextUp = followSecs !== null ? show.looks.find((l) => l.id === L.followOn!.lookId) : next;
-  const nowName = L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? "House lights up" : show.looks.length ? "Nothing yet" : "No looks yet");
+  const nowName = L.blackout ? "Blackout" : cur?.name ?? (L.houseUp ? tr("House lights up") : show.looks.length ? tr("Nothing yet") : tr("No looks yet"));
   const tempoFrom =
-    L.tempo.from === "tap" ? "Tapped" : L.tempo.from === "clock" ? "From the tracks' MIDI clock" : L.tempo.from === "click" ? "From the tracks' click" : L.tempo.from === "band" ? "From the kick drum" : L.tempo.from === "song" ? "From the song in the plan" : "No song tempo yet";
+    L.tempo.from === "tap" ? tr("Tapped") : L.tempo.from === "clock" ? tr("From the tracks' MIDI clock") : L.tempo.from === "click" ? tr("From the tracks' click") : L.tempo.from === "band" ? tr("From the kick drum") : L.tempo.from === "song" ? tr("From the song in the plan") : tr("No song tempo yet");
   // Numbered in list order, so a look keeps its number whichever tab is open.
   const numberOf = new Map(outline.map((o, i) => [o.look.id, i + 1]));
 
   return (
     <div className="lx-run">
       <div className="lx-run-main">
-        <section className="lx-run-stage" aria-label="Stage">
+        <section className="lx-run-stage" aria-label={tr("Stage")}>
           <div className="lx-run-bar">
-            <span className="lx-onair">Live output</span>
+            <span className="lx-onair">{tr("Live output")}</span>
             <span className="lx-spacer" />
             {placed && (
-              <div className="lx-mini-seg" role="group" aria-label="Show the stage as">
+              <div className="lx-mini-seg" role="group" aria-label={tr("Show the stage as")}>
                 <button className={runOn === "room" ? "on" : ""} aria-pressed={runOn === "room"} onClick={() => L.setView("room")}>
-                  Room
+                  {tr("Room")}
                 </button>
                 <button className={runOn === "stage" ? "on" : ""} aria-pressed={runOn === "stage"} onClick={() => L.setView("stage")}>
-                  Stage
+                  {tr("Stage")}
                 </button>
               </div>
             )}
@@ -221,7 +222,7 @@ function Run() {
           <div className="lx-looks-head">
             <span className="lx-looks-title">Looks</span>
             {cats.length > 2 && (
-              <div className="lx-tabs" role="group" aria-label="Show looks for">
+              <div className="lx-tabs" role="group" aria-label={tr("Show looks for")}>
                 {cats.map((c) => (
                   <button key={c} className={cat === c ? "on" : ""} aria-pressed={cat === c} onClick={() => setCat(c)}>
                     {c}
@@ -230,13 +231,13 @@ function Run() {
               </div>
             )}
             <span className="lx-spacer" />
-            <span className="lx-hint">Tap to fade</span>
+            <span className="lx-hint">{tr("Tap to fade")}</span>
             <button className="lx-link" onClick={() => setRehearsing(true)}>
-              Rehearse the service
+              {tr("Rehearse the service")}
             </button>
           </div>
           {show.looks.length === 0 ? (
-            <p className="lx-empty">No looks yet. Make your first one in Build, or start with the usual moments there.</p>
+            <p className="lx-empty">{tr("No looks yet. Make your first one in Build, or start with the usual moments there.")}</p>
           ) : (
             <div className="lx-lrows">
               {shown.map(({ look: l, parts }) => {
@@ -245,14 +246,14 @@ function Run() {
                 return (
                   <div key={l.id} className={`lx-lrow${live ? " live" : ""}`}>
                     <button className="lx-lrow-main" aria-pressed={l.id === currentId} onClick={() => L.go(l.id)} title={triggerText(l.trigger, l.fade)}>
-                      <span className="lx-lrow-no lx-num">{live ? <span className="lx-lrow-dot" aria-label="Live" /> : String(numberOf.get(l.id) ?? 0).padStart(2, "0")}</span>
+                      <span className="lx-lrow-no lx-num">{live ? <span className="lx-lrow-dot" aria-label={tr("Live")} /> : String(numberOf.get(l.id) ?? 0).padStart(2, "0")}</span>
                       <span className="lx-lrow-sw" style={{ background: lookPreview(l) }} aria-hidden />
                       <span className="lx-lrow-name">{l.name}</span>
                     </button>
                     {parts.length > 0 && (
-                      <span className="lx-lrow-parts" role="group" aria-label={`${l.name} parts, they play on the song's slides`}>
+                      <span className="lx-lrow-parts" role="group" aria-label={tr`${l.name} parts, they play on the song's slides`}>
                         {parts.map((p) => (
-                          <button key={p.id} className={p.id === currentId && !L.blackout ? "on" : ""} aria-pressed={p.id === currentId} title={`Play ${p.name} now`} onClick={() => L.go(p.id)}>
+                          <button key={p.id} className={p.id === currentId && !L.blackout ? "on" : ""} aria-pressed={p.id === currentId} title={tr`Play ${p.name} now`} onClick={() => L.go(p.id)}>
                             {p.section}
                           </button>
                         ))}
@@ -267,23 +268,23 @@ function Run() {
         </section>
       </div>
 
-      <aside className="lx-insp" aria-label="Running the lights">
+      <aside className="lx-insp" aria-label={tr("Running the lights")}>
         <section className="lx-insp-now">
-          <span className="lx-cap">{L.blackout ? "Stage" : "Now"}</span>
+          <span className="lx-cap">{L.blackout ? tr("Stage") : tr("Now", "heading")}</span>
           <span className="lx-now-name">{nowName}</span>
           <span className="lx-now-line" style={{ background: cur && !L.blackout ? lookPreview(cur) : "rgba(255,255,255,0.08)" }} aria-hidden />
           {cur && !L.blackout && <span className="lx-now-meta">{triggerText(cur.trigger, cur.fade)}</span>}
         </section>
 
         <section className="lx-insp-go">
-          <span className="lx-cap">{followSecs !== null ? `Next in ${followSecs}s` : "Up next"}</span>
+          <span className="lx-cap">{followSecs !== null ? tr`Next in ${followSecs}s` : tr("Up next")}</span>
           <div className="lx-next-row">
             <span className="lx-next-sw" style={{ background: nextUp ? lookPreview(nextUp) : "transparent" }} aria-hidden />
-            <span className="lx-next-name">{nextUp?.name ?? "End of the list"}</span>
+            <span className="lx-next-name">{nextUp?.name ?? tr("End of the list")}</span>
             {nextUp && <span className="lx-next-why">{triggerText(nextUp.trigger, nextUp.fade)}</span>}
           </div>
           <div className="lx-go-row">
-            <button className="lx-back" aria-label="Back one look" onClick={L.goBack} disabled={!prevLook(show.looks, currentId)}>
+            <button className="lx-back" aria-label={tr("Back one look")} onClick={L.goBack} disabled={!prevLook(show.looks, currentId)}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M15 18l-6-6 6-6" />
               </svg>
@@ -291,25 +292,25 @@ function Run() {
             <button className="lx-go" onClick={L.goNext} disabled={!next}>
               <b>GO</b>
               <span className="lx-go-name">{next?.name ?? ""}</span>
-              <kbd>Space</kbd>
+              <kbd>{tr("Space")}</kbd>
             </button>
           </div>
           <button className="lx-follow-row" role="switch" aria-checked={L.follow} onClick={() => L.setFollow(!L.follow)}>
             <span className={`lx-switch small${L.follow ? " on" : ""}`} aria-hidden>
               <span />
             </span>
-            {L.follow ? "Following ProPresenter and the plan" : "Paused, looks change when you tap"}
+            {L.follow ? tr("Following ProPresenter and the plan") : tr("Paused, looks change when you tap")}
           </button>
         </section>
 
         <LivePanel />
 
-        <section className="lx-insp-levels" aria-label="Levels">
-          <span className="lx-cap">Levels</span>
+        <section className="lx-insp-levels" aria-label={tr("Levels")}>
+          <span className="lx-cap">{tr("Levels")}</span>
           <div className="lx-faders">
-            <Fader label="All" value={L.allLights} onChange={L.setAllLights} main />
+            <Fader label={tr("All")} value={L.allLights} onChange={L.setAllLights} main />
             {show.areas.map((a) => (
-              <Fader key={a.id} label={a.name} value={a.level} onChange={(v) => L.setAreaLevel(a.id, v)} />
+              <Fader key={a.id} label={tr(a.name)} value={a.level} onChange={(v) => L.setAreaLevel(a.id, v)} />
             ))}
           </div>
         </section>
@@ -325,7 +326,7 @@ function Run() {
             <div className="lx-tempo-btns">
               {L.tempo.from === "tap" && (
                 <button className="lx-link" onClick={L.clearTap}>
-                  Stop
+                  {tr("Stop")}
                 </button>
               )}
               <button className="lx-btn" onClick={L.tap}>
@@ -337,11 +338,11 @@ function Run() {
           {L.haze.present && (
             <div className="lx-panel lx-haze-row">
               <div>
-                <div className="lx-strong">Haze</div>
+                <div className="lx-strong">{tr("Haze")}</div>
                 <div className="lx-muted">{hazeCaption(L.haze)}</div>
                 <TankWarning />
               </div>
-              <button role="switch" aria-checked={L.haze.on} aria-label="Haze" className={`lx-switch${L.haze.on ? " on" : ""}`} onClick={() => L.setHazeManual(!L.haze.on)}>
+              <button role="switch" aria-checked={L.haze.on} aria-label={tr("Haze")} className={`lx-switch${L.haze.on ? " on" : ""}`} onClick={() => L.setHazeManual(!L.haze.on)}>
                 <span />
               </button>
             </div>
@@ -349,41 +350,41 @@ function Run() {
           {L.effectsRunning.length > 0 && (
             <div className="lx-panel lx-tempo">
               <div>
-                <div className="lx-strong">Effects</div>
+                <div className="lx-strong">{tr("Effects")}</div>
                 <div className="lx-muted">{L.effectsRunning.join(", ")}</div>
               </div>
               <button className="lx-btn" onClick={L.stopEffects}>
-                Stop
+                {tr("Stop")}
               </button>
             </div>
           )}
           {(L.scheduleNow.running.length > 0 || L.scheduleNow.next || L.scheduleNow.skipped) && (
             <div className="lx-panel lx-schednow">
-              <span className="lx-strong">Schedule</span>
+              <span className="lx-strong">{tr("Schedule")}</span>
               {L.scheduleNow.running
                 .filter((r) => r.item.what.kind !== "haze")
                 .map((r) => (
                   <div key={r.item.id} className="lx-muted">
-                    <span className="lx-sched-now">On now</span> {describeWhat(r.item.what, show)} until {new Date(r.end).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                    <span className="lx-sched-now">{tr("On now")}</span> {describeWhat(r.item.what, show)}{tr(" until ")}{new Date(r.end).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
                   </div>
                 ))}
               {L.scheduleNow.next && (
                 <div className="lx-muted">
-                  Next: {describeWhat(L.scheduleNow.next.item.what, show)}, {whenNext(L.scheduleNow.next.at)}
+                  {tr("Next: ")}{describeWhat(L.scheduleNow.next.item.what, show)}, {whenNext(L.scheduleNow.next.at)}
                 </div>
               )}
               {L.scheduleNow.skipped && Date.now() - L.scheduleNow.skipped.at < 30 * 60_000 && (() => {
                 const it = show.schedule.find((x) => x.id === L.scheduleNow.skipped!.id);
-                return it ? <div className="lx-muted">Skipped {describeWhat(it.what, show)} because someone was running the lights.</div> : null;
+                return it ? <div className="lx-muted">{tr("Skipped ")}{describeWhat(it.what, show)}{tr(" because someone was running the lights.")}</div> : null;
               })()}
             </div>
           )}
         </section>
 
         <section className="lx-insp-foot">
-          <HoldButton label="Hold for blackout" active={L.blackout} activeLabel="Blackout. Tap a look to come back" onDone={() => L.setBlackout(true)} />
+          <HoldButton label={tr("Hold for blackout")} active={L.blackout} activeLabel="Blackout. Tap a look to come back" onDone={() => L.setBlackout(true)} />
           <button className="lx-quiet-btn" onClick={L.serviceOver}>
-            Service over: house up, stage off
+            {tr("Service over: house up, stage off")}
           </button>
         </section>
       </aside>
@@ -393,9 +394,9 @@ function Run() {
 }
 
 function hazeCaption(h: { on: boolean; why: string; until: number | null }) {
-  if (h.why === "manual" && h.until) return `On by hand until ${new Date(h.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
-  if (h.why === "schedule") return h.until ? `On by the schedule until ${new Date(h.until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "On by the schedule";
-  return "Off";
+  if (h.why === "manual" && h.until) return tr`On by hand until ${new Date(h.until).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}`;
+  if (h.why === "schedule") return h.until ? tr`On by the schedule until ${new Date(h.until).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}` : tr("On by the schedule");
+  return tr("Off");
 }
 
 /* ------------------------------------------------------------ live changes */
@@ -416,8 +417,8 @@ function LivePanel() {
   return (
     <div className="lx-panel lx-live">
       <div className="lx-row">
-        <span className="lx-strong">{selected.length ? (selected.length === 1 ? selFx[0]?.name ?? "1 light" : `${selected.length} lights`) : "Changed live"}</span>
-        <span className="lx-muted">{changed ? `${changed} changed` : "Tap a colour or move the slider"}</span>
+        <span className="lx-strong">{selected.length ? (selected.length === 1 ? selFx[0]?.name ?? tr("1 light") : tr`${selected.length} lights`) : tr("Changed live")}</span>
+        <span className="lx-muted">{changed ? tr`${changed} changed` : tr("Tap a colour or move the slider")}</span>
       </div>
       {selected.length > 0 && (
         <>
@@ -428,7 +429,7 @@ function LivePanel() {
             })}
           </div>
           <div className="lx-row">
-            <input type="range" min={0} max={100} value={Math.round(level * 100)} aria-label="Brightness of the picked lights" onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
+            <input type="range" min={0} max={100} value={Math.round(level * 100)} aria-label={tr("Brightness of the picked lights")} onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
             <span className="lx-num">{Math.round(level * 100)}%</span>
           </div>
           {movers.length > 0 && (
@@ -445,19 +446,19 @@ function LivePanel() {
       <div className="lx-row">
         {selected.length > 0 ? (
           <button className="lx-link" onClick={() => L.setSelected([])}>
-            Done
+            {tr("Done")}
           </button>
         ) : (
-          <span className="lx-muted">On top of the look until cleared.</span>
+          <span className="lx-muted">{tr("On top of the look until cleared.")}</span>
         )}
         {inEffects.length > 0 && (
           <button className="lx-link" onClick={() => L.stopEffectsFor(inEffects)}>
-            {inEffects.length === 1 ? "Stop effects on this light" : `Stop effects on these ${inEffects.length}`}
+            {inEffects.length === 1 ? tr("Stop effects on this light") : tr`Stop effects on these ${inEffects.length}`}
           </button>
         )}
         {changed > 0 && (
           <button className="lx-link danger" onClick={() => L.cancelEdit()}>
-            Clear live changes
+            {tr("Clear live changes")}
           </button>
         )}
       </div>
@@ -470,26 +471,26 @@ function LivePanel() {
 /** Learn a MIDI note: press Learn, then a key or pad. */
 function MidiLearnRow({ target, current, onClear }: { target: string | null; current: MidiKey | undefined; onClear: () => void }) {
   const L = useLighting();
-  if (!target) return <span className="lx-muted">Save the look first</span>;
+  if (!target) return <span className="lx-muted">{tr("Save the look first")}</span>;
   const learning = L.midiLearn === target;
   return (
     <span className="lx-midi">
-      <span className={current ? "" : "lx-muted"}>{learning ? "Press a key or pad now" : current ? describeMidi(current) : "None"}</span>
+      <span className={current ? "" : "lx-muted"}>{learning ? tr("Press a key or pad now") : current ? describeMidi(current) : tr("None")}</span>
       {learning ? (
         <button className="lx-link" onClick={() => L.setMidiLearn(null)}>
-          Cancel
+          {tr("Cancel")}
         </button>
       ) : (
         <button className="lx-chip" onClick={() => L.setMidiLearn(target)}>
-          Learn
+          {tr("Learn")}
         </button>
       )}
       {current && !learning && (
         <button className="lx-link danger" onClick={onClear}>
-          Clear
+          {tr("Clear", "lighting")}
         </button>
       )}
-      {current && [48, 50, 52].includes(current.note) && <span className="lx-muted">This note also moves ProPresenter.</span>}
+      {current && [48, 50, 52].includes(current.note) && <span className="lx-muted">{tr("This note also moves ProPresenter.")}</span>}
     </span>
   );
 }
@@ -499,23 +500,23 @@ function ControlsPanel() {
   const L = useLighting();
   const rows: { id: "go" | "back" | "blackout" | "house"; name: string }[] = [
     { id: "go", name: "GO" },
-    { id: "back", name: "Back one look" },
-    { id: "blackout", name: "Blackout on and off" },
-    { id: "house", name: "Service over (house up)" },
+    { id: "back", name: tr("Back one look") },
+    { id: "blackout", name: tr("Blackout on and off") },
+    { id: "house", name: tr("Service over (house up)") },
   ];
   const deck = ["lighting-go", "lighting-back", "lighting-look?n=3", "lighting-look?text=Sermon", "lighting-blackout", "lighting-house", "lighting-haze-on", "lighting-haze-off", "lighting-stop-effects"];
   return (
     <section className="lx-panel">
-      <span className="lx-cap">MIDI and Stream Deck</span>
-      <span className="lx-muted">Pick the MIDI input in Settings, Control Inputs. Then learn a note for each button. Looks learn their own note in Build.</span>
+      <span className="lx-cap">{tr("MIDI and Stream Deck")}</span>
+      <span className="lx-muted">{tr("Pick the MIDI input in Settings, Control Inputs. Then learn a note for each button. Looks learn their own note in Build.")}</span>
       {rows.map((r) => (
         <div key={r.id} className="lx-row">
           <span>{r.name}</span>
           <MidiLearnRow target={r.id} current={L.show.midi[r.id]} onClear={() => L.updateShow((s) => ({ ...s, midi: (({ [r.id]: _x, ...rest }) => rest)(s.midi) }))} />
         </div>
       ))}
-      <span className="lx-strong">Stream Deck, through Companion</span>
-      <span className="lx-muted">Point a button at these on the booth (admin password), like the other deck keys. deck-state includes what's on stage for button feedback.</span>
+      <span className="lx-strong">{tr("Stream Deck, through Companion")}</span>
+      <span className="lx-muted">{tr("Point a button at these on the booth (admin password), like the other deck keys. deck-state includes what's on stage for button feedback.")}</span>
       <code className="lx-deck">{deck.map((d) => `/api/deck/${d}`).join("\n")}</code>
     </section>
   );
@@ -526,22 +527,22 @@ function ControlsPanel() {
 /** A church with no lights yet: three steps instead of an empty stage. */
 function LightingWelcome({ go }: { go: (part: "walk" | "lights" | "connect" | "room") => void }) {
   const steps: { part: "lights" | "connect" | "room"; title: string; what: string; button: string }[] = [
-    { part: "lights", title: "Add your lights", what: "Search about 2,400 lights by maker and model, or import the patch list your lighting app exports.", button: "Add lights" },
-    { part: "connect", title: "Connect them", what: "Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights on the network.", button: "Connections" },
-    { part: "room", title: "Lay out the room", what: "Put each light where it hangs, so the stage on screen looks like your room. Lightkey layouts come straight across.", button: "Room plan" },
+    { part: "lights", title: tr("Add your lights"), what: tr("Search about 2,400 lights by maker and model, or import the patch list your lighting app exports."), button: tr("Add lights") },
+    { part: "connect", title: tr("Connect them"), what: tr("Plug a USB DMX box (like an Enttec DMX USB Pro) into this computer, or send Art-Net or sACN to lights on the network."), button: tr("Connections") },
+    { part: "room", title: tr("Lay out the room"), what: tr("Put each light where it hangs, so the stage on screen looks like your room. Lightkey layouts come straight across."), button: tr("Room plan") },
   ];
   return (
     <section className="lx-welcome">
       <div>
-        <div className="lx-h1">Lighting, for volunteers</div>
-        <p className="lx-muted">Looks anyone can run, a schedule for the house lights and hazer, and a stage that follows ProPresenter and the plan. The setup walk takes you from an empty rig to your first looks, one step at a time. It can bring in a Vista 3 show or a patch list, so nobody retypes the rig.</p>
+        <div className="lx-h1">{tr("Lighting, for volunteers")}</div>
+        <p className="lx-muted">{tr("Looks anyone can run, a schedule for the house lights and hazer, and a stage that follows ProPresenter and the plan. The setup walk takes you from an empty rig to your first looks, one step at a time. It can bring in a Vista 3 show or a patch list, so nobody retypes the rig.")}</p>
       </div>
       <div className="lx-row">
         <button className="lx-btn primary" onClick={() => go("walk")}>
-          Start setup
+          {tr("Start setup")}
         </button>
       </div>
-      <p className="lx-muted">Or go straight to one part:</p>
+      <p className="lx-muted">{tr("Or go straight to one part:")}</p>
       <ol className="lx-welcome-steps">
         {steps.map((st, i) => (
           <li key={st.part} className="lx-panel">
@@ -555,7 +556,7 @@ function LightingWelcome({ go }: { go: (part: "walk" | "lights" | "connect" | "r
         ))}
       </ol>
       <button className="lx-link" onClick={() => openHelp("lighting-start")}>
-        How lighting works in ProDeck
+        {tr("How lighting works in ProDeck")}
       </button>
     </section>
   );
@@ -587,7 +588,7 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
   if (!open)
     return (
       <button className="lx-link lx-describe-open" onClick={() => setOpen(true)}>
-        Describe it instead
+        {tr("Describe it instead")}
       </button>
     );
   return (
@@ -596,14 +597,14 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
         className="lx-input"
         rows={3}
         autoFocus
-        placeholder="Warm front light on the pastor, deep blue on the band, movers fanned slowly over the room"
-        aria-label="Describe the look"
+        placeholder={tr("Warm front light on the pastor, deep blue on the band, movers fanned slowly over the room")}
+        aria-label={tr("Describe the look")}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <div className="lx-row">
         <button className="lx-link" onClick={() => setOpen(false)}>
-          Close
+          {tr("Close")}
         </button>
         <button
           className="lx-btn primary"
@@ -616,7 +617,7 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
               // Faces stay lit unless they asked for dark.
               const r = applyDesign(d, L.show, RIG_HELPERS, { faces: !ASKS_FOR_DARK.test(text) });
               onDraft(r);
-              setMsg(`${d.why ? `${d.why} ` : ""}Drafted on the stage${L.buildMode === "preview" ? " picture" : ""}. Change anything, then Save look.${r.unknown.length ? ` It mentioned ${r.unknown.join(", ")}, which aren't in this rig.` : ""}`);
+              setMsg(tr`${d.why ? `${d.why} ` : ""}Drafted on the stage${L.buildMode === "preview" ? " picture" : ""}. Change anything, then Save look.${r.unknown.length ? tr` It mentioned ${r.unknown.join(", ")}, which aren't in this rig.` : ""}`);
             } catch (e) {
               setMsg(e instanceof Error ? e.message : String(e));
             } finally {
@@ -624,20 +625,20 @@ function DescribeLook({ onDraft }: { onDraft: (r: ReturnType<typeof applyDesign>
             }
           }}
         >
-          {busy ? "Drafting..." : "Draft it"}
+          {busy ? tr("Drafting...") : tr("Draft it")}
         </button>
       </div>
-      {ready === false && <span className="lx-muted">This uses Ask ProDeck. Set it up in Settings, then come back.</span>}
+      {ready === false && <span className="lx-muted">{tr("This uses Ask ProDeck. Set it up in Settings, then come back.")}</span>}
       {msg && <span className="lx-muted">{msg}</span>}
     </div>
   );
 }
 
 const CLOCKS: { id: CueClock; name: string }[] = [
-  { id: "look", name: "From when this look starts" },
-  { id: "media", name: "ProPresenter video time" },
-  { id: "audio", name: "ProPresenter audio time" },
-  { id: "timecode", name: "Timecode from the tracks (MIDI)" },
+  { id: "look", name: tr("From when this look starts") },
+  { id: "media", name: tr("ProPresenter video time") },
+  { id: "audio", name: tr("ProPresenter audio time") },
+  { id: "timecode", name: tr("Timecode from the tracks (MIDI)") },
 ];
 
 /** Build: a sequence of timed cues inside a look. Each cue plays another
@@ -650,13 +651,13 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
   const add = (at: number) => {
     const after = [...cues].sort((a, b) => b.at - a.at)[0];
     const pick = others.find((l) => !cues.some((c) => c.lookId === l.id)) ?? others[0];
-    if (!pick) return setMsg("Make another look first: a cue plays a different look.");
+    if (!pick) return setMsg(tr("Make another look first: a cue plays a different look."));
     setMsg("");
     setCues([...cues, { at: Math.round(at * 10) / 10, lookId: after && after.at >= at ? after.lookId : pick.id }]);
   };
   const addNow = async () => {
     if (clock === "timecode") {
-      if (L.timecode === null) return setMsg("No timecode is coming in. Start the tracks, and check the MIDI input in Settings.");
+      if (L.timecode === null) return setMsg(tr("No timecode is coming in. Start the tracks, and check the MIDI input in Settings."));
       return add(L.timecode);
     }
     try {
@@ -664,26 +665,26 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
       if (typeof t !== "number") throw new Error();
       add(t);
     } catch {
-      setMsg("ProPresenter didn't give a time. Is it connected, with the media playing?");
+      setMsg(tr("ProPresenter didn't give a time. Is it connected, with the media playing?"));
     }
   };
   if (!cues.length)
     return (
       <div className="lx-row">
-        <span>Timed cues</span>
+        <span>{tr("Timed cues")}</span>
         <span className="lx-then">
           <button className="lx-link" onClick={() => add(10)} disabled={!others.length}>
-            Make this a sequence
+            {tr("Make this a sequence")}
           </button>
-          <span className="lx-muted">{others.length ? "Play other looks at set times" : "Needs another look first"}</span>
+          <span className="lx-muted">{others.length ? tr("Play other looks at set times") : tr("Needs another look first")}</span>
         </span>
       </div>
     );
   return (
     <div className="lx-cues">
       <div className="lx-row">
-        <span>Timed cues</span>
-        <select className="lx-select" aria-label="What the cue times count from" value={clock} onChange={(e) => setClock(e.target.value as CueClock)}>
+        <span>{tr("Timed cues")}</span>
+        <select className="lx-select" aria-label={tr("What the cue times count from")} value={clock} onChange={(e) => setClock(e.target.value as CueClock)}>
           {CLOCKS.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -693,13 +694,13 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
       </div>
       <ol className="lx-cue-rows">
         <li className="lx-muted">
-          <span className="lx-num">0:00</span> This look
+          <span className="lx-num">0:00</span>{tr(" This look")}
         </li>
         {cues.map((c, i) => (
           <li key={`${i}-${c.at}`}>
             <input
               className="lx-input tiny lx-num"
-              aria-label={`Cue ${i + 1} time, minutes and seconds`}
+              aria-label={tr`Cue ${i + 1} time, minutes and seconds`}
               defaultValue={showTime(c.at)}
               onBlur={(e) => {
                 const t = readTime(e.target.value);
@@ -708,7 +709,7 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
               }}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
             />
-            <select className="lx-select" aria-label={`Cue ${i + 1} look`} value={c.lookId} onChange={(e) => set(i, { lookId: e.target.value })}>
+            <select className="lx-select" aria-label={tr`Cue ${i + 1} look`} value={c.lookId} onChange={(e) => set(i, { lookId: e.target.value })}>
               {others.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -716,21 +717,21 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
               ))}
             </select>
             <label className="lx-muted lx-cue-fade">
-              fade
+              {tr("fade")}
               <input
                 className="lx-input tiny"
                 type="number"
                 min={0}
                 max={30}
                 step={0.5}
-                aria-label={`Cue ${i + 1} fade, in seconds`}
+                aria-label={tr`Cue ${i + 1} fade, in seconds`}
                 placeholder={String(L.show.looks.find((l) => l.id === c.lookId)?.fade ?? 3)}
                 value={c.fade ?? ""}
                 onChange={(e) => set(i, e.target.value === "" ? { fade: undefined } : { fade: Math.max(0, Math.min(30, Number(e.target.value))) })}
               />
               s
             </label>
-            <button className="lx-x small" aria-label={`Remove cue ${i + 1}`} onClick={() => setCues(cues.filter((_, k) => k !== i))}>
+            <button className="lx-x small" aria-label={tr`Remove cue ${i + 1}`} onClick={() => setCues(cues.filter((_, k) => k !== i))}>
               ×
             </button>
           </li>
@@ -738,21 +739,21 @@ function CuesEditor({ lookId, cues, setCues, clock, setClock }: { lookId: string
       </ol>
       <div className="lx-row lx-cue-add">
         <button className="lx-chip" onClick={() => add((cues.length ? Math.max(...cues.map((c) => c.at)) : 0) + 10)}>
-          Add a cue
+          {tr("Add a cue")}
         </button>
         {clock !== "look" && (
           <button className="lx-chip" onClick={() => void addNow()}>
-            {clock === "timecode" ? "Add one at the timecode now" : "Add one at ProPresenter's time now"}
+            {clock === "timecode" ? tr("Add one at the timecode now") : tr("Add one at ProPresenter's time now")}
           </button>
         )}
-        {clock === "timecode" && <span className="lx-muted lx-num">{L.timecode !== null ? `Timecode ${showTime(L.timecode)}` : "No timecode coming in"}</span>}
+        {clock === "timecode" && <span className="lx-muted lx-num">{L.timecode !== null ? `Timecode ${showTime(L.timecode)}` : tr("No timecode coming in")}</span>}
       </div>
       <span className="lx-muted">
         {clock === "look"
-          ? "Times count from when this look starts, however it's started: a tap, the plan, or a slide. Then, if set, counts from the end of the sequence. Save look to keep the cues."
+          ? tr("Times count from when this look starts, however it's started: a tap, the plan, or a slide. Then, if set, counts from the end of the sequence. Save look to keep the cues.")
           : clock === "timecode"
-            ? "Times are the tracks' timecode (hours:minutes:seconds). With Follow on, the sequence starts by itself when the timecode reaches its first cue, and stays on the timecode when the tracks jump. It ends when the timecode has stopped for half a minute. Save look to keep the cues."
-            : "Times follow the media that's playing when this look starts, so jumping it back or forward lands on the right cue. The sequence ends when that media is replaced or stops for half a minute; Then, if set, counts from there. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues."}
+            ? tr("Times are the tracks' timecode (hours:minutes:seconds). With Follow on, the sequence starts by itself when the timecode reaches its first cue, and stays on the timecode when the tracks jump. It ends when the timecode has stopped for half a minute. Save look to keep the cues.")
+            : tr("Times follow the media that's playing when this look starts, so jumping it back or forward lands on the right cue. The sequence ends when that media is replaced or stops for half a minute; Then, if set, counts from there. Play the media and use Add one at ProPresenter's time now to catch a moment. Save look to keep the cues.")}
       </span>
       {msg && <span className="lx-err">{msg}</span>}
     </div>
@@ -768,11 +769,11 @@ function FadePick({ label, value, onChange }: { label: string; value: number | n
       <div className="lx-row">
         {FADES.map((f) => (
           <button key={f} className={`lx-chip${value === f ? " on" : ""}`} aria-pressed={value === f} onClick={() => onChange(f)}>
-            {f === 0 ? "Snap" : `${f}s`}
+            {f === 0 ? tr("Snap") : `${f}s`}
           </button>
         ))}
         <button className={`lx-chip${value === null ? " on" : ""}`} aria-pressed={value === null} onClick={() => onChange(null)}>
-          Let it choose
+          {tr("Let it choose")}
         </button>
       </div>
     </div>
@@ -792,26 +793,26 @@ function DeleteLook({ look }: { look: Look }) {
         className="lx-link danger"
         onClick={async () => {
           if (parts.length) setAsking(true);
-          else if (await askConfirm(`Delete the look ${look.name}?${scheduleNote(L.show, [look.id])}`, "Delete")) L.deleteLook(look.id);
+          else if (await askConfirm(tr`Delete the look ${look.name}?${scheduleNote(L.show, [look.id])}`, tr("Delete"))) L.deleteLook(look.id);
         }}
       >
-        Delete this look
+        {tr("Delete this look")}
       </button>
     );
   return (
-    <div className="lx-delete-song" role="group" aria-label={`Delete ${look.name}`}>
-      <span className="lx-strong">Delete {look.name}?</span>
+    <div className="lx-delete-song" role="group" aria-label={tr`Delete ${look.name}`}>
+      <span className="lx-strong">{tr("Delete ")}{look.name}?</span>
       <span className="lx-muted">
-        It has {parts.length === 1 ? "1 part" : `${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}. Undo brings it back.{scheduleNote(L.show, [look.id, ...parts.map((p) => p.id)])}
+        {tr("It has ")}{parts.length === 1 ? tr("1 part") : tr`${parts.length} parts`}: {parts.map((p) => p.section).join(", ")}{tr(". Undo brings it back.")}{scheduleNote(L.show, [look.id, ...parts.map((p) => p.id)])}
       </span>
       <button className="lx-btn danger" onClick={() => L.deleteLooks([look.id, ...parts.map((p) => p.id)])}>
-        Delete the song and its parts
+        {tr("Delete the song and its parts")}
       </button>
       <button className="lx-btn" onClick={() => L.deleteLook(look.id)}>
-        Only the song's own look
+        {tr("Only the song's own look")}
       </button>
       <button className="lx-link" onClick={() => setAsking(false)}>
-        Cancel
+        {tr("Cancel")}
       </button>
     </div>
   );
@@ -820,7 +821,7 @@ function DeleteLook({ look }: { look: Look }) {
 /** A line for a delete confirmation when the schedule plays any of these. */
 function scheduleNote(show: { schedule: { what: { kind: string; lookId?: string } }[] }, ids: string[]): string {
   const n = show.schedule.filter((x) => x.what.kind === "look" && ids.includes(x.what.lookId ?? "")).length;
-  return n ? ` The schedule plays ${ids.length === 1 ? "it" : "some of them"}: ${n === 1 ? "that entry" : `those ${n} entries`} will need another look.` : "";
+  return n ? tr` The schedule plays ${ids.length === 1 ? tr("it", "look") : tr("some of them")}: ${n === 1 ? tr("that entry") : tr`those ${n} entries`} will need another look.` : "";
 }
 
 /** Build: draft looks for the Planning Center plan. Pick how many looks a
@@ -888,7 +889,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
     try {
       const designed = await designPlan(
         items.map((i) => ({ title: i.title, type: i.type, description: i.description, bpm: i.bpm, sections: i.sections, ask: asks[i.id] })),
-        theme ? `${direction.trim()}${direction.trim() ? ". " : ""}Colours for this service: ${describeTheme(theme)}. Use them for the songs' main colours.` : direction,
+        theme ? tr`${direction.trim()}${direction.trim() ? ". " : ""}Colours for this service: ${describeTheme(theme)}. Use them for the songs' main colours.` : direction,
         L.show,
         RIG_HELPERS,
         (body) => assistComplete(body as Json),
@@ -906,7 +907,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
           return { look, why: d.why ?? "", keep: true };
         }),
       );
-      if (unknown.size) setMsg(`Not in this rig, so left out: ${[...unknown].join(", ")}.`);
+      if (unknown.size) setMsg(tr`Not in this rig, so left out: ${[...unknown].join(", ")}.`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -914,14 +915,14 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
     }
   };
   const kept = drafts?.filter((d) => d.keep) ?? [];
-  const firesOn = (t: Trigger) => (t.kind === "pco" ? `When the plan reaches ${t.title}` : t.kind === "group" ? (t.song ? `${t.song}'s ${t.name} slides` : `Every ${t.name}`) : "When someone taps it");
+  const firesOn = (t: Trigger) => (t.kind === "pco" ? tr`When the plan reaches ${t.title}` : t.kind === "group" ? (t.song ? tr`${t.song}'s ${t.name} slides` : tr`Every ${t.name}`) : tr("When someone taps it"));
   return (
     <div className="lx-modal" role="dialog" aria-modal="true" aria-labelledby="lx-plandraft-title" onClick={onClose}>
       <div className="lx-modal-card lx-plandraft" onClick={(e) => e.stopPropagation()}>
         <div className="lx-h1" id="lx-plandraft-title">
-          Draft looks from the plan
+          {tr("Draft looks from the plan")}
         </div>
-        {!items.length && <span className="lx-muted">No plan is loaded from Planning Center yet.</span>}
+        {!items.length && <span className="lx-muted">{tr("No plan is loaded from Planning Center yet.")}</span>}
         {items.length > 0 && !drafts && (
           <>
             <span className="lx-muted">
@@ -929,24 +930,24 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 const t = pco.plans.find((p) => p.id === pco.selectedPlanId)?.title;
                 return t ? `${t}: ` : "";
               })()}
-              {items.length} items. It reads each item's title, type, notes, tempo and song sections, and your rig. It doesn't see lyrics or slides. Each song keeps one colour, and the front light stays on the people on stage.
+              {items.length}{tr(" items. It reads each item's title, type, notes, tempo and song sections, and your rig. It doesn't see lyrics or slides. Each song keeps one colour, and the front light stays on the people on stage.")}
             </span>
             {haveLooks.length > 0 && (
               <div className="lx-reuse">
                 <span className="lx-muted">
-                  {redo ? "Drafting new looks for every song, including " : "Already have looks, so they're used again: "}
+                  {redo ? tr("Drafting new looks for every song, including ") : tr("Already have looks, so they're used again: ")}
                   {haveLooks.join(", ")}.
                 </span>
                 <label className="lx-check">
                   <input type="checkbox" checked={redo} onChange={(e) => setRedo(e.target.checked)} />
-                  <span>Redo songs that already have looks (their old looks are replaced)</span>
+                  <span>{tr("Redo songs that already have looks (their old looks are replaced)")}</span>
                 </label>
               </div>
             )}
-            <span className="lx-cap">Looks for each song</span>
-            <div className="lx-chips" role="group" aria-label="Sections that get their own look">
+            <span className="lx-cap">{tr("Looks for each song")}</span>
+            <div className="lx-chips" role="group" aria-label={tr("Sections that get their own look")}>
               <button className={`lx-chip${sections.length ? "" : " on"}`} aria-pressed={!sections.length} onClick={() => setSections([])}>
-                One look only
+                {tr("One look only")}
               </button>
               {SONG_SECTIONS.map((name) => {
                 const on = sections.includes(name);
@@ -959,15 +960,15 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
             </div>
             <span className="lx-muted">
               {sections.length
-                ? "A main look for each song, plus these sections. Any other section borrows one: a pre chorus uses the verse look, a refrain or tag the chorus look, and the rest the song's main look."
-                : "One look per song, playing when the plan reaches it."}
+                ? tr("A main look for each song, plus these sections. Any other section borrows one: a pre chorus uses the verse look, a refrain or tag the chorus look, and the rest the song's main look.")
+                : tr("One look per song, playing when the plan reaches it.")}
             </span>
-            <span className="lx-cap">The whole service</span>
-            <textarea className="lx-input" rows={2} placeholder="Anything to go for? Christmas: reds and golds, calm and warm for communion" aria-label="Direction for the whole service" value={direction} onChange={(e) => setDirection(e.target.value)} />
+            <span className="lx-cap">{tr("The whole service")}</span>
+            <textarea className="lx-input" rows={2} placeholder={tr("Anything to go for? Christmas: reds and golds, calm and warm for communion")} aria-label={tr("Direction for the whole service")} value={direction} onChange={(e) => setDirection(e.target.value)} />
             <label className="lx-row lx-plan-theme">
-              <span className="lx-muted">Colours</span>
+              <span className="lx-muted">{tr("Colours")}</span>
               <select className="lx-select" value={themeId} onChange={(e) => setThemeId(e.target.value)}>
-                <option value="">Let it choose</option>
+                <option value="">{tr("Let it choose")}</option>
                 {themes.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}: {describeTheme(t).replace(/ \(#[0-9a-f]{6}\)/g, "")}
@@ -975,7 +976,7 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
-            <span className="lx-cap">Each song or moment</span>
+            <span className="lx-cap">{tr("Each song or moment")}</span>
             <ul className="lx-plan-items">
               {toDraft.map((i) => {
                 const ask = asks[i.id] ?? "";
@@ -985,10 +986,10 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                     <div className="lx-row">
                       <span className="lx-plan-item-name">
                         <span className="lx-strong">{i.title}</span>
-                        <span className="lx-muted">{/song/i.test(i.type) ? "Song" : i.type === "media" ? "Media" : "Item"}</span>
+                        <span className="lx-muted">{/song/i.test(i.type) ? tr("Song") : i.type === "media" ? tr("Media") : tr("Item")}</span>
                       </span>
                       <button className="lx-link" aria-expanded={open} onClick={() => setNoteOpen(open ? null : i.id)}>
-                        {ask ? "Edit note" : "Add a note"}
+                        {ask ? tr("Edit note") : tr("Add a note")}
                       </button>
                     </div>
                     {open ? (
@@ -996,8 +997,8 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                         className="lx-input"
                         rows={2}
                         autoFocus
-                        aria-label={`What you want for ${i.title}`}
-                        placeholder={/song/i.test(i.type) ? "Deep red, haze on, keep it still until the bridge" : "House at half, warm on the speaker only"}
+                        aria-label={tr`What you want for ${i.title}`}
+                        placeholder={/song/i.test(i.type) ? tr("Deep red, haze on, keep it still until the bridge") : tr("House at half, warm on the speaker only")}
                         value={ask}
                         onChange={(e) => setAsk(i.id, e.target.value)}
                       />
@@ -1008,18 +1009,18 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 );
               })}
             </ul>
-            <span className="lx-cap">Fade times</span>
+            <span className="lx-cap">{tr("Fade times")}</span>
             <div className="lx-fadepick">
-              <FadePick label="From one song or moment to the next" value={fadeItems} onChange={setFadeItems} />
-              <FadePick label="Between parts of a song" value={fadeParts} onChange={setFadeParts} />
+              <FadePick label={tr("From one song or moment to the next")} value={fadeItems} onChange={setFadeItems} />
+              <FadePick label={tr("Between parts of a song")} value={fadeParts} onChange={setFadeParts} />
             </div>
-            <span className="lx-muted">Section looks fire on that song's slides in ProPresenter, so the song's name in Pro needs to match the plan. Follow has to be on in Run.</span>
+            <span className="lx-muted">{tr("Section looks fire on that song's slides in ProPresenter, so the song's name in Pro needs to match the plan. Follow has to be on in Run.")}</span>
           </>
         )}
         {drafts && (
           <>
             <span className="lx-muted">
-              {drafts.length} looks drafted. Untick any you don't want, then add them. You can change any of them in Build afterwards.
+              {drafts.length}{tr(" looks drafted. Untick any you don't want, then add them. You can change any of them in Build afterwards.")}
             </span>
             <ul className="lx-drafts">
               {drafts.map((d, n) => (
@@ -1029,21 +1030,21 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                     <span>
                       <span className="lx-strong">{d.look.name}</span>
                       <span className="lx-draft-fade">
-                        <span className="lx-muted">Fade</span>
+                        <span className="lx-muted">{tr("Fade")}</span>
                         <input
                           className="lx-input tiny"
                           type="number"
                           min={0}
                           max={30}
                           step={0.5}
-                          aria-label={`Fade into ${d.look.name}, in seconds`}
+                          aria-label={tr`Fade into ${d.look.name}, in seconds`}
                           value={d.look.fade}
                           onChange={(e) => setDrafts(drafts.map((x, k) => (k === n ? { ...x, look: { ...x.look, fade: Math.max(0, Math.min(30, Number(e.target.value) || 0)) } } : x)))}
                         />
                         <span className="lx-muted">s</span>
                       </span>
                       <span className="lx-muted">
-                        {firesOn(d.look.trigger)} · {Object.keys(d.look.values).length} lights{d.look.effects.length ? ` · ${d.look.effects.length === 1 ? "1 effect" : `${d.look.effects.length} effects`}` : ""}
+                        {firesOn(d.look.trigger)} · {Object.keys(d.look.values).length}{tr(" lights")}{d.look.effects.length ? ` · ${d.look.effects.length === 1 ? tr("1 effect") : tr`${d.look.effects.length} effects`}` : ""}
                       </span>
                       {d.why && <span className="lx-muted lx-draft-why">{d.why}</span>}
                     </span>
@@ -1053,11 +1054,11 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
             </ul>
           </>
         )}
-        {ready === false && <span className="lx-muted">This uses Ask ProDeck. Set it up in Settings, then come back.</span>}
+        {ready === false && <span className="lx-muted">{tr("This uses Ask ProDeck. Set it up in Settings, then come back.")}</span>}
         {msg && <span className="lx-muted">{msg}</span>}
         <div className="lx-modal-btns">
           <button className="lx-btn" onClick={drafts ? () => setDrafts(null) : onClose}>
-            {drafts ? "Start over" : "Cancel"}
+            {drafts ? tr("Start over") : tr("Cancel")}
           </button>
           {drafts ? (
             <button
@@ -1069,15 +1070,15 @@ function PlanDraft({ onClose }: { onClose: () => void }) {
                 if (redone.size) L.deleteLooks(L.show.looks.filter((l) => l.song && redone.has(l.song.trim().toLowerCase())).map((l) => l.id));
                 L.addLooks(kept.map((d) => d.look));
                 setDrafts(null);
-                setMsg(`Added ${kept.length} looks to the end of the list.`);
+                setMsg(tr`Added ${kept.length} looks to the end of the list.`);
                 onClose();
               }}
             >
-              Add {kept.length === 1 ? "this look" : `these ${kept.length} looks`}
+              {tr("Add ")}{kept.length === 1 ? tr("this look") : tr`these ${kept.length} looks`}
             </button>
           ) : (
             <button className="lx-btn primary" disabled={!toDraft.length || busy || ready === false} onClick={() => void draft()}>
-              {busy ? (step ? (step.done === 0 ? "Sketching the service..." : `Drafting ${step.done} of ${step.total}...`) : "Drafting...") : "Draft looks"}
+              {busy ? (step ? (step.done === 0 ? tr("Sketching the service...") : tr`Drafting ${step.done} of ${step.total}...`) : tr("Drafting...")) : tr("Draft looks")}
             </button>
           )}
         </div>
@@ -1106,11 +1107,11 @@ function BackupPanel() {
   const putBack = async (c: LightingCopy) => {
     try {
       const next = readShow(JSON.parse(await lightingCopyRead(c.name)));
-      const when = new Date(c.at * 1000).toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" });
-      if (!(await askConfirm(`Put back the copy from ${when} (${c.label.toLowerCase()}): ${next.fixtures.length} lights and ${next.looks.length} looks? What's here now is kept as a copy first.`, "Put back"))) return;
-      await L.saveCopy("Before putting back a copy");
-      L.updateShow(() => next, "putting back a copy");
-      setMsg(`Put back: ${next.fixtures.length} lights, ${next.looks.length} looks. Undo in Build takes it back again.`);
+      const when = new Date(c.at * 1000).toLocaleString(locale(), { weekday: "long", hour: "numeric", minute: "2-digit" });
+      if (!(await askConfirm(tr`Put back the copy from ${when} (${c.label.toLowerCase()}): ${next.fixtures.length} lights and ${next.looks.length} looks? What's here now is kept as a copy first.`, tr("Put back")))) return;
+      await L.saveCopy(tr("Before putting back a copy"));
+      L.updateShow(() => next, tr("putting back a copy"));
+      setMsg(tr`Put back: ${next.fixtures.length} lights, ${next.looks.length} looks. Undo in Build takes it back again.`);
       void refreshCopies();
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e));
@@ -1122,7 +1123,7 @@ function BackupPanel() {
     try {
       return JSON.parse(await f.text()) as unknown;
     } catch {
-      throw new Error("That file isn't a ProDeck lighting file.");
+      throw new Error(tr("That file isn't a ProDeck lighting file."));
     }
   };
   const exportIt = async () => {
@@ -1132,44 +1133,44 @@ function BackupPanel() {
       a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       a.download = "ProDeck-lighting.json";
       a.click();
-      setMsg("Saved ProDeck-lighting.json.");
+      setMsg(tr("Saved ProDeck-lighting.json."));
       return;
     }
     try {
       const where = await lightingExport(text);
-      setMsg(`Saved to ${where.replace(/^.*\/Desktop\//, "the Desktop: ")}.`);
+      setMsg(tr`Saved to ${where.replace(/^.*\/Desktop\//, tr("the Desktop: "))}.`);
     } catch (e) {
       setMsg(String(e));
     }
   };
   return (
     <section className="lx-panel">
-      <span className="lx-cap">Backup</span>
+      <span className="lx-cap">{tr("Backup")}</span>
       <div className="lx-row">
         <span>
-          <span className="lx-strong">Save the lighting setup</span>
-          <span className="lx-muted">Every light, the room plan, looks, schedule and settings, in one file.</span>
+          <span className="lx-strong">{tr("Save the lighting setup")}</span>
+          <span className="lx-muted">{tr("Every light, the room plan, looks, schedule and settings, in one file.")}</span>
         </span>
         <button className="lx-btn" onClick={() => void exportIt()}>
-          Export
+          {tr("Export")}
         </button>
       </div>
       <div className="lx-row">
         <span>
-          <span className="lx-strong">Add looks from a file</span>
-          <span className="lx-muted">Keeps everything here and adds the file's looks, matching lights by name or address.</span>
+          <span className="lx-strong">{tr("Add looks from a file")}</span>
+          <span className="lx-muted">{tr("Keeps everything here and adds the file's looks, matching lights by name or address.")}</span>
         </span>
         <button className="lx-btn" onClick={() => addRef.current?.click()}>
-          Add looks
+          {tr("Add looks")}
         </button>
       </div>
       <div className="lx-row">
         <span>
-          <span className="lx-strong">Replace everything from a file</span>
-          <span className="lx-muted">For restoring a backup. What's here now is replaced.</span>
+          <span className="lx-strong">{tr("Replace everything from a file")}</span>
+          <span className="lx-muted">{tr("For restoring a backup. What's here now is replaced.")}</span>
         </span>
         <button className="lx-btn" onClick={() => allRef.current?.click()}>
-          Replace
+          {tr("Replace")}
         </button>
       </div>
       <input
@@ -1183,13 +1184,13 @@ function BackupPanel() {
           if (!f) return;
           try {
             const r = mergeLooks(L.show, await read(f));
-            if (r.added.length >= 3) void L.saveCopy(`Before adding ${r.added.length} looks from a file`);
-            L.updateShow(() => r.show, "adding looks from a file", ["looks"]);
+            if (r.added.length >= 3) void L.saveCopy(tr`Before adding ${r.added.length} looks from a file`);
+            L.updateShow(() => r.show, tr("adding looks from a file"), ["looks"]);
             setMsg(
               [
-                r.added.length ? `Added ${r.added.length === 1 ? "1 look" : `${r.added.length} looks`}: ${r.added.join(", ")}.` : "No looks in that file use lights in this rig.",
-                r.skipped.length ? `Skipped ${r.skipped.join(", ")} (none of its lights are here).` : "",
-                r.unmatched.length ? `${r.unmatched.length} of the file's lights aren't in this rig.` : "",
+                r.added.length ? tr`Added ${r.added.length === 1 ? tr("1 look") : tr`${r.added.length} looks`}: ${r.added.join(", ")}.` : tr("No looks in that file use lights in this rig."),
+                r.skipped.length ? tr`Skipped ${r.skipped.join(", ")} (none of its lights are here).` : "",
+                r.unmatched.length ? tr`${r.unmatched.length} of the file's lights aren't in this rig.` : "",
               ]
                 .filter(Boolean)
                 .join(" "),
@@ -1210,12 +1211,12 @@ function BackupPanel() {
           if (!f) return;
           try {
             const next = readShow(await read(f));
-            if (!next.fixtures.length && !next.looks.length) throw new Error("That file has no lights or looks in it.");
-            if (!(await askConfirm(`Replace this lighting setup with the file's ${next.fixtures.length} lights and ${next.looks.length} looks? A copy of this one is kept below.`, "Replace"))) return;
-            await L.saveCopy("Before replacing everything");
-            L.updateShow(() => next, "replacing everything");
+            if (!next.fixtures.length && !next.looks.length) throw new Error(tr("That file has no lights or looks in it."));
+            if (!(await askConfirm(tr`Replace this lighting setup with the file's ${next.fixtures.length} lights and ${next.looks.length} looks? A copy of this one is kept below.`, tr("Replace")))) return;
+            await L.saveCopy(tr("Before replacing everything"));
+            L.updateShow(() => next, tr("replacing everything"));
             void refreshCopies();
-            setMsg(`Replaced: ${next.fixtures.length} lights, ${next.looks.length} looks.`);
+            setMsg(tr`Replaced: ${next.fixtures.length} lights, ${next.looks.length} looks.`);
           } catch (err) {
             setMsg(err instanceof Error ? err.message : String(err));
           }
@@ -1224,20 +1225,20 @@ function BackupPanel() {
       {msg && <p className="lx-muted">{msg}</p>}
       {!IS_WEB_CLIENT && (
         <>
-          <span className="lx-cap">Copies kept on this computer</span>
-          <span className="lx-muted">ProDeck keeps one at the start of each day and before big changes: deleting looks, redoing songs, bringing looks in, new colours. The newest 20 are kept.</span>
+          <span className="lx-cap">{tr("Copies kept on this computer")}</span>
+          <span className="lx-muted">{tr("ProDeck keeps one at the start of each day and before big changes: deleting looks, redoing songs, bringing looks in, new colours. The newest 20 are kept.")}</span>
           {copies === null ? null : copies.length === 0 ? (
-            <span className="lx-muted">None yet.</span>
+            <span className="lx-muted">{tr("None yet.")}</span>
           ) : (
             <ul className="lx-copies">
               {copies.map((c) => (
                 <li key={c.name} className="lx-row">
                   <span>
                     <span className="lx-strong">{c.label}</span>
-                    <span className="lx-muted">{new Date(c.at * 1000).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                    <span className="lx-muted">{new Date(c.at * 1000).toLocaleString(locale(), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
                   </span>
                   <button className="lx-btn" onClick={() => void putBack(c)}>
-                    Put back
+                    {tr("Put back")}
                   </button>
                 </li>
               ))}
@@ -1252,9 +1253,9 @@ function BackupPanel() {
 /* ----------------------------------------------------------------- Build */
 
 const SWATCHES: [string, [number, number, number]][] = [
-  ["Red", [255, 30, 20]], ["Amber", [255, 130, 0]], ["Warm", [255, 175, 70]], ["Gold", [255, 210, 90]],
-  ["Green", [40, 200, 80]], ["Teal", [0, 200, 190]], ["Sky", [80, 210, 255]], ["Blue", [60, 100, 255]],
-  ["Deep blue", [30, 50, 200]], ["Purple", [150, 100, 255]], ["Pink", [255, 90, 180]], ["White", [255, 255, 255]],
+  [tr("Red"), [255, 30, 20]], [tr("Amber"), [255, 130, 0]], [tr("Warm"), [255, 175, 70]], [tr("Gold"), [255, 210, 90]],
+  [tr("Green"), [40, 200, 80]], [tr("Teal"), [0, 200, 190]], [tr("Sky"), [80, 210, 255]], [tr("Blue"), [60, 100, 255]],
+  [tr("Deep blue"), [30, 50, 200]], [tr("Purple"), [150, 100, 255]], [tr("Pink"), [255, 90, 180]], [tr("White"), [255, 255, 255]],
 ];
 
 function Build() {
@@ -1338,15 +1339,15 @@ function Build() {
     <div className="lx-build">
       <nav className="lx-looklist" aria-label="Looks">
         <div className="lx-looklist-head">
-          <span className="lx-cap">Looks, in service order</span>
+          <span className="lx-cap">{tr("Looks, in service order")}</span>
           {L.undoLabel && !picking && (
-            <button className="lx-link" title={`Undo ${L.undoLabel}`} onClick={L.undo}>
-              Undo
+            <button className="lx-link" title={tr`Undo ${L.undoLabel}`} onClick={L.undo}>
+              {tr("Undo")}
             </button>
           )}
           {show.looks.length > 0 && (
             <button className="lx-link" onClick={() => setPicking(picking ? null : new Set())}>
-              {picking ? "Done" : "Select"}
+              {picking ? tr("Done") : tr("Select")}
             </button>
           )}
         </div>
@@ -1386,14 +1387,14 @@ function Build() {
               )}
               {!picking && (
                 <>
-                  <button className="lx-dup" aria-label={`Duplicate ${l.name}`} title="Duplicate" onClick={() => L.duplicateLook(l.id)}>
+                  <button className="lx-dup" aria-label={tr`Duplicate ${l.name}`} title={tr("Duplicate")} onClick={() => L.duplicateLook(l.id)}>
                     ⧉
                   </button>
                   <span className="lx-order">
-                    <button aria-label={`Move ${l.name} earlier`} disabled={first} onClick={() => L.moveLook(l.id, -1)}>
+                    <button aria-label={tr`Move ${l.name} earlier`} disabled={first} onClick={() => L.moveLook(l.id, -1)}>
                       ↑
                     </button>
-                    <button aria-label={`Move ${l.name} later`} disabled={last} onClick={() => L.moveLook(l.id, 1)}>
+                    <button aria-label={tr`Move ${l.name} later`} disabled={last} onClick={() => L.moveLook(l.id, 1)}>
                       ↓
                     </button>
                   </span>
@@ -1411,7 +1412,7 @@ function Build() {
                   <button
                     className="lx-fold"
                     aria-expanded={open}
-                    aria-label={`${open ? "Hide" : "Show"} ${o.look.name}'s parts`}
+                    aria-label={tr`${open ? tr("Hide") : tr("Show", "lighting")} ${o.look.name}'s parts`}
                     disabled={inside}
                     onClick={() => setOpenSongs((s) => (s.has(o.look.id) ? new Set([...s].filter((x) => x !== o.look.id)) : new Set([...s, o.look.id])))}
                   >
@@ -1430,40 +1431,40 @@ function Build() {
         })()}
         {picking ? (
           <div className="lx-picked-bar">
-            <span className="lx-muted">{picking.size === 0 ? "Tick looks to recolour or delete. A song brings its parts." : picking.size === 1 ? "1 look ticked" : `${picking.size} looks ticked`}</span>
+            <span className="lx-muted">{picking.size === 0 ? tr("Tick looks to recolour or delete. A song brings its parts.") : picking.size === 1 ? tr("1 look ticked") : tr`${picking.size} looks ticked`}</span>
             <div className="lx-row">
               <button className="lx-link" onClick={() => setPicking(picking.size === show.looks.length ? new Set() : new Set(show.looks.map((l) => l.id)))}>
-                {picking.size === show.looks.length ? "Untick all" : "Tick all"}
+                {picking.size === show.looks.length ? tr("Untick all") : tr("Tick all")}
               </button>
               <button className="lx-btn" disabled={!picking.size} onClick={() => setTheming([...picking])}>
-                Colours
+                {tr("Colours")}
               </button>
               <button
                 className="lx-btn danger"
                 disabled={!picking.size}
                 onClick={async () => {
                   const n = picking.size;
-                  if (!(await askConfirm(`Delete ${n === 1 ? "this look" : `these ${n} looks`}? Undo brings ${n === 1 ? "it" : "them"} back, and a copy is kept in Setup, Backup.${scheduleNote(show, [...picking])}`, n === 1 ? "Delete" : `Delete ${n}`))) return;
+                  if (!(await askConfirm(tr`Delete ${n === 1 ? tr("this look") : tr`these ${n} looks`}? Undo brings ${n === 1 ? tr("it", "look") : tr("them", "look")} back, and a copy is kept in Setup, Backup.${scheduleNote(show, [...picking])}`, n === 1 ? tr("Delete") : tr`Delete ${n}`))) return;
                   L.deleteLooks([...picking]);
                   setPicking(null);
                 }}
               >
-                Delete{picking.size ? ` ${picking.size}` : ""}
+                {tr("Delete")}{picking.size ? ` ${picking.size}` : ""}
               </button>
             </div>
           </div>
         ) : (
           <>
             <button className="lx-newlook" onClick={() => L.editLook(null)}>
-              New look
+              {tr("New look")}
             </button>
             <button className="lx-link" onClick={() => setPlanDraft(true)}>
-              Draft looks from the plan
+              {tr("Draft looks from the plan")}
             </button>
             {show.looks.length > 0 && <StarterLooks />}
             {!IS_WEB_CLIENT && (
               <button className="lx-link" onClick={() => setLightkey(true)}>
-                Bring in looks from Lightkey
+                {tr("Bring in looks from Lightkey")}
               </button>
             )}
           </>
@@ -1487,44 +1488,44 @@ function Build() {
       <section className="lx-build-mid">
         {show.looks.length === 0 && !editingId && <StarterLooks big />}
         <div className="lx-pickbar">
-          <span className="lx-muted">Pick lights</span>
+          <span className="lx-muted">{tr("Pick lights")}</span>
           {groupsShown.map((g) => {
             const on = g.fixtureIds.every((id) => selected.includes(id));
             return (
               <button key={g.id} className={`lx-chip big${on ? " on" : ""}`} aria-pressed={on} onClick={() => L.setSelected(on ? selected.filter((s) => !g.fixtureIds.includes(s)) : [...new Set([...selected, ...g.fixtureIds])])}>
-                {g.name}
+                {tr(g.name)}
                 <span className="lx-count">{g.fixtureIds.length}</span>
               </button>
             );
           })}
           <button className="lx-chip big" onClick={() => L.setSelected([])} disabled={!selected.length}>
-            None
+            {tr("None")}
           </button>
         </div>
         <div className="lx-buildmode">
-          <div className="lx-seg small" role="group" aria-label="What Build does to the stage">
+          <div className="lx-seg small" role="group" aria-label={tr("What Build does to the stage")}>
             <button className={L.buildMode === "live" ? "on" : ""} aria-pressed={L.buildMode === "live"} onClick={() => L.setBuildMode("live")}>
-              Live
+              {tr("Live")}
             </button>
             <button className={L.buildMode === "preview" ? "on" : ""} aria-pressed={L.buildMode === "preview"} onClick={() => L.setBuildMode("preview")}>
-              Preview only
+              {tr("Preview only")}
             </button>
           </div>
           <span className="lx-muted">
-            {L.buildMode === "live" ? "The stage shows only this look, from black, as it will play." : "The stage isn't touched. This picture shows the look; effects play once it's live."}
-            {autoPreview && " A service is on, so Build started in Preview only."}
+            {L.buildMode === "live" ? tr("The stage shows only this look, from black, as it will play.") : tr("The stage isn't touched. This picture shows the look; effects play once it's live.")}
+            {autoPreview && tr(" A service is on, so Build started in Preview only.")}
           </span>
         </div>
         <div className={`lx-stage-card${L.buildMode === "preview" ? " preview" : ""}`}>{pickOn === "room" ? <PlanView mode="pick" maxHeight={480} frame={L.previewFrame} /> : <StageView mode="pick" height={480} frame={L.previewFrame} />}</div>
         <div className="lx-row">
-          <span className="lx-muted">{selected.length ? `${selected.length} lights picked. Changes show on stage as you make them.` : pickOn === "room" ? "Tap lights on the plan, or drag across the floor to pick several." : "Pick lights with the buttons above, or tap them on the stage."}</span>
+          <span className="lx-muted">{selected.length ? tr`${selected.length} lights picked. Changes show on stage as you make them.` : pickOn === "room" ? tr("Tap lights on the plan, or drag across the floor to pick several.") : tr("Pick lights with the buttons above, or tap them on the stage.")}</span>
           {show.fixtures.some((f) => f.plan) && (
-            <div className="lx-seg small" role="group" aria-label="Pick lights on">
+            <div className="lx-seg small" role="group" aria-label={tr("Pick lights on")}>
               <button className={pickOn === "stage" ? "on" : ""} aria-pressed={pickOn === "stage"} onClick={() => setPickOn("stage")}>
-                Stage
+                {tr("Stage")}
               </button>
               <button className={pickOn === "room" ? "on" : ""} aria-pressed={pickOn === "room"} onClick={() => setPickOn("room")}>
-                Room plan
+                {tr("Room plan")}
               </button>
             </div>
           )}
@@ -1534,9 +1535,9 @@ function Build() {
       <aside className="lx-inspector">
         <div className="lx-panel">
           <label className="lx-cap" htmlFor="lx-name">
-            Look name
+            {tr("Look name")}
           </label>
-          <input id="lx-name" className="lx-input big" placeholder="Worship, warm" value={name} onChange={(e) => setName(e.target.value)} />
+          <input id="lx-name" className="lx-input big" placeholder={tr("Worship, warm")} value={name} onChange={(e) => setName(e.target.value)} />
           <DescribeLook
             onDraft={(r) => {
               setName(r.name);
@@ -1548,10 +1549,10 @@ function Build() {
           />
           {!selected.length && (
             <div className="lx-pickhint">
-              <span className="lx-muted">{Object.keys(programmer).length ? `This look uses ${Object.keys(programmer).length} lights, marked on the stage. Pick some to change them.` : "Pick lights on the stage, or tap a group above, then choose what they do."}</span>
+              <span className="lx-muted">{Object.keys(programmer).length ? tr`This look uses ${Object.keys(programmer).length} lights, marked on the stage. Pick some to change them.` : tr("Pick lights on the stage, or tap a group above, then choose what they do.")}</span>
               {Object.keys(programmer).length > 0 && (
                 <button className="lx-chip" onClick={() => L.setSelected(Object.keys(programmer))}>
-                  Pick the lights in this look
+                  {tr("Pick the lights in this look")}
                 </button>
               )}
             </div>
@@ -1559,7 +1560,7 @@ function Build() {
           <div className="lx-tabs4" role="tablist">
             {(["Colour", "Brightness", "Move", "Beam", "Effect"] as const).map((t) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
-                {t}
+                {tr(t)}
               </button>
             ))}
           </div>
@@ -1569,11 +1570,11 @@ function Build() {
                 const on = first?.color && first.color.r === r && first.color.g === g && first.color.b === b;
                 return <button key={n} aria-label={n} title={n} disabled={!selected.length} className={on ? "on" : ""} style={{ background: `rgb(${r},${g},${b})` }} onClick={() => L.setForSelected({ color: { r, g, b }, intensity: first?.intensity ?? 1 })} />;
               })}
-              <label className="lx-anycolour" title="Any colour">
+              <label className="lx-anycolour" title={tr("Any colour")}>
                 <input
                   type="color"
                   disabled={!selected.length}
-                  aria-label="Any colour"
+                  aria-label={tr("Any colour")}
                   onChange={(e) => {
                     const h = e.target.value;
                     L.setForSelected({ color: { r: parseInt(h.slice(1, 3), 16), g: parseInt(h.slice(3, 5), 16), b: parseInt(h.slice(5, 7), 16) }, intensity: first?.intensity ?? 1 });
@@ -1585,9 +1586,9 @@ function Build() {
           {tab === "Brightness" && (
             <>
               <span className="lx-huge">{Math.round(level * 100)}%</span>
-              <input type="range" min={0} max={100} value={Math.round(level * 100)} disabled={!selected.length} aria-label="Brightness of the picked lights" onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
+              <input type="range" min={0} max={100} value={Math.round(level * 100)} disabled={!selected.length} aria-label={tr("Brightness of the picked lights")} onChange={(e) => L.setForSelected({ intensity: Number(e.target.value) / 100 })} />
               <div className="lx-quick">
-                {[["Off", 0], ["Half", 0.5], ["80%", 0.8], ["Full", 1]].map(([n, v]) => (
+                {[[tr("Off"), 0], [tr("Half"), 0.5], ["80%", 0.8], [tr("Full"), 1]].map(([n, v]) => (
                   <button key={n} disabled={!selected.length} onClick={() => L.setForSelected({ intensity: v as number })}>
                     {n}
                   </button>
@@ -1598,34 +1599,34 @@ function Build() {
           {tab === "Effect" && (
             <EffectPanel selFx={selFx} active={activeFx} setActive={setActiveFx} />
           )}
-          {tab === "Move" && (canMove ? <MovePanel selFx={selFx} /> : <p className="lx-muted">Pick some moving lights to point them.</p>)}
+          {tab === "Move" && (canMove ? <MovePanel selFx={selFx} /> : <p className="lx-muted">{tr("Pick some moving lights to point them.")}</p>)}
           {tab === "Beam" && <BeamPanel selFx={selFx} />}
         </div>
 
         <div className="lx-panel">
-          <span className="lx-cap">When it plays</span>
+          <span className="lx-cap">{tr("When it plays")}</span>
           <div className="lx-row">
-            <span>Fade</span>
+            <span>{tr("Fade")}</span>
             <span className="lx-stepper">
-              <button aria-label="Shorter fade" onClick={() => setFade(Math.max(0, +(fade - (fade > 2 ? 1 : 0.5)).toFixed(1)))}>
+              <button aria-label={tr("Shorter fade")} onClick={() => setFade(Math.max(0, +(fade - (fade > 2 ? 1 : 0.5)).toFixed(1)))}>
                 −
               </button>
               <span className="lx-num">{fade} s</span>
-              <button aria-label="Longer fade" onClick={() => setFade(+(fade + (fade >= 2 ? 1 : 0.5)).toFixed(1))}>
+              <button aria-label={tr("Longer fade")} onClick={() => setFade(+(fade + (fade >= 2 ? 1 : 0.5)).toFixed(1))}>
                 +
               </button>
             </span>
           </div>
           <div className="lx-row">
-            <label htmlFor="lx-cat">Shows under</label>
+            <label htmlFor="lx-cat">{tr("Shows under")}</label>
             <select id="lx-cat" className="lx-select" value={category} onChange={(e) => setCategory(e.target.value as LookCategory)}>
               {CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>{tr(c)}</option>
               ))}
             </select>
           </div>
           <div className="lx-row">
-            <label htmlFor="lx-trig">Plays on</label>
+            <label htmlFor="lx-trig">{tr("Plays on")}</label>
             <select
               id="lx-trig"
               className="lx-select"
@@ -1639,11 +1640,11 @@ function Build() {
                 else if (v.startsWith("pco:")) setTrigger({ kind: "pco", title: v.slice(4) });
               }}
             >
-              <option value="tap">Only when someone taps it</option>
-              {trigger.kind === "pro" && <option value="pro">Pro: {trigger.presentation}, slide {trigger.slide + 1}</option>}
-              {pro && proSlide !== null && <option value="pro-now">Pro slide showing now: {pro}, slide {proSlide + 1}</option>}
-              {pro && proSlides.length > 0 && <option value="pro-pick">Pick a slide in {pro}...</option>}
-              <optgroup label="Every song, when ProPresenter reaches">
+              <option value="tap">{tr("Only when someone taps it")}</option>
+              {trigger.kind === "pro" && <option value="pro">Pro: {trigger.presentation}{tr(", slide ")}{trigger.slide + 1}</option>}
+              {pro && proSlide !== null && <option value="pro-now">{tr("Pro slide showing now: ")}{pro}{tr(", slide ")}{proSlide + 1}</option>}
+              {pro && proSlides.length > 0 && <option value="pro-pick">{tr("Pick a slide in ")}{pro}...</option>}
+              <optgroup label={tr("Every song, when ProPresenter reaches")}>
                 {[...new Set([...COMMON_GROUPS, ...(trigger.kind === "group" ? [trigger.name] : []), ...(liveGroupName ? [liveGroupName.replace(/\s*[0-9]+$/, "")] : [])])].map((g) => (
                   <option key={g} value={`group:${g}`}>
                     {g}
@@ -1654,17 +1655,17 @@ function Build() {
                 .filter((i) => i.type !== "header")
                 .map((i) => (
                   <option key={i.id} value={`pco:${i.title}`}>
-                    Plan item: {i.title}
+                    {tr("Plan item: ")}{i.title}
                   </option>
                 ))}
             </select>
           </div>
           {pickSlide && pro && (
-            <div className="lx-slide-pick" role="list" aria-label={`Slides in ${pro}`}>
+            <div className="lx-slide-pick" role="list" aria-label={tr`Slides in ${pro}`}>
               <div className="lx-row">
-                <span className="lx-cap">Slides in {pro}</span>
+                <span className="lx-cap">{tr("Slides in ")}{pro}</span>
                 <button className="lx-link" onClick={() => setPickSlide(false)}>
-                  Done
+                  {tr("Done")}
                 </button>
               </div>
               {proSlides.map((sl, n) => {
@@ -1681,20 +1682,20 @@ function Build() {
                   >
                     <span className="lx-num">{n + 1}</span>
                     <span className="lx-slide-group" style={sl.color ? { color: sl.color } : undefined}>
-                      {sl.group.trim() || "No group"}
+                      {sl.group.trim() || tr("No group")}
                     </span>
-                    <span className="lx-slide-text">{sl.text || (sl.notes ? `Notes: ${sl.notes.replace(/\s+/g, " ").slice(0, 60)}` : "No words")}</span>
-                    {proSlide === n && <span className="lx-muted">showing</span>}
+                    <span className="lx-slide-text">{sl.text || (sl.notes ? tr`Notes: ${sl.notes.replace(/\s+/g, " ").slice(0, 60)}` : tr("No words"))}</span>
+                    {proSlide === n && <span className="lx-muted">{tr("showing")}</span>}
                   </button>
                 );
               })}
             </div>
           )}
           <span className="lx-muted">
-            Or type <b>lights: {name.trim() || "the look's name"}</b> in a slide's notes in ProPresenter. That slide plays this look, whatever the file is called and wherever the slide moves.
+            {tr("Or type ")}<b>lights: {name.trim() || tr("the look's name")}</b>{tr(" in a slide's notes in ProPresenter. That slide plays this look, whatever the file is called and wherever the slide moves.")}
           </span>
           <div className="lx-row">
-            <label htmlFor="lx-then">Then</label>
+            <label htmlFor="lx-then">{tr("Then")}</label>
             <span className="lx-then">
               <select
                 id="lx-then"
@@ -1705,33 +1706,33 @@ function Build() {
                   setThen(v === "stay" ? undefined : { after: then?.after ?? 10, lookId: v === "next" ? null : v });
                 }}
               >
-                <option value="stay">Stay on this look</option>
-                <option value="next">Play the next look</option>
+                <option value="stay">{tr("Stay on this look")}</option>
+                <option value="next">{tr("Play the next look")}</option>
                 {show.looks
                   .filter((l) => l.id !== editingId)
                   .map((l) => (
                     <option key={l.id} value={l.id}>
-                      Play {l.name}
+                      {tr("Play ")}{l.name}
                     </option>
                   ))}
               </select>
               {then && (
                 <label className="lx-muted">
-                  after
-                  <input className="lx-input tiny" type="number" min={1} max={3600} aria-label="Seconds before the next look" value={then.after} onChange={(e) => setThen({ ...then, after: Math.max(1, Math.min(3600, Number(e.target.value) || 1)) })} />s
+                  {tr("after")}
+                  <input className="lx-input tiny" type="number" min={1} max={3600} aria-label={tr("Seconds before the next look")} value={then.after} onChange={(e) => setThen({ ...then, after: Math.max(1, Math.min(3600, Number(e.target.value) || 1)) })} />s
                 </label>
               )}
             </span>
           </div>
           <CuesEditor lookId={editingId} cues={cues} setCues={setCues} clock={cueClock} setClock={setCueClock} />
           <div className="lx-row">
-            <span>MIDI note</span>
+            <span>{tr("MIDI note")}</span>
             <MidiLearnRow target={editingId ? `look:${editingId}` : null} current={editing?.midi} onClear={() => editingId && L.updateShow((sh) => ({ ...sh, looks: sh.looks.map((l) => (l.id === editingId ? (({ midi: _m, ...rest }) => rest)(l) : l)) }))} />
           </div>
           {show.screen.source && (
             <label className="lx-row lx-check">
               <input type="checkbox" checked={ownColours} onChange={(e) => setOwnColours(e.target.checked)} />
-              <span>Keep this look's own colours when the stage follows the screens</span>
+              <span>{tr("Keep this look's own colours when the stage follows the screens")}</span>
             </label>
           )}
         </div>
@@ -1739,17 +1740,17 @@ function Build() {
         {note && <p className="lx-muted">{note}</p>}
         <div className="lx-save">
           <button className="lx-btn" onClick={() => L.cancelEdit()}>
-            {editing ? "Close" : "Cancel"}
+            {editing ? tr("Close") : tr("Cancel")}
           </button>
           <button
             className="lx-btn primary"
             disabled={!editingId && !Object.keys(programmer).length && !L.editEffects.length}
             onClick={() => {
-              const l = L.saveLook({ name: name.trim() || "New look", category, fade, trigger, then, cues: [...cues].sort((a, b) => a.at - b.at), cueClock, ownColours });
-              if (l) setNote(`Saved ${l.name}.`);
+              const l = L.saveLook({ name: name.trim() || tr("New look"), category, fade, trigger, then, cues: [...cues].sort((a, b) => a.at - b.at), cueClock, ownColours });
+              if (l) setNote(tr`Saved ${l.name}.`);
             }}
           >
-            Save look
+            {tr("Save look")}
           </button>
         </div>
         {editing && <DeleteLook look={editing} />}
@@ -1794,16 +1795,16 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
           </button>
         ))}
       </div>
-      <span className="lx-cap">Point by hand</span>
+      <span className="lx-cap">{tr("Point by hand")}</span>
       <AimDial movers={movers} aimOf={aimOf} onAim={pointTo} spread={spread} />
 
       {movers.length > 1 && (
         <label className="lx-check">
-          <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} /> Keep their spread: dragging moves them all by the same amount
+          <input type="checkbox" checked={spread} onChange={(e) => setSpread(e.target.checked)} />{tr(" Keep their spread: dragging moves them all by the same amount")}
         </label>
       )}
 
-      <span className="lx-cap">Each light</span>
+      <span className="lx-cap">{tr("Each light")}</span>
       <div className="lx-fine-list">
         {movers.map((f) => {
           const a = aimOf(f);
@@ -1811,24 +1812,24 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
             <div key={f.id} className="lx-fine-row">
               <span className="lx-fine-name">{f.name}</span>
               <span className="lx-fine">
-                <button aria-label={`${f.name} left`} onClick={(e) => nudge(f, e, -1, 0)}>
+                <button aria-label={tr`${f.name} left`} onClick={(e) => nudge(f, e, -1, 0)}>
                   ◀
                 </button>
-                <span className="lx-num" title="Across, degrees">
+                <span className="lx-num" title={tr("Across, degrees")}>
                   {a.yaw.toFixed(1)}°
                 </span>
-                <button aria-label={`${f.name} right`} onClick={(e) => nudge(f, e, 1, 0)}>
+                <button aria-label={tr`${f.name} right`} onClick={(e) => nudge(f, e, 1, 0)}>
                   ▶
                 </button>
               </span>
               <span className="lx-fine">
-                <button aria-label={`${f.name} back toward straight down`} onClick={(e) => nudge(f, e, 0, -1)}>
+                <button aria-label={tr`${f.name} back toward straight down`} onClick={(e) => nudge(f, e, 0, -1)}>
                   ▲
                 </button>
-                <span className="lx-num" title="Out into the room, degrees">
+                <span className="lx-num" title={tr("Out into the room, degrees")}>
                   {a.tilt.toFixed(1)}°
                 </span>
-                <button aria-label={`${f.name} further into the room`} onClick={(e) => nudge(f, e, 0, 1)}>
+                <button aria-label={tr`${f.name} further into the room`} onClick={(e) => nudge(f, e, 0, 1)}>
                   ▼
                 </button>
               </span>
@@ -1836,36 +1837,36 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
           );
         })}
       </div>
-      <span className="lx-muted">One degree a click. Shift moves ten, Option a tenth of a degree.</span>
+      <span className="lx-muted">{tr("One degree a click. Shift moves ten, Option a tenth of a degree.")}</span>
 
-      <span className="lx-cap">Aim points</span>
-      {L.show.aims.length === 0 && <p className="lx-muted">Point the lights somewhere you'll use again, like the pulpit, then save it here. Looks use it by name, so re-aiming it later moves every look at once.</p>}
+      <span className="lx-cap">{tr("Aim points")}</span>
+      {L.show.aims.length === 0 && <p className="lx-muted">{tr("Point the lights somewhere you'll use again, like the pulpit, then save it here. Looks use it by name, so re-aiming it later moves every look at once.")}</p>}
       <div className="lx-aims">
         {L.show.aims.map((a) => {
           const n = usedBy(a.id);
           const covers = ids.filter((id) => a.positions[id]).length;
           return (
             <div key={a.id} className={`lx-aim${n ? " on" : ""}`}>
-              <button className="lx-aim-use" disabled={!covers} title={covers ? "" : "None of the picked lights know this aim point"} onClick={() => L.setFor(ids.filter((id) => a.positions[id]), { aim: a.id })}>
+              <button className="lx-aim-use" disabled={!covers} title={covers ? "" : tr("None of the picked lights know this aim point")} onClick={() => L.setFor(ids.filter((id) => a.positions[id]), { aim: a.id })}>
                 {a.name}
-                <span className="lx-muted">{covers === ids.length ? `${covers} lights` : `${covers} of ${ids.length}`}</span>
+                <span className="lx-muted">{covers === ids.length ? tr`${covers} lights` : tr`${covers} of ${ids.length}`}</span>
               </button>
               <button
                 className="lx-x small"
-                title="Re-aim to where the picked lights point now"
-                aria-label={`Re-aim ${a.name}`}
+                title={tr("Re-aim to where the picked lights point now")}
+                aria-label={tr`Re-aim ${a.name}`}
                 onClick={() => {
                   L.reaim(a.id, ids);
-                  setMsg(`${a.name} re-aimed. Every look using it follows.`);
+                  setMsg(tr`${a.name} re-aimed. Every look using it follows.`);
                 }}
               >
                 ⟳
               </button>
               <button
                 className="lx-x small"
-                aria-label={`Delete ${a.name}`}
+                aria-label={tr`Delete ${a.name}`}
                 onClick={async () => {
-                  if (await askConfirm(`Delete the aim point ${a.name}? Looks using it stay pointed where it was.`, "Delete")) L.deleteAim(a.id);
+                  if (await askConfirm(tr`Delete the aim point ${a.name}? Looks using it stay pointed where it was.`, tr("Delete"))) L.deleteAim(a.id);
                 }}
               >
                 ×
@@ -1875,16 +1876,16 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
         })}
       </div>
       <div className="lx-row">
-        <input className="lx-input" placeholder="Pulpit, Band, Choir" aria-label="New aim point name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="lx-input" placeholder={tr("Pulpit, Band, Choir")} aria-label={tr("New aim point name")} value={name} onChange={(e) => setName(e.target.value)} />
         <button
           className="lx-btn"
           onClick={() => {
-            const a = L.teachAim(name || "Aim point", ids);
-            setMsg(a ? `Saved ${a.name} for ${Object.keys(a.positions).length} lights.` : "Point the lights first, with a button or the pad.");
+            const a = L.teachAim(name || tr("Aim point"), ids);
+            setMsg(a ? tr`Saved ${a.name} for ${Object.keys(a.positions).length} lights.` : tr("Point the lights first, with a button or the pad."));
             if (a) setName("");
           }}
         >
-          Save aim point
+          {tr("Save aim point")}
         </button>
       </div>
       {msg && <p className="lx-muted">{msg}</p>}
@@ -1897,22 +1898,22 @@ function MovePanel({ selFx }: { selFx: PatchedFixture[] }) {
  *  light shares the same wheel. */
 const BEAM: { attr: import("../lib/lighting/types").Attr; name: string }[] = [
   { attr: "zoom", name: "Zoom" },
-  { attr: "focus", name: "Focus" },
+  { attr: "focus", name: tr("Focus") },
   { attr: "iris", name: "Iris" },
   { attr: "frost", name: "Frost" },
   { attr: "gobo", name: "Gobo" },
-  { attr: "goboRotate", name: "Gobo spin" },
-  { attr: "gobo2", name: "Second gobo" },
-  { attr: "prism", name: "Prism" },
-  { attr: "prismRotate", name: "Prism spin" },
+  { attr: "goboRotate", name: tr("Gobo spin") },
+  { attr: "gobo2", name: tr("Second gobo") },
+  { attr: "prism", name: tr("Prism") },
+  { attr: "prismRotate", name: tr("Prism spin") },
 ];
 
 function BeamPanel({ selFx }: { selFx: PatchedFixture[] }) {
   const L = useLighting();
-  if (!selFx.length) return <p className="lx-muted">Pick some lights first.</p>;
+  if (!selFx.length) return <p className="lx-muted">{tr("Pick some lights first.")}</p>;
   const idxOf = (f: PatchedFixture, attr: string) => modeOf(f)?.channels.findIndex((c) => c.attr === attr) ?? -1;
   const rows = BEAM.map((b) => ({ ...b, fx: selFx.filter((f) => idxOf(f, b.attr) >= 0) })).filter((r) => r.fx.length > 0);
-  if (!rows.length) return <p className="lx-muted">None of the picked lights have zoom, focus, gobos or a prism.</p>;
+  if (!rows.length) return <p className="lx-muted">{tr("None of the picked lights have zoom, focus, gobos or a prism.")}</p>;
   const valueOf = (f: PatchedFixture, attr: string) => {
     const i = idxOf(f, attr);
     return L.programmer[f.id]?.raw?.[i + 1] ?? modeOf(f)?.channels[i]?.default ?? 0;
@@ -1932,7 +1933,7 @@ function BeamPanel({ selFx }: { selFx: PatchedFixture[] }) {
           <div key={r.attr} className="lx-beam-row">
             <div className="lx-row">
               <span className="lx-strong">{r.name}</span>
-              <span className="lx-muted">{r.fx.length === selFx.length ? "" : `${r.fx.length} of ${selFx.length} lights`}</span>
+              <span className="lx-muted">{r.fx.length === selFx.length ? "" : tr`${r.fx.length} of ${selFx.length} lights`}</span>
             </div>
             {wheel ? (
               <div className="lx-slots">
@@ -1992,29 +1993,29 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
           );
         })}
       </div>
-      {!selFx.length && <p className="lx-muted">Pick lights first, then an effect for them.</p>}
+      {!selFx.length && <p className="lx-muted">{tr("Pick lights first, then an effect for them.")}</p>}
       {fx.length > 0 && (
         <div className="lx-fx-list">
           <div className="lx-row">
-            <span className="lx-cap">Effects in this look</span>
+            <span className="lx-cap">{tr("Effects in this look")}</span>
             {pickedIn.length > 0 && (
               <button className="lx-link" onClick={() => L.setEditEffects(withoutLights(fx, pickedIn))}>
-                {pickedIn.length === 1 ? "Take the picked light out" : `Take the ${pickedIn.length} picked lights out`}
+                {pickedIn.length === 1 ? tr("Take the picked light out") : tr`Take the ${pickedIn.length} picked lights out`}
               </button>
             )}
             {fx.length > 1 && (
               <button className="lx-link danger" onClick={() => L.setEditEffects([])}>
-                Remove all
+                {tr("Remove all")}
               </button>
             )}
           </div>
           {fx.map((e) => (
             <div key={e.id} className={`lx-fx-row${cur?.id === e.id ? " on" : ""}`}>
               <button className="lx-fx-pick" onClick={() => setActive(e.id)}>
-                {names[e.kind]} <span className="lx-muted">· {e.fixtureIds.length} lights</span>
+                {names[e.kind]} <span className="lx-muted">· {e.fixtureIds.length}{tr(" lights")}</span>
               </button>
-              <button className="lx-link danger lx-fx-remove" aria-label={`Remove ${names[e.kind]}`} onClick={() => L.setEditEffects(fx.filter((x) => x.id !== e.id))}>
-                Remove
+              <button className="lx-link danger lx-fx-remove" aria-label={tr`Remove ${names[e.kind]}`} onClick={() => L.setEditEffects(fx.filter((x) => x.id !== e.id))}>
+                {tr("Remove")}
               </button>
             </div>
           ))}
@@ -2023,30 +2024,30 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
       {cur && (
         <div className="lx-fx-settings">
           <div className="lx-row">
-            <span>Speed</span>
+            <span>{tr("Speed")}</span>
             <span className="lx-seg-sm">
               <button className={cur.bpm === null ? "on" : ""} aria-pressed={cur.bpm === null} onClick={() => update(cur.id, { bpm: null })}>
-                Song tempo
+                {tr("Song tempo")}
               </button>
               <button className={cur.bpm !== null ? "on" : ""} aria-pressed={cur.bpm !== null} onClick={() => update(cur.id, { bpm: cur.bpm ?? L.tempo.bpm })}>
-                Set
+                {tr("Set")}
               </button>
             </span>
           </div>
           {cur.bpm !== null && (
             <div className="lx-slider">
               <label htmlFor="lx-bpm">
-                Beats a minute <span className="lx-num">{cur.bpm}</span>
+                {tr("Beats a minute ")}<span className="lx-num">{cur.bpm}</span>
               </label>
               <input id="lx-bpm" type="range" min={30} max={200} value={cur.bpm} onChange={(e) => update(cur.id, { bpm: Number(e.target.value) })} />
             </div>
           )}
           <div className="lx-row">
-            <label htmlFor="lx-beats">One cycle takes</label>
+            <label htmlFor="lx-beats">{tr("One cycle takes")}</label>
             <select id="lx-beats" className="lx-select" value={cur.beats} onChange={(e) => update(cur.id, { beats: Number(e.target.value) })}>
               {[1, 2, 4, 8, 16, 32].map((b) => (
                 <option key={b} value={b}>
-                  {b === 1 ? "1 beat" : `${b} beats`}
+                  {b === 1 ? tr("1 beat") : tr`${b} beats`}
                 </option>
               ))}
             </select>
@@ -2056,19 +2057,19 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
             const paced = paceBeats(cur.kind, cur.beats, bpm);
             return paced !== cur.beats ? (
               <span className="lx-muted">
-                At {bpm} beats a minute that's too quick for moving lights, so it takes {paced} beats ({Math.round((paced * 60) / bpm)} seconds) and stays on the beat.
+                {tr("At ")}{bpm}{tr(" beats a minute that's too quick for moving lights, so it takes ")}{paced}{tr(" beats (")}{Math.round((paced * 60) / bpm)}{tr(" seconds) and stays on the beat.")}
               </span>
             ) : null;
           })()}
           <div className="lx-slider">
             <label htmlFor="lx-size">
-              How strong <span className="lx-num">{Math.round(cur.size * 100)}%</span>
+              {tr("How strong ")}<span className="lx-num">{Math.round(cur.size * 100)}%</span>
             </label>
             <input id="lx-size" type="range" min={0} max={100} value={Math.round(cur.size * 100)} onChange={(e) => update(cur.id, { size: Number(e.target.value) / 100 })} />
           </div>
           <div className="lx-slider">
             <label htmlFor="lx-spread">
-              {cur.spread < 0.05 ? "All together" : "Spread across the lights"} <span className="lx-num">{Math.round(cur.spread * 100)}%</span>
+              {cur.spread < 0.05 ? tr("All together") : tr("Spread across the lights")} <span className="lx-num">{Math.round(cur.spread * 100)}%</span>
             </label>
             <input id="lx-spread" type="range" min={0} max={100} value={Math.round(cur.spread * 100)} onChange={(e) => update(cur.id, { spread: Number(e.target.value) / 100 })} />
           </div>
@@ -2081,10 +2082,10 @@ function EffectPanel({ selFx, active, setActive }: { selFx: import("../lib/light
 /* ----------------------------------------------------- Setup: movers */
 
 const FACINGS = [
-  { name: "Room", turn: 0 },
-  { name: "Left", turn: -90 },
-  { name: "Right", turn: 90 },
-  { name: "Back", turn: 180 },
+  { name: tr("Room"), turn: 0 },
+  { name: tr("Left"), turn: -90 },
+  { name: tr("Right"), turn: 90 },
+  { name: tr("Back"), turn: 180 },
 ];
 
 function MoversPanel() {
@@ -2104,12 +2105,12 @@ function MoversPanel() {
     <section className="lx-panel">
       <div className="lx-setup-head">
         <div>
-          <div className="lx-h1">Moving lights</div>
-          <div className="lx-muted">How each one is hung, so pointing comes out right. Find it lights one straight down so you can check.</div>
+          <div className="lx-h1">{tr("Moving lights")}</div>
+          <div className="lx-muted">{tr("How each one is hung, so pointing comes out right. Find it lights one straight down so you can check.")}</div>
         </div>
         <div className="lx-actions">
           <button className="lx-btn" onClick={() => L.setMount(all, { hang: "truss", facing: "audience" })}>
-            All hanging, facing the room
+            {tr("All hanging, facing the room")}
           </button>
           {found && (
             <button
@@ -2120,18 +2121,18 @@ function MoversPanel() {
                 L.cancelEdit();
               }}
             >
-              Done checking
+              {tr("Done checking")}
             </button>
           )}
         </div>
       </div>
-      <div className="lx-movers" role="table" aria-label="Moving lights">
+      <div className="lx-movers" role="table" aria-label={tr("Moving lights")}>
         <div className="lx-mover head" role="row">
-          <span>Light</span>
-          <span>Hung</span>
-          <span>Front faces</span>
-          <span>Flip</span>
-          <span>Range</span>
+          <span>{tr("Light", "lighting")}</span>
+          <span>{tr("Hung")}</span>
+          <span>{tr("Front faces")}</span>
+          <span>{tr("Flip")}</span>
+          <span>{tr("Range")}</span>
           <span />
         </div>
         {movers.map((f) => {
@@ -2142,21 +2143,21 @@ function MoversPanel() {
                 <span className="lx-strong">{f.name}</span>
                 <span className="lx-muted">{profileOf(f)?.model}</span>
               </span>
-              <span className="lx-seg-sm" role="group" aria-label={`How ${f.name} is hung`}>
+              <span className="lx-seg-sm" role="group" aria-label={tr`How ${f.name} is hung`}>
                 {(["truss", "floor"] as const).map((h) => (
                   <button key={h} className={m(f).hang === h ? "on" : ""} aria-pressed={m(f).hang === h} onClick={() => L.setMount([f.id], { hang: h })}>
-                    {h === "truss" ? "Hanging" : "Floor"}
+                    {h === "truss" ? tr("Hanging") : tr("Floor")}
                   </button>
                 ))}
               </span>
-              <span className="lx-seg-sm" role="group" aria-label={`Which way ${f.name}'s front faces`}>
+              <span className="lx-seg-sm" role="group" aria-label={tr`Which way ${f.name}'s front faces`}>
                 {FACINGS.map((d) => (
                   <button key={d.name} className={Math.abs(((t - d.turn + 540) % 360) - 180) < 1 ? "on" : ""} aria-pressed={Math.abs(((t - d.turn + 540) % 360) - 180) < 1} onClick={() => L.setTurn([f.id], d.turn)}>
                     {d.name}
                   </button>
                 ))}
               </span>
-              <span className="lx-seg-sm" role="group" aria-label={`Flip ${f.name}`}>
+              <span className="lx-seg-sm" role="group" aria-label={tr`Flip ${f.name}`}>
                 <button className={m(f).flipPan ? "on" : ""} aria-pressed={m(f).flipPan} onClick={() => L.setMount([f.id], { flipPan: !m(f).flipPan })}>
                   Pan
                 </button>
@@ -2165,19 +2166,19 @@ function MoversPanel() {
                 </button>
               </span>
               <span className="lx-range">
-                <input className="lx-input tiny" inputMode="numeric" aria-label={`${f.name} pan range in degrees`} value={m(f).panRange} onChange={(e) => L.setMount([f.id], { panRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 540) })} />
+                <input className="lx-input tiny" inputMode="numeric" aria-label={tr`${f.name} pan range in degrees`} value={m(f).panRange} onChange={(e) => L.setMount([f.id], { panRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 540) })} />
                 <span className="lx-muted">°</span>
-                <input className="lx-input tiny" inputMode="numeric" aria-label={`${f.name} tilt range in degrees`} value={m(f).tiltRange} onChange={(e) => L.setMount([f.id], { tiltRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 270) })} />
+                <input className="lx-input tiny" inputMode="numeric" aria-label={tr`${f.name} tilt range in degrees`} value={m(f).tiltRange} onChange={(e) => L.setMount([f.id], { tiltRange: Math.max(90, Number(e.target.value.replace(/\D/g, "")) || 270) })} />
                 <span className="lx-muted">°</span>
               </span>
               <button className={`lx-chip${found === f.id ? " on" : ""}`} onClick={() => find(f)}>
-                Find it
+                {tr("Find it")}
               </button>
             </div>
           );
         })}
       </div>
-      <p className="lx-muted">Range is the pan and tilt travel from the light's manual, most often 540° and 270°. If a light still goes the wrong way, flip it.</p>
+      <p className="lx-muted">{tr("Range is the pan and tilt travel from the light's manual, most often 540° and 270°. If a light still goes the wrong way, flip it.")}</p>
     </section>
   );
 }
@@ -2185,14 +2186,14 @@ function MoversPanel() {
 /* ----------------------------------------------------------------- Setup */
 
 const SETUP_PARTS = [
-  { id: "walk", name: "Setup walk" },
-  { id: "lights", name: "Lights" },
+  { id: "walk", name: tr("Setup walk") },
+  { id: "lights", name: tr("Lights") },
   { id: "patch", name: "Patch" },
-  { id: "room", name: "Room plan" },
-  { id: "connect", name: "Connections" },
-  { id: "schedule", name: "Schedule" },
-  { id: "lock", name: "Lock" },
-  { id: "backup", name: "Backup" },
+  { id: "room", name: tr("Room plan") },
+  { id: "connect", name: tr("Connections") },
+  { id: "schedule", name: tr("Schedule") },
+  { id: "lock", name: tr("Lock", "lighting") },
+  { id: "backup", name: tr("Backup") },
 ] as const;
 type SetupPart = (typeof SETUP_PARTS)[number]["id"];
 
@@ -2237,7 +2238,7 @@ function Setup() {
   return (
     <div className="lx-setup-wrap">
       <div className="lx-setup-top">
-        <nav className="lx-seg lx-setup-tabs" aria-label="Setup sections">
+        <nav className="lx-seg lx-setup-tabs" aria-label={tr("Setup sections")}>
           {SETUP_PARTS.map((p) => (
             <button key={p.id} className={part === p.id ? "on" : ""} aria-pressed={part === p.id} onClick={() => pickPart(p.id)}>
               {p.name}
@@ -2246,7 +2247,7 @@ function Setup() {
         </nav>
         {L.undoLabel && (
           <button className="lx-link" onClick={L.undo}>
-            Undo {L.undoLabel}
+            {tr("Undo ")}{L.undoLabel}
           </button>
         )}
       </div>
@@ -2255,30 +2256,30 @@ function Setup() {
         (show.fixtures.length ? (
           <PatchMap />
         ) : (
-          <p className="lx-empty">Add your lights first, in Lights or the setup walk. Then every address shows here.</p>
+          <p className="lx-empty">{tr("Add your lights first, in Lights or the setup walk. Then every address shows here.")}</p>
         ))}
       {part === "lights" && (
         <div className="lx-setup-col">
         <section className="lx-panel">
           <div className="lx-setup-head">
             <div>
-              <div className="lx-h1">Your rig</div>
+              <div className="lx-h1">{tr("Your rig")}</div>
               <div className="lx-muted">
-                {show.fixtures.length} lights ·{" "}
+                {show.fixtures.length}{tr(" lights ·")}{" "}
                 {(() => {
                   const us = [...new Set(show.fixtures.map((f) => f.universe || 1))].sort((a, b) => a - b);
-                  if (us.length <= 1) return `${used} of 512 channels used`;
-                  return us.map((u) => `universe ${u}: ${show.fixtures.filter((f) => (f.universe || 1) === u).reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0)} of 512`).join(" · ");
+                  if (us.length <= 1) return tr`${used} of 512 channels used`;
+                  return us.map((u) => tr`universe ${u}: ${show.fixtures.filter((f) => (f.universe || 1) === u).reduce((n, f) => n + (modeOf(f)?.channels.length ?? 0), 0)} of 512`).join(" · ");
                 })()}
               </div>
             </div>
             <div className="lx-actions">
               <button className={`lx-btn${adding ? " primary" : ""}`} aria-pressed={adding} onClick={() => setAdding(!adding)}>
-                {adding ? "Done adding" : "Add lights"}
+                {adding ? tr("Done adding") : tr("Add lights")}
               </button>
               <ImportRig
                 primary
-                label="Import a file"
+                label={tr("Import a file")}
                 onDone={(r) => {
                   setNote(r.note);
                   setProblems(r.problems);
@@ -2309,7 +2310,7 @@ function Setup() {
             <div className="lx-notice">
               <span>{note}</span>
               <button className="lx-link" onClick={() => setNote("")}>
-                Done
+                {tr("Done")}
               </button>
             </div>
           )}
@@ -2331,23 +2332,23 @@ function Setup() {
                     </span>
                     <span className="lx-type-end">
                       <span className="lx-num big">{t.count}</span>
-                      <button className="lx-link" onClick={() => setRetype(retype?.key === t.key ? null : { key: t.key, ids: t.ids, name: t.count === 1 ? t.names[0] : `the ${t.count} ${t.model}` })}>
-                        Change
+                      <button className="lx-link" onClick={() => setRetype(retype?.key === t.key ? null : { key: t.key, ids: t.ids, name: t.count === 1 ? t.names[0] : tr`the ${t.count} ${t.model}` })}>
+                        {tr("Change")}
                       </button>
                     </span>
                   </div>
                 ))}
-              {show.fixtures.length === 0 && !adding && <p className="lx-empty">Add your lights by searching for them, or import a Vista 3 show or a patch list (the tab or comma separated list most lighting apps export).</p>}
+              {show.fixtures.length === 0 && !adding && <p className="lx-empty">{tr("Add your lights by searching for them, or import a Vista 3 show or a patch list (the tab or comma separated list most lighting apps export).")}</p>}
             </div>
           }
           {show.moved.length > 0 && (
             <div className="lx-notice">
               <span>
-                {show.moved.length === 1 ? "1 light" : `${show.moved.length} lights`} moved to fit on one DMX box. Set their addresses to match:{" "}
-                {show.moved.map((m) => `${m.name} to ${m.to.replace("1.", "")}`).join(", ")}.
+                {show.moved.length === 1 ? tr("1 light") : tr`${show.moved.length} lights`}{tr(" moved to fit on one DMX box. Set their addresses to match:")}{" "}
+                {show.moved.map((m) => tr`${m.name} to ${m.to.replace("1.", "")}`).join(", ")}.
               </span>
               <button className="lx-link" onClick={() => L.updateShow((s) => ({ ...s, moved: [] }))}>
-                Done
+                {tr("Done")}
               </button>
             </div>
           )}
@@ -2368,15 +2369,15 @@ function Setup() {
         (show.fixtures.length ? (
         <section className="lx-panel lx-room-panel">
           <div>
-            <div className="lx-h1">Room plan</div>
+            <div className="lx-h1">{tr("Room plan")}</div>
             <div className="lx-muted">
-              {show.fixtures.filter((f) => f.plan).length} of {show.fixtures.length} lights placed · the stage view and Build follow this plan
+              {show.fixtures.filter((f) => f.plan).length}{tr(" of ")}{show.fixtures.length}{tr(" lights placed · the stage view and Build follow this plan")}
             </div>
           </div>
           <RoomEditor />
         </section>
         ) : (
-          <p className="lx-empty">Add your lights first, in Lights. Then lay them out here where they really hang.</p>
+          <p className="lx-empty">{tr("Add your lights first, in Lights. Then lay them out here where they really hang.")}</p>
         ))}
       {part === "connect" && (
         <div className="lx-setup-narrow">
@@ -2388,10 +2389,10 @@ function Setup() {
         <section className="lx-panel">
           <div className="lx-row">
             <span>
-              <span className="lx-strong">Lights go dark when ProDeck quits</span>
-              <span className="lx-muted">{show.quitDark ? "Quitting turns every light off, then hands the DMX line back so another desk or app can run the lights. Moving lights stay where they point." : "Quitting hands the DMX line back without turning the lights off first."}</span>
+              <span className="lx-strong">{tr("Lights go dark when ProDeck quits")}</span>
+              <span className="lx-muted">{show.quitDark ? tr("Quitting turns every light off, then hands the DMX line back so another desk or app can run the lights. Moving lights stay where they point.") : tr("Quitting hands the DMX line back without turning the lights off first.")}</span>
             </span>
-            <button role="switch" aria-checked={show.quitDark} aria-label="Lights go dark when ProDeck quits" className={`lx-switch small${show.quitDark ? " on" : ""}`} onClick={() => L.updateShow((s) => ({ ...s, quitDark: !s.quitDark }))}>
+            <button role="switch" aria-checked={show.quitDark} aria-label={tr("Lights go dark when ProDeck quits")} className={`lx-switch small${show.quitDark ? " on" : ""}`} onClick={() => L.updateShow((s) => ({ ...s, quitDark: !s.quitDark }))}>
               <span />
             </button>
           </div>

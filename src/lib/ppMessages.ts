@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // ProPresenter messages (Pro's Messages panel: child calls, "car lights on",
 // parking notices). Each has a text with {Token} blanks; the text tokens are
 // what someone types in, the timer and clock tokens fill themselves. Pure, so
@@ -41,7 +43,7 @@ export function parseMessages(raw: unknown): ProMessage[] {
     }
     out.push({
       id,
-      name: String(idObj.name ?? "Message"),
+      name: String(idObj.name ?? tr("Message")),
       text: String(r.message ?? ""),
       tokens,
       showing: r.is_active === true,

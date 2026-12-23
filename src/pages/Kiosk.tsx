@@ -7,6 +7,7 @@ import { useProDeck } from "../store";
 import { WIDGET_MAP, WidgetTitle } from "../widgets/registry";
 import { loadDashboards, type Dashboard as Dash } from "../lib/dashboards";
 import { kioskFit, MIN_TILE_ZOOM, nextTileZoom, type Box } from "../lib/kioskFit";
+import { locale, tr } from "../lib/i18n";
 
 const Grid = WidthProvider(GridLayout);
 
@@ -136,13 +137,12 @@ export function KioskPage({ name }: { name: string }) {
     return (
       <div className="kiosk-splash">
         <span className="brand-mark" />
-        <h1>Command Center offline</h1>
+        <h1>{tr("Command Center offline")}</h1>
         <p>
-          Reconnecting… <span className="kiosk-pulse">●</span>
+          {tr("Reconnecting… ")}<span className="kiosk-pulse">●</span>
         </p>
         <p className="muted">
-          Last seen {new Date(offlineSince).toLocaleTimeString()}. This screen
-          recovers by itself when ProDeck is back.
+          {tr("Last seen ")}{new Date(offlineSince).toLocaleTimeString(locale())}{tr(". This screen recovers by itself when ProDeck is back.")}
         </p>
       </div>
     );
@@ -151,11 +151,9 @@ export function KioskPage({ name }: { name: string }) {
   if (loaded && !dash) {
     return (
       <div className="kiosk-splash">
-        <h1>Dashboard “{name}” not found</h1>
+        <h1>{tr("Dashboard “")}{name}{tr("” not found")}</h1>
         <p className="muted">
-          Available: {dashboards.map((d) => d.name).join(" · ") || "none"} — fix
-          the ?kiosk= name in this machine's bookmark, or create the dashboard
-          on the booth Mac.
+          {tr("Available: ")}{dashboards.map((d) => d.name).join(" · ") || tr("none")}{tr(" — fix the ?kiosk= name in this machine's bookmark, or create the dashboard on the booth Mac.")}
         </p>
       </div>
     );
@@ -165,7 +163,7 @@ export function KioskPage({ name }: { name: string }) {
     <div className="kiosk" style={safe ? { padding: `${14 + safeY}px ${14 + safeX}px` } : undefined}>
       <ScreenMessage dashboard={dash?.name ?? name} />
       {!connected && (
-        <div className="kiosk-ppbanner">ProPresenter is offline. Its tiles wait until it&apos;s back.</div>
+        <div className="kiosk-ppbanner">{tr("ProPresenter is offline. Its tiles wait until it's back.")}</div>
       )}
       <div
         className="kiosk-canvas"
@@ -190,7 +188,7 @@ export function KioskPage({ name }: { name: string }) {
           if (!def)
             return (
               <div key={w.id} className="widget">
-                <div className="widget-body widget-empty">Unknown widget: {w.type}</div>
+                <div className="widget-body widget-empty">{tr("Unknown widget: ")}{w.type}</div>
               </div>
             );
           const Comp = def.component;

@@ -12,6 +12,7 @@ import { EFFECTS, newEffect, type EffectKind, type LookEffect } from "./effects"
 import { aimToDmx, wrapDeg } from "./aim";
 import { CATEGORIES, stageBounds, type LookCategory, type Show, type Trigger } from "./show";
 import type { FixtureKind, FixtureMode, PatchedFixture } from "./types";
+import { language, tr } from "../i18n";
 
 export interface RigHelpers {
   kindOf: (f: PatchedFixture) => FixtureKind;
@@ -362,7 +363,7 @@ function toolInput(res: unknown, name: string): unknown {
       /* fall through */
     }
   }
-  throw new Error("The designer didn't send a look back. Try again, or say it another way.");
+  throw new Error(tr("The designer didn't send a look back. Try again, or say it another way."));
 }
 
 /** Every designer call: the tool offered (not forced, which models that
@@ -370,7 +371,7 @@ function toolInput(res: unknown, name: string): unknown {
  *  isn't kept waiting. */
 function request(system: string, user: string, tool: { name: string }, max: number) {
   return {
-    system: `${system}\n\nAnswer only by calling the ${tool.name} tool, once.`,
+    system: `${system}\n\nAnswer only by calling the ${tool.name} tool, once.${language() === "es" ? "\n\nThe person reads Spanish (Rioplatense, voseo). Write look names and every note in Spanish. Keep section names, categories and light names exactly as given." : ""}`,
     messages: [{ role: "user", content: user }],
     tools: [tool],
     tool_choice: { type: "auto" },
@@ -467,6 +468,6 @@ export async function designPlan(
     }
   });
   const looks = per.flat();
-  if (!looks.length) throw new Error("The designer didn't send any looks back. Try again in a minute.");
+  if (!looks.length) throw new Error(tr("The designer didn't send any looks back. Try again in a minute."));
   return looks;
 }

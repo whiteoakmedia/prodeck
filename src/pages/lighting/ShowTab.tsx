@@ -14,6 +14,7 @@ import { parseSlides, type Slide } from "../../lib/slideOrder";
 import { SlideThumb } from "../../components/SlideThumb";
 import { cueOnSlide, itemLook, sameSong, slidePlan, type Look, type SlideCue } from "../../lib/lighting/show";
 import { flattenPlaylists, playlistItems, type PlItem, type PlNode } from "../../lib/lighting/timeline";
+import { tr } from "../../lib/i18n";
 
 type Item = PlItem;
 
@@ -128,14 +129,14 @@ export function ShowTab() {
         };
         return { ...s, slideCues: [...s.slideCues.filter((c) => c.id !== old?.id), cue] };
       },
-      "placing a look on a slide",
+      tr("placing a look on a slide"),
       ["slideCues"],
     );
     // On the slide that's on screen now: play it, as moving onto it would.
     if (L.follow && item.presUuid && item.presUuid === live.uuid && liveSlide === slide) L.go(lookId);
   };
-  const remove = (id: string) => L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => c.id !== id) }), "taking a look off a slide", ["slideCues"]);
-  const clearSong = () => item && L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => !inFile(c, item)) }), `clearing ${item.name}'s slide looks`, ["slideCues"]);
+  const remove = (id: string) => L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => c.id !== id) }), tr("taking a look off a slide"), ["slideCues"]);
+  const clearSong = () => item && L.updateShow((s) => ({ ...s, slideCues: s.slideCues.filter((c) => !inFile(c, item)) }), tr`clearing ${item.name}'s slide looks`, ["slideCues"]);
   const drop = (e: DragEvent, slide: number) => {
     e.preventDefault();
     setOver(null);
@@ -143,21 +144,21 @@ export function ShowTab() {
     if (id) place(slide, id);
   };
 
-  if (!connected) return <p className="lx-empty">ProPresenter isn't connected. Connect it on the Setup page, then its playlist shows here.</p>;
+  if (!connected) return <p className="lx-empty">{tr("ProPresenter isn't connected. Connect it on the Setup page, then its playlist shows here.")}</p>;
 
   const armedLook = armed ? looks.find((l) => l.id === armed) : null;
   const songCues = item ? cues.filter((c) => inFile(c, item)).length : 0;
   return (
     <div className="lx-show">
       <aside className="lx-panel lx-show-items">
-        <select className="lx-select" aria-label="ProPresenter playlist" value={plId} onChange={(e) => setPlId(e.target.value)}>
+        <select className="lx-select" aria-label={tr("ProPresenter playlist")} value={plId} onChange={(e) => setPlId(e.target.value)}>
           {playlists.map((p) => (
             <option key={p.uuid} value={p.uuid}>
               {p.name}
             </option>
           ))}
         </select>
-        <div role="list" aria-label="Items in the playlist">
+        <div role="list" aria-label={tr("Items in the playlist")}>
           {items.map((it) => {
             const n = cues.filter((c) => inFile(c, it)).length;
             return (
@@ -168,26 +169,26 @@ export function ShowTab() {
                 disabled={!it.presUuid}
                 onClick={() => setItemId(it.itemUuid)}
               >
-                <span className="lx-show-item-name">{it.name.trim() || "Untitled"}</span>
+                <span className="lx-show-item-name">{it.name.trim() || tr("Untitled")}</span>
                 {n > 0 && <span className="lx-count">{n}</span>}
               </button>
             );
           })}
-          {!items.length && <span className="lx-muted">Nothing in this playlist.</span>}
+          {!items.length && <span className="lx-muted">{tr("Nothing in this playlist.")}</span>}
         </div>
       </aside>
       <section className="lx-show-main">
         {canEdit && (
           <div className="lx-panel lx-show-palette">
             <div className="lx-row">
-              <span className="lx-muted">{armedLook ? `Tap slides to play ${armedLook.name} on them.` : "Drag a look onto a slide, or tap a look and then tap slides."}</span>
+              <span className="lx-muted">{armedLook ? tr`Tap slides to play ${armedLook.name} on them.` : tr("Drag a look onto a slide, or tap a look and then tap slides.")}</span>
               <span className="lx-spacer" />
               {armedLook && (
                 <button className="lx-link" onClick={() => setArmed(null)}>
-                  Done
+                  {tr("Done")}
                 </button>
               )}
-              <input className="lx-input lx-show-search" type="search" placeholder="Find a look" aria-label="Find a look" value={q} onChange={(e) => setQ(e.target.value)} />
+              <input className="lx-input lx-show-search" type="search" placeholder={tr("Find a look")} aria-label={tr("Find a look")} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className="lx-show-looks">
               {palette.map((l) => (
@@ -207,28 +208,28 @@ export function ShowTab() {
                   {l.name}
                 </button>
               ))}
-              {!palette.length && <span className="lx-muted">{looks.length ? "No look by that name." : "No looks yet. Make some in Build."}</span>}
+              {!palette.length && <span className="lx-muted">{looks.length ? tr("No look by that name.") : tr("No looks yet. Make some in Build.")}</span>}
             </div>
           </div>
         )}
         {item && (
           <div className="lx-row lx-show-head">
-            <span className="lx-strong">{item.name.trim() || "Untitled"}</span>
-            {slides && <span className="lx-muted">{slides.length === 1 ? "1 slide" : `${slides.length} slides`}</span>}
+            <span className="lx-strong">{item.name.trim() || tr("Untitled")}</span>
+            {slides && <span className="lx-muted">{slides.length === 1 ? tr("1 slide") : tr`${slides.length} slides`}</span>}
             <span className="lx-spacer" />
             {canEdit && songCues > 0 && (
               <button className="lx-link danger" onClick={clearSong}>
-                Clear this one's slide looks
+                {tr("Clear this one's slide looks")}
               </button>
             )}
           </div>
         )}
         {item && slides && slides.length > 0 && !plan.some((p) => p.look) && (
-          <p className="lx-muted">No looks play in this one yet. Drop looks onto its slides, or for a song, draft its looks in Build with Draft looks from the plan.</p>
+          <p className="lx-muted">{tr("No looks play in this one yet. Drop looks onto its slides, or for a song, draft its looks in Build with Draft looks from the plan.")}</p>
         )}
-        {!slides && item && <p className="lx-muted">Loading slides...</p>}
+        {!slides && item && <p className="lx-muted">{tr("Loading slides...")}</p>}
         {slides && (
-          <div className="lx-show-slides" role="list" aria-label="Slides">
+          <div className="lx-show-slides" role="list" aria-label={tr("Slides")}>
             {slides.map((sl, i) => {
               const p = plan[i];
               const isLive = !!item && item.presUuid === live.uuid && liveSlide === i;
@@ -259,7 +260,7 @@ export function ShowTab() {
                     <span className="lx-show-num">{i + 1}</span>
                   </div>
                   <div className="lx-show-group" style={sl.color ? { borderColor: sl.color } : undefined}>
-                    {sl.group.trim() || "No group"}
+                    {sl.group.trim() || tr("No group")}
                   </div>
                   <div className="lx-show-plays">
                     {p?.why === "cue" && p.look && p.cue ? (
@@ -269,7 +270,7 @@ export function ShowTab() {
                         {canEdit && (
                           <button
                             className="lx-show-x"
-                            aria-label={`Take ${p.look.name} off slide ${i + 1}`}
+                            aria-label={tr`Take ${p.look.name} off slide ${i + 1}`}
                             onClick={(e) => {
                               e.stopPropagation();
                               remove(p.cue!.id);
@@ -280,39 +281,39 @@ export function ShowTab() {
                         )}
                       </span>
                     ) : p?.why === "notes" && p.look ? (
-                      <span className="lx-show-cue fixed" title="Set in this slide's notes in ProPresenter">
+                      <span className="lx-show-cue fixed" title={tr("Set in this slide's notes in ProPresenter")}>
                         <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
-                        {p.look.name} <span className="lx-muted">· notes</span>
+                        {p.look.name} <span className="lx-muted">{tr("· notes")}</span>
                       </span>
                     ) : p?.why === "link" && p.look ? (
-                      <span className="lx-show-cue fixed" title="Linked to this slide in Build">
+                      <span className="lx-show-cue fixed" title={tr("Linked to this slide in Build")}>
                         <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
-                        {p.look.name} <span className="lx-muted">· linked</span>
+                        {p.look.name} <span className="lx-muted">{tr("· linked")}</span>
                       </span>
                     ) : p?.changes && p.look ? (
                       <span
                         className="lx-show-auto"
-                        title={p.why === "song" ? "Starts when this item goes live in Planning Center" : "Starts with this section of the song"}
+                        title={p.why === "song" ? tr("Starts when this item goes live in Planning Center") : tr("Starts with this section of the song")}
                       >
                         <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
-                        {p.look.name} <span className="lx-muted">· {p.why === "song" ? "item" : "section"}</span>
+                        {p.look.name} <span className="lx-muted">· {p.why === "song" ? tr("item") : tr("section")}</span>
                       </span>
                     ) : p?.look ? (
-                      <span className="lx-show-still" title="Still on from an earlier slide">
+                      <span className="lx-show-still" title={tr("Still on from an earlier slide")}>
                         <span className="lx-show-dot" style={{ background: swatch(p.look) }} aria-hidden />
                         {p.look.name}
                       </span>
                     ) : i === 0 ? (
-                      <span className="lx-muted">Keeps the look before</span>
+                      <span className="lx-muted">{tr("Keeps the look before")}</span>
                     ) : null}
                   </div>
-                  {p?.missing && <div className="lx-show-warn">The notes ask for {p.missing}, and there's no look by that name.</div>}
+                  {p?.missing && <div className="lx-show-warn">{tr("The notes ask for ")}{p.missing}{tr(", and there's no look by that name.")}</div>}
                 </div>
               );
             })}
           </div>
         )}
-        {slides && !slides.length && <p className="lx-muted">This item has no slides.</p>}
+        {slides && !slides.length && <p className="lx-muted">{tr("This item has no slides.")}</p>}
       </section>
     </div>
   );

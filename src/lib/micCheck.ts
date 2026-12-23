@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 /**
  * "Is that mic actually live?"
  *
@@ -145,9 +147,9 @@ export function micAlerts(
 /** One line for the booth, e.g. "Mic 3 (Denise Dumas) — no signal all morning". */
 export function describeAlert(a: MicAlert): string {
   const who = a.person ? ` (${a.person})` : "";
-  if (a.reason === "never") return `Mic ${a.mic}${who} — no signal all morning`;
+  if (a.reason === "never") return tr`Mic ${a.mic}${who} — no signal all morning`;
   const mins = Math.floor(a.silentForMs / 60_000);
   const secs = Math.round(a.silentForMs / 1000);
   const ago = mins >= 1 ? `${mins} min` : `${secs}s`;
-  return `Mic ${a.mic}${who} — silent for ${ago}`;
+  return tr`Mic ${a.mic}${who} — silent for ${ago}`;
 }

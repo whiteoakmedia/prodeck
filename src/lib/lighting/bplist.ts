@@ -1,3 +1,5 @@
+import { tr } from "../i18n";
+
 // Reads Apple binary property lists ("bplist00"), and the keyed archives
 // macOS apps save inside them, so a lighting app's project file can be
 // opened in the browser. Read only. Format: Apple's CFBinaryPList.c.
@@ -14,18 +16,18 @@ const utf16 = new TextDecoder("utf-16be");
 export function parseBplist(buf: ArrayBuffer | Uint8Array): PlistValue {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (b.length < 40 || String.fromCharCode(...b.slice(0, 8)) !== "bplist00") throw new Error("Not a binary property list");
+  if (b.length < 40 || String.fromCharCode(...b.slice(0, 8)) !== "bplist00") throw new Error(tr("Not a binary property list"));
   const t = b.length - 32;
   const offSize = b[t + 6], refSize = b[t + 7];
   const count = uint(dv, t + 8, 8), top = uint(dv, t + 16, 8), table = uint(dv, t + 24, 8);
-  if (count > 5_000_000 || table + count * offSize > b.length) throw new Error("This file is damaged");
+  if (count > 5_000_000 || table + count * offSize > b.length) throw new Error(tr("This file is damaged"));
   const offsetOf = (i: number) => uint(dv, table + i * offSize, offSize);
   const cache = new Map<number, PlistValue>();
   const seen = new Set<number>();
 
   const read = (i: number): PlistValue => {
     if (cache.has(i)) return cache.get(i)!;
-    if (seen.has(i)) throw new Error("This file is damaged");
+    if (seen.has(i)) throw new Error(tr("This file is damaged"));
     seen.add(i);
     const v = decode(offsetOf(i));
     seen.delete(i);
@@ -35,7 +37,7 @@ export function parseBplist(buf: ArrayBuffer | Uint8Array): PlistValue {
   const lengthAt = (pos: number, info: number): [number, number] => {
     if (info !== 0xf) return [info, pos + 1];
     const m = b[pos + 1];
-    if (m >> 4 !== 1) throw new Error("This file is damaged");
+    if (m >> 4 !== 1) throw new Error(tr("This file is damaged"));
     const n = 1 << (m & 0xf);
     return [uint(dv, pos + 2, n), pos + 2 + n];
   };
@@ -84,7 +86,7 @@ export function parseBplist(buf: ArrayBuffer | Uint8Array): PlistValue {
         return o;
       }
       default:
-        throw new Error("This file is damaged");
+        throw new Error(tr("This file is damaged"));
     }
   };
   return read(top);
@@ -100,7 +102,7 @@ function uint(dv: DataView, at: number, n: number): number {
  *  object's class name. */
 export function unarchive(root: PlistValue) {
   const r = root as { $objects?: PlistValue[]; $top?: { [k: string]: PlistValue } };
-  if (!r || !Array.isArray(r.$objects)) throw new Error("Not a keyed archive");
+  if (!r || !Array.isArray(r.$objects)) throw new Error(tr("Not a keyed archive"));
   const objects = r.$objects;
   const deref = (v: PlistValue | undefined): PlistValue | undefined => (v instanceof Uid ? objects[v.n] : v);
   const obj = (v: PlistValue | undefined) => {

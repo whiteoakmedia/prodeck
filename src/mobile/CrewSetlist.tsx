@@ -4,6 +4,7 @@ import { usePco, chartPdfFor, type PlanItem } from "../pcoStore";
 import { pcoAttachmentOpen } from "../lib/tauri";
 import { isAudioFile, playTrack } from "../lib/trackPlayer";
 import { ChartSheet } from "./ChartSheet";
+import { tr } from "../lib/i18n";
 
 // The worship view: songs only, keys HUGE, leader and notes underneath, and
 // every PCO attachment (chord chart, lead sheet) one tap away. Opens as a
@@ -47,13 +48,13 @@ export function CrewSetlist({ onClose }: { onClose: () => void }) {
       <div className="crew-guide-body" onClick={(e) => e.stopPropagation()}>
         <div className="crew-row-head">
           <span className="crew-buzz-title">Setlist</span>
-          <span className="mono-data crew-count-of">{songs.length} songs</span>
+          <span className="mono-data crew-count-of">{songs.length}{tr(" songs")}</span>
           <button className="btn ghost" onClick={onClose}>
             ✕
           </button>
         </div>
         {songs.length === 0 && (
-          <p className="crew-hint muted">No songs on this week's plan yet.</p>
+          <p className="crew-hint muted">{tr("No songs on this week's plan yet.")}</p>
         )}
         {songs.map((s: PlanItem, i: number) => {
           const files = (s.attachments ?? []).filter((a: any) => !a.webUrl);
@@ -71,7 +72,7 @@ export function CrewSetlist({ onClose }: { onClose: () => void }) {
               </div>
               {(s.leader || s.id === liveId) && (
                 <div className="crew-setlist-sub mono-data">
-                  {s.id === liveId ? "● NOW · " : ""}
+                  {s.id === liveId ? tr("● NOW · ") : ""}
                   {leaderLine(s.leader)}
                 </div>
               )}
@@ -82,11 +83,11 @@ export function CrewSetlist({ onClose }: { onClose: () => void }) {
                     disabled={busyId === chartPdf.id}
                     onClick={() => openChart(chartPdf)}
                   >
-                    {busyId === chartPdf.id ? "Opening…" : `♪ Chart${s.key ? ` · ${s.key}` : ""}`}
+                    {busyId === chartPdf.id ? tr("Opening…") : tr`♪ Chart${s.key ? ` · ${s.key}` : ""}`}
                   </button>
                 ) : s.songId && s.arrangementId ? (
                   <button className="crew-chart-btn crew-chart-primary" onClick={() => setChartFor(s)}>
-                    ♪ Chart{s.key ? ` · ${s.key}` : ""}
+                    {tr("♪ Chart")}{s.key ? ` · ${s.key}` : ""}
                   </button>
                 ) : null}
               </div>
@@ -99,7 +100,7 @@ export function CrewSetlist({ onClose }: { onClose: () => void }) {
                       disabled={busyId === a.id}
                       onClick={() => openChart(a)}
                     >
-                      {busyId === a.id ? "Opening…" : `📄 ${a.name}`}
+                      {busyId === a.id ? tr("Opening…") : `📄 ${a.name}`}
                     </button>
                   ))}
                 </div>

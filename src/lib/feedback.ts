@@ -6,6 +6,7 @@
 // again; the limits here only save a round trip.
 
 import { checkSubmission, LIMITS, type Kind } from "../../feedback-edge/src/validate";
+import { tr } from "./i18n";
 
 export const FEEDBACK_URL = "https://prodeck-feedback.taplink-edge.workers.dev/submit";
 export type { Kind };
@@ -52,9 +53,9 @@ export interface Draft {
 /** Read an attached picture as base64, refusing what the Worker would refuse. */
 export async function readPicture(file: File): Promise<{ name: string; type: string; data: string }> {
   if (!["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type)) {
-    throw new Error("Attach a PNG, JPEG, WebP or GIF picture.");
+    throw new Error(tr("Attach a PNG, JPEG, WebP or GIF picture."));
   }
-  if (file.size > 4 * 1024 * 1024) throw new Error("That picture is over 4 MB. Try a smaller screenshot.");
+  if (file.size > 4 * 1024 * 1024) throw new Error(tr("That picture is over 4 MB. Try a smaller screenshot."));
   const buf = new Uint8Array(await file.arrayBuffer());
   let bin = "";
   for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -96,10 +97,10 @@ export async function submitFeedback(d: Draft, fetchImpl: typeof fetch = fetch):
       body: JSON.stringify(toPayload(d)),
     });
   } catch {
-    throw new Error("Couldn't reach White Oak Media just now. Check the internet connection and try again. Your words are still here.");
+    throw new Error(tr("Couldn't reach White Oak Media just now. Check the internet connection and try again. Your words are still here."));
   }
   const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; error?: string };
-  if (!res.ok || !j.ok) throw new Error(j.error || "That didn't go through. Try again in a minute.");
+  if (!res.ok || !j.ok) throw new Error(j.error || tr("That didn't go through. Try again in a minute."));
   return j.id ?? "";
 }
 

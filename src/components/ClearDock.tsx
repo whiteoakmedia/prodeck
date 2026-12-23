@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { useProDeck } from "../store";
 import { ppClearLayer } from "../lib/tauri";
 import { Icon } from "./Icon";
+import { tr } from "../lib/i18n";
 
 // ProPresenter clear layers (same keys the API accepts via /v1/clear/layer/{key}).
 const CLEAR_LAYERS = [
-  { key: "slide", label: "Slide" },
-  { key: "media", label: "Media" },
+  { key: "slide", label: tr("Slide") },
+  { key: "media", label: tr("Media") },
   { key: "props", label: "Props" },
-  { key: "messages", label: "Messages" },
-  { key: "announcements", label: "Announce" },
+  { key: "messages", label: tr("Messages") },
+  { key: "announcements", label: tr("Announce") },
   { key: "audio", label: "Audio" },
-  { key: "video_input", label: "Video" },
+  { key: "video_input", label: tr("Video") },
 ];
 
 // A sticky, collapsible "clear" control pinned to the right edge — available on
@@ -56,7 +57,7 @@ export function ClearDock() {
     setErr("");
     Promise.allSettled(CLEAR_LAYERS.map((l) => ppClearLayer(l.key))).then((rs) => {
       const bad = rs.filter((r) => r.status === "rejected").length;
-      if (bad) setErr(`${bad} of ${rs.length} layers didn't clear`);
+      if (bad) setErr(tr`${bad} of ${rs.length} layers didn't clear`);
       else flashFor("all");
     });
   };
@@ -72,17 +73,17 @@ export function ClearDock() {
       <button
         className="clear-dock-tab"
         onClick={toggle}
-        title={open ? "Hide clear controls" : "Show clear controls"}
+        title={open ? tr("Hide clear controls") : tr("Show clear controls")}
       >
         <Icon name="clear" size={15} />
       </button>
       {open && (
         <div className="clear-dock-body">
-          <span className="cd-title">Clear</span>
+          <span className="cd-title">{tr("Clear")}</span>
           <button
             className={`cd-btn all ${flash === "all" ? "flash" : ""}`}
             onClick={clearAll}
-            title="Clear all layers"
+            title={tr("Clear all layers")}
           >
             <span className="cd-x">✕</span> Clear All
           </button>
@@ -91,7 +92,7 @@ export function ClearDock() {
               key={l.key}
               className={`cd-btn ${flash === l.key ? "flash" : ""}`}
               onClick={() => clear(l.key)}
-              title={`Clear ${l.label}`}
+              title={tr`Clear ${l.label}`}
             >
               <Icon name="clear" size={12} /> {l.label}
             </button>

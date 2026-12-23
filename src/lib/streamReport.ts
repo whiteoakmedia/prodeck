@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // The weekly stream report, judged: the recorder (src-tauri/src/streamrep.rs)
 // keeps one row a second of the stream mix; this turns a service of rows into
 // the numbers that matter for the people watching at home and what to change.
@@ -138,30 +140,30 @@ export function summarize(d: StreamReportData, offsetDb = d.offsetDb ?? 0): Stre
       const room = -1 - (peak + under);
       tips.push({
         level: under > 4 ? "bad" : "warn",
-        text: `${r1(under)} dB under the ${TARGET_LUFS} LUFS YouTube plays at — viewers turn it up to hear it.${room < 0 ? ` Raising it that much needs a limiter first (peaks would reach ${r1(peak + under)} dBFS).` : ` There's headroom to raise the stream feed ${r1(under)} dB.`}`,
+        text: tr`${r1(under)} dB under the ${TARGET_LUFS} LUFS YouTube plays at — viewers turn it up to hear it.${room < 0 ? tr` Raising it that much needs a limiter first (peaks would reach ${r1(peak + under)} dBFS).` : tr` There's headroom to raise the stream feed ${r1(under)} dB.`}`,
       });
-    } else if (under < -1.5) tips.push({ level: "warn", text: `${r1(-under)} dB over ${TARGET_LUFS} LUFS — YouTube turns it down, squashing nothing but costing punch.` });
-    else tips.push({ level: "good", text: `Right at YouTube's ${TARGET_LUFS} LUFS.` });
+    } else if (under < -1.5) tips.push({ level: "warn", text: tr`${r1(-under)} dB over ${TARGET_LUFS} LUFS — YouTube turns it down, squashing nothing but costing punch.` });
+    else tips.push({ level: "good", text: tr`Right at YouTube's ${TARGET_LUFS} LUFS.` });
   }
   if (gap != null) {
-    if (gap < -3) tips.push({ level: gap < -5 ? "bad" : "warn", text: `The message sits ${r1(-gap)} LU under the worship — people at home ride their volume between them. Bring the lapel up in the stream mix (or compress it harder).` });
-    else if (gap > 2) tips.push({ level: "warn", text: `The message is ${r1(gap)} LU louder than the worship — the band could come up in the stream mix.` });
-    else tips.push({ level: "good", text: `Message and worship sit within ${Math.abs(gap).toFixed(1)} LU of each other.` });
+    if (gap < -3) tips.push({ level: gap < -5 ? "bad" : "warn", text: tr`The message sits ${r1(-gap)} LU under the worship — people at home ride their volume between them. Bring the lapel up in the stream mix (or compress it harder).` });
+    else if (gap > 2) tips.push({ level: "warn", text: tr`The message is ${r1(gap)} LU louder than the worship — the band could come up in the stream mix.` });
+    else tips.push({ level: "good", text: tr`Message and worship sit within ${Math.abs(gap).toFixed(1)} LU of each other.` });
   }
-  if (mr != null && mr > 6) tips.push({ level: "warn", text: `The message swings ${r1(mr)} LU loud-to-soft — a little more compression on the lapel's stream send keeps quiet moments audible.` });
-  if (wr != null && wr < 3) tips.push({ level: "warn", text: `The worship barely moves (${r1(wr)} LU range) — it's over-compressed; builds and breakdowns disappear at home.` });
+  if (mr != null && mr > 6) tips.push({ level: "warn", text: tr`The message swings ${r1(mr)} LU loud-to-soft — a little more compression on the lapel's stream send keeps quiet moments audible.` });
+  if (wr != null && wr < 3) tips.push({ level: "warn", text: tr`The worship barely moves (${r1(wr)} LU range) — it's over-compressed; builds and breakdowns disappear at home.` });
   if (bandDiff) {
     const avg = (ix: number[]) => ix.reduce((s, i) => s + bandDiff![i], 0) / ix.length;
     const low = avg([0, 1]);
     const pres = avg([5, 6]);
     const air = avg([7, 8]);
     const mud = bandDiff[2];
-    if (low > 3) tips.push({ level: "warn", text: `Bass-heavy: ${r1(low)} dB more 60–125 Hz than the reference. Phones and laptops turn that into mud — shelve the low end of the stream bus.` });
-    if (low < -3) tips.push({ level: "warn", text: `Thin: ${r1(-low)} dB less 60–125 Hz than the reference.` });
-    if (mud > 3) tips.push({ level: "warn", text: `${r1(mud)} dB extra at 250 Hz — boxy; a wide cut there clears the vocals.` });
-    if (pres < -3) tips.push({ level: "warn", text: `${r1(-pres)} dB short at 2–4 kHz — vocals and guitars lose their edge; lift the presence on the stream bus.` });
-    if (air < -3) tips.push({ level: "warn", text: `${r1(-air)} dB short at 8–12 kHz — dull; a high shelf adds the air the room gives in person.` });
-    if (Math.max(Math.abs(low), Math.abs(pres), Math.abs(air), Math.abs(mud)) <= 3) tips.push({ level: "good", text: "The worship's tone is within 3 dB of the reference in every region." });
+    if (low > 3) tips.push({ level: "warn", text: tr`Bass-heavy: ${r1(low)} dB more 60–125 Hz than the reference. Phones and laptops turn that into mud — shelve the low end of the stream bus.` });
+    if (low < -3) tips.push({ level: "warn", text: tr`Thin: ${r1(-low)} dB less 60–125 Hz than the reference.` });
+    if (mud > 3) tips.push({ level: "warn", text: tr`${r1(mud)} dB extra at 250 Hz — boxy; a wide cut there clears the vocals.` });
+    if (pres < -3) tips.push({ level: "warn", text: tr`${r1(-pres)} dB short at 2–4 kHz — vocals and guitars lose their edge; lift the presence on the stream bus.` });
+    if (air < -3) tips.push({ level: "warn", text: tr`${r1(-air)} dB short at 8–12 kHz — dull; a high shelf adds the air the room gives in person.` });
+    if (Math.max(Math.abs(low), Math.abs(pres), Math.abs(air), Math.abs(mud)) <= 3) tips.push({ level: "good", text: tr("The worship's tone is within 3 dB of the reference in every region.") });
   }
   const start = d.rows[0]?.[0] ?? d.start;
   const end = d.rows[d.rows.length - 1]?.[0] ?? start;

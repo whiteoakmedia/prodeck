@@ -1,6 +1,7 @@
 import { Icon } from "./Icon";
 import { requestNavigate } from "../lib/navigate";
 import { KIOSK_DASH } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 // Widgets that teach instead of sitting empty. With nothing connected a new
 // dashboard is a grid of dashes; this is the one consistent empty state every
@@ -40,13 +41,13 @@ export function NeedsConnection({
   onAction,
   offline = false,
 }: NeedsConnectionProps) {
-  const text = hint ?? (offline ? `${what} is offline — reconnecting…` : `Connect ${what} to see this`);
+  const text = hint ?? (offline ? tr`${what} is offline — reconnecting…` : tr`Connect ${what} to see this`);
   // Kiosks are unattended screens with no inputs — a button nobody can press
   // is just clutter. Offline states have nothing to set up.
   const label =
     action === null || KIOSK_DASH !== null || (offline && action === undefined)
       ? null
-      : action ?? (page === "settings" && !anchor ? "Open Settings" : `Set up ${what}`);
+      : action ?? (page === "settings" && !anchor ? tr("Open Settings") : tr`Set up ${what}`);
   return (
     <div className={`widget-empty needs-conn ${offline ? "offline" : ""}`}>
       <div className="needs-conn-inner">
@@ -78,7 +79,7 @@ export function NeedsPro(p: Preset) {
   return (
     <NeedsConnection
       what="ProPresenter"
-      hint="Connect ProPresenter to see live slides and timers"
+      hint={tr("Connect ProPresenter to see live slides and timers")}
       page="settings"
       anchor="set-pp"
       icon="slides"
@@ -92,7 +93,7 @@ export function NeedsPco(p: Preset) {
   return (
     <NeedsConnection
       what="Planning Center"
-      hint="Connect Planning Center to see this week's plan and team"
+      hint={tr("Connect Planning Center to see this week's plan and team")}
       page="planning"
       icon="calendar"
       {...p}
@@ -103,12 +104,12 @@ export function NeedsPco(p: Preset) {
 export function NeedsDesk(p: Preset) {
   return (
     <NeedsConnection
-      what="your console"
-      hint="Connect your Allen & Heath console to see mutes and faders"
+      what={tr("your console")}
+      hint={tr("Connect your Allen & Heath console to see mutes and faders")}
       page="settings"
       anchor="set-avantis"
       icon="mic"
-      action="Set up the console"
+      action={tr("Set up the console")}
       {...p}
     />
   );
@@ -117,12 +118,12 @@ export function NeedsDesk(p: Preset) {
 export function NeedsAudio(p: Preset) {
   return (
     <NeedsConnection
-      what="audio monitoring"
-      hint="Start audio monitoring to see SPL and the RTA"
+      what={tr("audio monitoring")}
+      hint={tr("Start audio monitoring to see SPL and the RTA")}
       page="settings"
       anchor="set-audio"
       icon="mic"
-      action="Set up audio"
+      action={tr("Set up audio")}
       {...p}
     />
   );
@@ -131,8 +132,8 @@ export function NeedsAudio(p: Preset) {
 export function NeedsObs(p: Preset) {
   return (
     <NeedsConnection
-      what="OBS"
-      hint="Connect OBS Studio to see the scene, and whether you're live"
+      what={tr("OBS")}
+      hint={tr("Connect OBS Studio to see the scene, and whether you're live")}
       page="settings"
       anchor="set-obs"
       icon="slides"
@@ -145,7 +146,7 @@ export function NeedsOpenLp(p: Preset) {
   return (
     <NeedsConnection
       what="OpenLP"
-      hint="Connect OpenLP to see what's live and move slides from here"
+      hint={tr("Connect OpenLP to see what's live and move slides from here")}
       page="settings"
       anchor="set-openlp"
       icon="slides"
@@ -158,12 +159,12 @@ export function NeedsOpenLp(p: Preset) {
 export function NeedsAtem(p: Preset) {
   return (
     <NeedsConnection
-      what="your ATEM switcher"
-      hint="Connect your Blackmagic ATEM to see Program and Preview and switch from here"
+      what={tr("your ATEM switcher")}
+      hint={tr("Connect your Blackmagic ATEM to see Program and Preview and switch from here")}
       page="settings"
       anchor="set-atem"
       icon="slides"
-      action="Set up the switcher"
+      action={tr("Set up the switcher")}
       {...p}
     />
   );
@@ -173,7 +174,7 @@ export function NeedsGa4(p: Preset) {
   return (
     <NeedsConnection
       what="Google Analytics"
-      hint="Connect Google Analytics to see live viewers"
+      hint={tr("Connect Google Analytics to see live viewers")}
       page="settings"
       anchor="set-ga4"
       icon="report"
@@ -186,7 +187,7 @@ export function NeedsTap(p: Preset) {
   return (
     <NeedsConnection
       what="TapLink"
-      hint="Turn on TapLink to see where the NFC discs point"
+      hint={tr("Turn on TapLink to see where the NFC discs point")}
       page="settings"
       anchor="set-taplink"
       icon="link"
@@ -198,12 +199,12 @@ export function NeedsTap(p: Preset) {
 export function NeedsWeb(p: Preset) {
   return (
     <NeedsConnection
-      what="browser access"
-      hint="Turn on browser access so phones and screens can connect"
+      what={tr("browser access")}
+      hint={tr("Turn on browser access so phones and screens can connect")}
       page="settings"
       anchor="set-web"
       icon="link"
-      action="Set up browser access"
+      action={tr("Set up browser access")}
       {...p}
     />
   );
@@ -214,8 +215,8 @@ export function NeedsWeb(p: Preset) {
 export function NeedsNdi(p: Preset) {
   return (
     <NeedsConnection
-      what="a stage camera"
-      hint="Pick an NDI source to see the stage feed — Edit this dashboard to choose one"
+      what={tr("a stage camera")}
+      hint={tr("Pick an NDI source to see the stage feed — Edit this dashboard to choose one")}
       page="dashboard"
       icon="grid"
       action={null}
@@ -227,8 +228,8 @@ export function NeedsNdi(p: Preset) {
 export function NeedsVista(p: Preset) {
   return (
     <NeedsConnection
-      what="your Vista desk"
-      hint="Set up buttons for your Chroma-Q Vista desk to fire cues from here"
+      what={tr("your Vista desk")}
+      hint={tr("Set up buttons for your Chroma-Q Vista desk to fire cues from here")}
       page="settings"
       anchor="set-vista"
       icon="grid"

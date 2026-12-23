@@ -6,6 +6,7 @@ import { toDbfs } from "./lib/audioMeter";
 import { DEFAULT_LAPEL_WORDS, DEFAULT_MC_WORDS, micFor, parseWords, SpeechKeeper, type SpeechAction, type SpeechMic } from "./lib/speechMics";
 import { dbToRaw, LapelRide, rawToDb, RoomHold } from "./lib/autopilotMix";
 import { isMixArmed, onMixArmed } from "./lib/mixArm";
+import { tr } from "./lib/i18n";
 
 // Autopilot. Part 1: the speech mics follow the plan (lapel by fader, MC by
 // mute). Part 2: the lapel is ridden while he preaches (steady speech, the
@@ -103,20 +104,20 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
         await f();
         return true;
       } catch (e) {
-        if (k === 0) say(`${what} — the desk isn't answering yet, retrying.`);
+        if (k === 0) say(tr`${what} — the desk isn't answering yet, retrying.`);
         await new Promise((r) => setTimeout(r, 2000));
       }
     }
-    say(`${what} — gave up after 30 s: ${"the desk never answered"}.`);
+    say(tr`${what} — gave up after 30 s: ${tr("the desk never answered")}.`);
     return false;
   };
   const act = (acts: SpeechAction[]) => {
     if (!isMixArmed()) return; // Automix off: hands off the lapel and 8 MC
     for (const a of acts) {
       const c = cfg.current;
-      const name = a.mic === "lapel" ? "Lapel" : "8 MC";
+      const name = a.mic === "lapel" ? tr("Lapel") : tr("8 MC");
       if (a.type === "remind") {
-        say(`${name} is still open — ${a.reason}.`);
+        say(tr`${name} is still open — ${a.reason}.`);
         continue;
       }
       if ((a.mic === "lapel" && !c.lapel) || (a.mic === "mc" && !c.mc)) continue; // not set up in Settings
@@ -127,16 +128,16 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
           frozen.current.delete(c.lapel);
           setLetGo((l) => l.filter((x) => x !== c.lapel));
           ride.current = new LapelRide(c.lapelHome, c.message);
-          retry(() => setMute(c.lapel, false), "Unmuting the lapel");
-          ramp(c.lapel, from, dbToRaw(c.lapelHome)).then(() => say(`Lapel up to ${c.lapelHome} dB: ${a.reason}.`));
+          retry(() => setMute(c.lapel, false), tr("Unmuting the lapel"));
+          ramp(c.lapel, from, dbToRaw(c.lapelHome)).then(() => say(tr`Lapel up to ${c.lapelHome} dB: ${a.reason}.`));
         } else {
           ride.current = null;
-          ramp(c.lapel, from, 0, 1000).then(() => say(`Lapel down: ${a.reason}.`));
+          ramp(c.lapel, from, 0, 1000).then(() => say(tr`Lapel down: ${a.reason}.`));
         }
         continue;
       }
-      retry(() => setMute(c.mc, a.type === "close"), `${a.type === "open" ? "Opening" : "Closing"} ${name}`).then((ok) => {
-        if (ok) say(`${a.type === "open" ? "Opened" : "Closed"} ${name}: ${a.reason}.`);
+      retry(() => setMute(c.mc, a.type === "close"), `${a.type === "open" ? tr("Opening") : tr("Closing")} ${name}`).then((ok) => {
+        if (ok) say(`${a.type === "open" ? tr("Opened") : tr("Closed")} ${name}: ${a.reason}.`);
       });
     }
   };
@@ -157,7 +158,7 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
       onMixArmed((on) => {
         ride.current = null;
         firstItem.current = undefined;
-        say(on ? "Automix armed — the lapel and 8 MC follow the plan from the next item." : "Automix off — the lapel and 8 MC are yours.");
+        say(on ? tr("Automix armed — the lapel and 8 MC follow the plan from the next item.") : tr("Automix off — the lapel and 8 MC are yours."));
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -206,7 +207,7 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
           frozen.current.add(id);
           setLetGo((l) => [...l, id]);
           if (id === cfg.current.lapel) ride.current = null;
-          say(`You moved ${id === cfg.current.lapel ? "the lapel" : "LR + Sub"} — Autopilot let go of it${id === cfg.current.lapel ? " until the next message" : " until the next song"}.`);
+          say(tr`You moved ${id === cfg.current.lapel ? tr("the lapel") : "LR + Sub"} — Autopilot let go of it${id === cfg.current.lapel ? tr(" until the next message") : tr(" until the next song")}.`);
         }
       }
       const k = keeper.current;
@@ -232,7 +233,7 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
       if (!e || e.mic !== "lapel" || !ride.current || frozen.current.has(cfg.current.lapel) || !isMixArmed()) return;
       const db = ride.current.onRing(Date.now());
       setFader(cfg.current.lapel, dbToRaw(db)).catch(() => {});
-      say(`Feedback on the lapel at ${Math.round(e.hz)} Hz — pulled it to ${db.toFixed(1)} dB for 20 s.`);
+      say(tr`Feedback on the lapel at ${Math.round(e.hz)} Hz — pulled it to ${db.toFixed(1)} dB for 20 s.`);
     });
     const u4 = on<{ slowA?: number }>("audio:level", (m) => {
       if (typeof m?.slowA !== "number") return;
@@ -256,7 +257,7 @@ export function AutopilotProvider({ children }: { children: ReactNode }) {
         if (db != null) {
           const from = lastRaw.current.get(c.roomFader);
           setFader(c.roomFader, dbToRaw(db))
-            .then(() => say(`Room ${from != null ? `${rawToDb(from).toFixed(1)} → ` : ""}${db.toFixed(1)} dB on LR + Sub to stay in ${c.worship[0]}–${c.worship[1]}.`))
+            .then(() => say(tr`Room ${from != null ? `${rawToDb(from).toFixed(1)} → ` : ""}${db.toFixed(1)} dB on LR + Sub to stay in ${c.worship[0]}–${c.worship[1]}.`))
             .catch(() => {});
         }
       }

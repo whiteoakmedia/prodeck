@@ -1,3 +1,4 @@
+import { language, tr } from "../lib/i18n";
 import { HELP_TOPICS, type HelpTopic } from "./topics";
 
 /**
@@ -23,18 +24,31 @@ const STOP = new Set([
   "or", "me", "with", "this", "that", "are", "be", "when", "up", "get", "set",
 ]);
 
+const STOP_ES = new Set([
+  "el", "la", "los", "las", "un", "una", "de", "del", "en", "es", "no", "que", "como",
+  "con", "por", "para", "mi", "mis", "se", "lo", "al", "me", "si", "su", "y", "hay",
+]);
+
+/** Lower case without accents: people type "musica" and mean "música". */
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 export function tokens(s: string): string[] {
-  return s
-    .toLowerCase()
+  return plain(s)
     .replace(/[’']/g, "")
     .split(/[^a-z0-9:]+/)
-    .filter((t) => t.length > 1 && !STOP.has(t));
+    .filter((t) => t.length > 1 && !STOP.has(t) && !(language() === "es" && STOP_ES.has(t)));
+}
+
+/** What people call this topic, in English and in the language on screen. */
+function aliasesOf(t: HelpTopic): string[] {
+  const local = tr(t.id, "help aliases");
+  return (local === t.id ? t.aliases : [...t.aliases, ...local.split("; ")]).map(plain);
 }
 
 function scoreTopic(t: HelpTopic, qs: string[], raw: string): number {
-  const title = t.title.toLowerCase();
-  const aliases = t.aliases.map((a) => a.toLowerCase());
-  const body = t.body.toLowerCase();
+  const title = plain(t.title);
+  const aliases = aliasesOf(t);
+  const body = plain(t.body);
   let score = 0;
 
   // A whole alias contained in the query, or the query contained in an alias,
@@ -56,7 +70,7 @@ function scoreTopic(t: HelpTopic, qs: string[], raw: string): number {
 }
 
 export function searchHelp(query: string, limit = 8): HelpHit[] {
-  const raw = query.trim().toLowerCase();
+  const raw = plain(query.trim());
   if (!raw) return [];
   const qs = tokens(raw);
   if (qs.length === 0 && raw.length < 3) return [];

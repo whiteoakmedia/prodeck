@@ -5,6 +5,7 @@
 
 import type { PatchedFixture } from "./types";
 import type { Room, RoomThing } from "./show";
+import { tr } from "../i18n";
 
 export type Pos = { x: number; y: number };
 type Placed = { id: string; plan: Pos };
@@ -85,9 +86,9 @@ export function poolOf(at: Pos, aspect: number, aim: { yaw: number; tilt: number
 export function newThing(kind: RoomThing["kind"], room: Room, extra: Partial<RoomThing> = {}): RoomThing {
   const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
   const base = { x: 0.5, y: 0.3 };
-  if (kind === "platform") return { id, kind, x: 0.4, y: 0.2, w: 0.2, h: 0.12 / Math.max(0.6, room.aspect / 1.7), name: "Riser", ...extra } as RoomThing;
+  if (kind === "platform") return { id, kind, x: 0.4, y: 0.2, w: 0.2, h: 0.12 / Math.max(0.6, room.aspect / 1.7), name: tr("Riser"), ...extra } as RoomThing;
   if (kind === "person") return { id, kind, ...base, who: "singer", name: "", ...extra } as RoomThing;
-  return { id, kind: "label", ...base, text: "Label", ...extra } as RoomThing;
+  return { id, kind: "label", ...base, text: tr("Label"), ...extra } as RoomThing;
 }
 
 /** The front edge of the stage on the plan: the platform nearest the room. */

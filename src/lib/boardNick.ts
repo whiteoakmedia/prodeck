@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // Next Slide leaderboard nicknames: the rules the phone checks as you type and
 // the crew server enforces (crew-cloud/src/board.ts). Pure, shared by both.
 // Nicknames are seen by crew at every church using ProDeck.
@@ -18,14 +20,14 @@ const plain = (s: string) =>
 /** Why a nickname can't be used, or "" if it can. */
 export function nickProblem(raw: string): string {
   const nick = raw.trim().replace(/\s+/g, " ");
-  if (nick.length < 2) return "At least 2 letters.";
-  if (nick.length > 16) return "At most 16 characters.";
-  if (!/^[\p{L}\p{N} .'_]+$/u.test(nick)) return "Letters, numbers and spaces only.";
+  if (nick.length < 2) return tr("At least 2 letters.");
+  if (nick.length > 16) return tr("At most 16 characters.");
+  if (!/^[\p{L}\p{N} .'_]+$/u.test(nick)) return tr("Letters, numbers and spaces only.");
   // Spaced out letters count as one word too ("f u c k").
   const flat = plain(nick).replace(/[^a-z]/g, "");
   const words = plain(nick).split(/[^a-z]+/).filter(Boolean);
   if (ANYWHERE.some((w) => flat.includes(w)) || words.some((w) => WHOLE.includes(w)) || WHOLE.includes(flat)) {
-    return "Pick another name.";
+    return tr("Pick another name.");
   }
   return "";
 }

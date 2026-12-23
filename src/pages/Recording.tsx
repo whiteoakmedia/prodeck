@@ -4,6 +4,7 @@ import { useProDeck } from "../store";
 import { fmtClock, useRecorder } from "../recorder";
 import { requestWizard } from "../lib/wizards";
 import { SoundcheckPanel } from "../components/SoundcheckPanel";
+import { tr } from "../lib/i18n";
 
 // The multitrack recorder: what every input is and where it comes from, live,
 // and the services recorded so far. The recording itself is Rust
@@ -16,7 +17,7 @@ const localDate = () => {
 
 type State = "signal" | "idle" | "none";
 const stateOf = (db: number | undefined): State => (db == null || db <= -118 ? "none" : db > -60 ? "signal" : "idle");
-const STATE_TEXT: Record<State, string> = { signal: "Signal", idle: "Connected, quiet", none: "No audio" };
+const STATE_TEXT: Record<State, string> = { signal: tr("Signal"), idle: tr("Connected, quiet"), none: tr("No audio") };
 
 export function RecordingPage() {
   const rec = useRecorder();
@@ -67,9 +68,9 @@ export function RecordingPage() {
     return (
       <div className="page">
         <header className="page-head">
-          <h1>Recording</h1>
+          <h1>{tr("Recording")}</h1>
         </header>
-        <p className="muted">The multitrack recorder runs on the booth Mac.</p>
+        <p className="muted">{tr("The multitrack recorder runs on the booth Mac.")}</p>
       </div>
     );
   }
@@ -84,7 +85,7 @@ export function RecordingPage() {
   const rows = Array.from({ length: n }, (_, i) => {
     const k = String(i + 1);
     const db = shownLevels[i];
-    return { i: i + 1, name: names[k] || `In ${k.padStart(2, "0")}`, named: !!names[k], source: sources[k] ?? "", db, state: stateOf(db), sub: subs.get(i + 1) };
+    return { i: i + 1, name: names[k] || tr`In ${k.padStart(2, "0")}`, named: !!names[k], source: sources[k] ?? "", db, state: stateOf(db), sub: subs.get(i + 1) };
   });
   const counts = { signal: rows.filter((r) => r.state === "signal").length, idle: rows.filter((r) => r.state === "idle").length, none: rows.filter((r) => r.state === "none").length };
   const shown = rows.filter((r) => show === "all" || (show === "signal" ? r.state !== "none" : r.state === "none"));
@@ -107,48 +108,48 @@ export function RecordingPage() {
   return (
     <div className="page rec-page">
       <header className="page-head">
-        <h1>Recording</h1>
+        <h1>{tr("Recording")}</h1>
         <div className="grow" style={{ flex: 1 }} />
         <button className="btn ghost small" disabled={rec.recording} onClick={() => requestWizard("recording")}>
-          Set up
+          {tr("Set up")}
         </button>
         <button className="btn ghost small" onClick={rec.reveal}>
-          Show in Finder
+          {tr("Show in Finder")}
         </button>
       </header>
 
       <section className={`card rec-hero ${rec.recording ? "on" : ""}`}>
         <button className={`btn rec-big ${rec.recording ? "on" : ""}`} onClick={rec.recording ? rec.stop : rec.start}>
           <span className="rec-big-dot" aria-hidden="true" />
-          {rec.recording ? "Stop" : "Record"}
+          {rec.recording ? tr("Stop") : tr("Record")}
         </button>
         <div className="rec-hero-main">
           <div className="rec-hero-clock mono">{rec.recording ? fmtClock(live?.secs ?? 0) : "0:00:00"}</div>
           <div className="rec-hero-folder">
             {rec.recording ? (
               <>
-                Recording to <span className="mono">{live?.dir?.split("/").slice(-1)[0]}</span>
+                {tr("Recording to ")}<span className="mono">{live?.dir?.split("/").slice(-1)[0]}</span>
               </>
             ) : (
               <>
-                Next folder: <strong>{localDate()} {rec.label}</strong>
+                {tr("Next folder: ")}<strong>{localDate()} {rec.label}</strong>
               </>
             )}
           </div>
           <div className="rec-hero-sub muted small">
             {rec.recording && live
-              ? `${live.withSignal ?? 0} of ${live.channels ?? 0} inputs with signal · ${live.freeGb} GB free (~${live.hoursLeft} h)${live.dropped ? ` · ${live.dropped} blocks dropped` : ""}`
+              ? tr`${live.withSignal ?? 0} of ${live.channels ?? 0} inputs with signal · ${live.freeGb} GB free (~${live.hoursLeft} h)${live.dropped ? tr` · ${live.dropped} blocks dropped` : ""}`
               : settings?.multitrack_auto
-                ? "Starts by itself when Planning Center LIVE or Playback starts; stops 20 minutes after both go quiet."
-                : "Automatic recording is off (Settings → Multitrack recording)."}
+                ? tr("Starts by itself when Planning Center LIVE or Playback starts; stops 20 minutes after both go quiet.")
+                : tr("Automatic recording is off (Settings → Multitrack recording).")}
           </div>
           {rec.error && <div className="error small">{rec.error}</div>}
         </div>
         <div className="rec-hero-side">
           <label className="field">
-            <span>Record from</span>
+            <span>{tr("Record from")}</span>
             <select className="input" id="rec-src" value={settings?.multitrack_device ?? ""} disabled={rec.recording} onChange={(e) => save("multitrack_device", "", e.target.value)}>
-              <option value="">ProDeck's audio input{settings?.audio_input ? ` (${settings.audio_input})` : ""}</option>
+              <option value="">{tr("ProDeck's audio input")}{settings?.audio_input ? ` (${settings.audio_input})` : ""}</option>
               {inputs
                 .filter((d) => d !== settings?.audio_input)
                 .map((d) => (
@@ -157,25 +158,25 @@ export function RecordingPage() {
                   </option>
                 ))}
               {settings?.multitrack_device && !inputs.includes(settings.multitrack_device) && (
-                <option value={settings.multitrack_device}>{settings.multitrack_device} — not connected</option>
+                <option value={settings.multitrack_device}>{settings.multitrack_device}{tr(" — not connected")}</option>
               )}
             </select>
           </label>
           <label className="field">
-            <span>Record to</span>
+            <span>{tr("Record to")}</span>
             <select className="input" id="rec-dest" value={chosen} disabled={rec.recording} onChange={(e) => save("multitrack_volume", "", e.target.value)}>
               {vols.map((v) => (
                 <option key={v.path} value={v.path}>
                   {v.name}
-                  {v.freeGb != null ? ` · ${v.freeGb.toFixed(0)} GB free` : ""}
+                  {v.freeGb != null ? tr` · ${v.freeGb.toFixed(0)} GB free` : ""}
                 </option>
               ))}
-              {chosen && !vols.some((v) => v.path === chosen) && <option value={chosen}>{chosen.replace(/^\/Volumes\//, "")} — not connected</option>}
+              {chosen && !vols.some((v) => v.path === chosen) && <option value={chosen}>{chosen.replace(/^\/Volumes\//, "")}{tr(" — not connected")}</option>}
             </select>
           </label>
           {rec.recording && (
             <button className="btn small" onClick={() => rec.marker()}>
-              Add marker
+              {tr("Add marker")}
             </button>
           )}
         </div>
@@ -183,13 +184,13 @@ export function RecordingPage() {
 
       <section className="card">
         <div className="card-head">
-          <h3>Inputs</h3>
-          <div className="rec-filter" role="group" aria-label="Show">
+          <h3>{tr("Inputs")}</h3>
+          <div className="rec-filter" role="group" aria-label={tr("Show")}>
             {(
               [
-                ["all", `All ${rows.length}`],
-                ["signal", `Connected ${counts.signal + counts.idle}`],
-                ["none", `No audio ${counts.none}`],
+                ["all", tr`All ${rows.length}`],
+                ["signal", tr`Connected ${counts.signal + counts.idle}`],
+                ["none", tr`No audio ${counts.none}`],
               ] as const
             ).map(([k, t]) => (
               <button key={k} className={`btn small ${show === k ? "primary" : "ghost"}`} onClick={() => setShow(k)}>
@@ -199,19 +200,17 @@ export function RecordingPage() {
           </div>
         </div>
         <p className="muted small">
-          Every input of the chosen device is recorded — a Dante card, or a console's USB audio (X32/M32 X-USB, SQ,
-          Yamaha TF…) plugged into this Mac; the ones with no audio all service are removed at the end. Click a name or a source to change
-          it. "No audio" is digital silence — nothing is subscribed in Dante or the console isn't sending that output.
+          {tr("Every input of the chosen device is recorded — a Dante card, or a console's USB audio (X32/M32 X-USB, SQ, Yamaha TF…) plugged into this Mac; the ones with no audio all service are removed at the end. Click a name or a source to change it. \"No audio\" is digital silence — nothing is subscribed in Dante or the console isn't sending that output.")}
         </p>
         <div className="rec-table-wrap">
           <table className="rec-table">
             <thead>
               <tr>
-                <th>In</th>
-                <th>Track</th>
-                <th>Comes from</th>
-                <th className="rec-meter-h">Level</th>
-                <th>Status</th>
+                <th>{tr("In")}</th>
+                <th>{tr("Track")}</th>
+                <th>{tr("Comes from")}</th>
+                <th className="rec-meter-h">{tr("Level")}</th>
+                <th>{tr("Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -222,7 +221,7 @@ export function RecordingPage() {
                     <input
                       className={`rec-edit ${r.named ? "" : "unnamed"}`}
                       id={`rec-name-${r.i}`}
-                      aria-label={`Input ${r.i} track name`}
+                      aria-label={tr`Input ${r.i} track name`}
                       defaultValue={r.named ? r.name : ""}
                       placeholder={r.name}
                       onBlur={(e) => e.target.value !== (names[String(r.i)] ?? "") && save("multitrack_names", String(r.i), e.target.value)}
@@ -230,14 +229,14 @@ export function RecordingPage() {
                   </td>
                   <td>
                     {me && (
-                      <div className={`rec-dante small mono ${r.sub?.txDevice ? (r.sub.ok ? "ok" : "bad") : "none"}`} title="Read live from Dante">
-                        {r.sub?.txDevice ? `Dante: ${r.sub.txDevice} · ${r.sub.txChannel}${r.sub.ok ? "" : ` (${r.sub.status})`}` : "Dante: not subscribed"}
+                      <div className={`rec-dante small mono ${r.sub?.txDevice ? (r.sub.ok ? "ok" : "bad") : "none"}`} title={tr("Read live from Dante")}>
+                        {r.sub?.txDevice ? `Dante: ${r.sub.txDevice} · ${r.sub.txChannel}${r.sub.ok ? "" : ` (${r.sub.status})`}` : tr("Dante: not subscribed")}
                       </div>
                     )}
                     <input
                       className="rec-edit src"
                       id={`rec-src-${r.i}`}
-                      aria-label={`Input ${r.i} source`}
+                      aria-label={tr`Input ${r.i} source`}
                       defaultValue={r.source}
                       placeholder="—"
                       onBlur={(e) => e.target.value !== (sources[String(r.i)] ?? "") && save("multitrack_sources", String(r.i), e.target.value)}
@@ -263,11 +262,11 @@ export function RecordingPage() {
 
       <section className="card">
         <div className="card-head">
-          <h3>Recorded services</h3>
+          <h3>{tr("Recorded services")}</h3>
           <span className="count">{sessions.length}</span>
         </div>
         {sessions.length === 0 ? (
-          <p className="muted small">Nothing recorded yet.</p>
+          <p className="muted small">{tr("Nothing recorded yet.")}</p>
         ) : (
           <ul className="rec-sessions">
             {sessions.map((s) => (
@@ -275,10 +274,10 @@ export function RecordingPage() {
                 <span className="rec-s-name">{s.folder}</span>
                 <span className="muted small mono">{fmtClock(s.seconds)}</span>
                 <span className="muted small">
-                  {s.tracks} tracks · {s.markers} markers
+                  {s.tracks}{tr(" tracks · ")}{s.markers}{tr(" markers")}
                 </span>
                 <button className="btn small ghost" onClick={() => multitrackOpen(s.dir).catch(() => {})}>
-                  Open
+                  {tr("Open")}
                 </button>
                 <button
                   className={`btn small ${scDir === s.dir ? "primary" : ""}`}
@@ -287,7 +286,7 @@ export function RecordingPage() {
                     requestAnimationFrame(() => document.getElementById("sc-session")?.scrollIntoView({ behavior: "smooth", block: "center" }));
                   }}
                 >
-                  Soundcheck
+                  {tr("Soundcheck")}
                 </button>
               </li>
             ))}

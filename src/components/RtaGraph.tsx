@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { tr } from "../lib/i18n";
 
 // Matches the backend band range (compute_bands: 31.5 Hz .. 16 kHz log-spaced).
 const FMIN = 31.5;
@@ -58,10 +59,10 @@ export function RtaGraph({ bands, axis = true }: { bands: number[]; axis?: boole
         const d = mean(adb.slice(0, third)) - mean(adb.slice(adb.length - third));
         setTilt(
           d > 6
-            ? { label: "Low‑heavy", cls: "lo" }
+            ? { label: tr("Low‑heavy"), cls: "lo" }
             : d < -6
-              ? { label: "High‑heavy", cls: "hi" }
-              : { label: "Balanced", cls: "ok" },
+              ? { label: tr("High‑heavy"), cls: "hi" }
+              : { label: tr("Balanced"), cls: "ok" },
         );
       }
     }
@@ -191,20 +192,20 @@ export function RtaGraph({ bands, axis = true }: { bands: number[]; axis?: boole
         <canvas ref={canvasRef} className="rta-canvas" />
         <div className="rta-tools" onMouseDown={(e) => e.stopPropagation()}>
           {tilt && (
-            <span className={`rta-tilt ${tilt.cls}`} title="Average tonal balance since reset">
+            <span className={`rta-tilt ${tilt.cls}`} title={tr("Average tonal balance since reset")}>
               {tilt.label}
             </span>
           )}
           <button
             className={`rta-btn ${showAvg ? "on" : ""}`}
-            title="Show/hide the average tonal-balance curve"
+            title={tr("Show/hide the average tonal-balance curve")}
             onClick={() => setShowAvg((v) => !v)}
           >
-            avg
+            {tr("avg")}
           </button>
           <button
             className="rta-btn"
-            title="Reset the average (e.g. at the start of a song)"
+            title={tr("Reset the average (e.g. at the start of a song)")}
             onClick={() => setResetTick((t) => t + 1)}
           >
             ⟲

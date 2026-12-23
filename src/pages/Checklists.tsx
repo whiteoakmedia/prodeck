@@ -15,10 +15,11 @@ import {
 import { identityList, on, type CrewUser } from "../lib/tauri";
 import { usePco } from "../pcoStore";
 import { useDragReorder } from "../lib/useDragReorder";
+import { locale, tr } from "../lib/i18n";
 
 function fmtDue(ts: number | null): string {
-  if (ts == null) return "No due time";
-  return new Date(ts).toLocaleString([], {
+  if (ts == null) return tr("No due time");
+  return new Date(ts).toLocaleString(locale(), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -96,26 +97,26 @@ export function ChecklistsPage() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Checklists</h1>
+        <h1>{tr("Checklists")}</h1>
         <div className="cl-new">
           <input
             className="input"
-            placeholder="New checklist name…"
+            placeholder={tr("New checklist name…")}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addChecklist()}
           />
           <button className="btn small primary" onClick={addChecklist}>
-            Add checklist
+            {tr("Add checklist")}
           </button>
         </div>
         {cl.checklists.length > 1 || cl.checklists.some((c) => c.items.length > 1) ? (
           <button
             className={`btn small ${editing ? "primary" : "ghost"} cl-edit-toggle`}
             onClick={() => setEditing((v) => !v)}
-            title="Drag checklists and steps into a new order"
+            title={tr("Drag checklists and steps into a new order")}
           >
-            {editing ? "Done" : "Edit order"}
+            {editing ? tr("Done") : tr("Edit order")}
           </button>
         ) : null}
         {cl.checklists.length > 0 && startersMissing && (
@@ -123,19 +124,18 @@ export function ChecklistsPage() {
             className="btn small ghost cl-starter-link"
             onClick={addStarters}
             disabled={addingStarters}
-            title="Add the pre-built booth, audio, ProPresenter, camera, and shutdown lists you don't have yet"
+            title={tr("Add the pre-built booth, audio, ProPresenter, camera, and shutdown lists you don't have yet")}
           >
-            Add starter checklists
+            {tr("Add starter checklists")}
           </button>
         )}
       </header>
 
       {cl.checklists.length === 0 ? (
         <div className="cl-starter-empty">
-          <h2>Start with the lists every booth needs</h2>
+          <h2>{tr("Start with the lists every booth needs")}</h2>
           <p className="muted">
-            Five ready-made checklists — edit any step, change who sees each list, or delete
-            what doesn't fit. Or create your own above.
+            {tr("Five ready-made checklists — edit any step, change who sees each list, or delete what doesn't fit. Or create your own above.")}
           </p>
           <ul className="cl-starter-names">
             {STARTER_CHECKLISTS.map((s) => (
@@ -143,23 +143,23 @@ export function ChecklistsPage() {
                 <span>{s.name}</span>
                 <span className="muted small">
                   {s.visibility === "all"
-                    ? "Everyone"
+                    ? tr("Everyone")
                     : s.visibility === "admin"
-                      ? "Admins only"
+                      ? tr("Admins only")
                       : s.position}
                 </span>
               </li>
             ))}
           </ul>
           <button className="btn primary" onClick={addStarters} disabled={addingStarters}>
-            {addingStarters ? "Adding…" : "Add starter checklists"}
+            {addingStarters ? tr("Adding…") : tr("Add starter checklists")}
           </button>
         </div>
       ) : (
         <div className={`cl-page-body ${editing ? "editing" : ""}`}>
           {editing && (
             <p className="muted small cl-edit-hint">
-              Drag the ⠿ handle, or use ↑ ↓, to reorder checklists. Open a checklist to reorder its steps. Press Done when finished.
+              {tr("Drag the ⠿ handle, or use ↑ ↓, to reorder checklists. Open a checklist to reorder its steps. Press Done when finished.")}
             </p>
           )}
           {cl.checklists.map((c: Checklist, ci: number) => {
@@ -199,22 +199,22 @@ export function ChecklistsPage() {
                     className={`cl-due ${overdue ? "overdue" : ""}`}
                     title={
                       recurring
-                        ? "This list unchecks itself on a schedule — next reset shown"
-                        : "Due"
+                        ? tr("This list unchecks itself on a schedule — next reset shown")
+                        : tr("Due")
                     }
                   >
                     {overdue
-                      ? "⚠ overdue"
+                      ? tr("⚠ overdue")
                       : recurring
-                        ? `resets ${fmtDue(due)}`
-                        : `due ${fmtDue(due)}`}
+                        ? tr`resets ${fmtDue(due)}`
+                        : due == null ? fmtDue(due) : tr`due ${fmtDue(due)}`}
                   </span>
                 </div>
 
                 {isOpen && (
                   <div className="cl-card-body">
                     <div className="cl-role-row">
-                      <span className="muted small">Who sees this list on their phone</span>
+                      <span className="muted small">{tr("Who sees this list on their phone")}</span>
                       <select
                         className="input cl-vis"
                         value={visibilityOf(c)}
@@ -222,15 +222,15 @@ export function ChecklistsPage() {
                           cl.setVisibility(c.id, e.target.value as Visibility)
                         }
                       >
-                        <option value="all">Everyone</option>
-                        <option value="position">A position</option>
-                        <option value="admin">Admins only</option>
+                        <option value="all">{tr("Everyone")}</option>
+                        <option value="position">{tr("A position")}</option>
+                        <option value="admin">{tr("Admins only")}</option>
                       </select>
                       {visibilityOf(c) === "position" && (
                         <input
                           className="input cl-role-input"
                           list="cl-roles"
-                          placeholder="Position from Planning Center"
+                          placeholder={tr("Position from Planning Center")}
                           value={c.role ?? ""}
                           onChange={(e) => cl.setRole(c.id, e.target.value)}
                         />
@@ -269,7 +269,7 @@ export function ChecklistsPage() {
                           <span className="cl-section-text">{it.text}</span>
                           <button
                             className="cl-item-x"
-                            title="Remove header"
+                            title={tr("Remove header")}
                             onClick={(e) => {
                               e.preventDefault();
                               cl.removeItem(c.id, it.id);
@@ -289,11 +289,11 @@ export function ChecklistsPage() {
                         <select
                           className="input cl-item-owner"
                           value={it.owner ?? ""}
-                          title="Assign this step to a crew member"
+                          title={tr("Assign this step to a crew member")}
                           onClick={(e) => e.preventDefault()}
                           onChange={(e) => cl.setItemOwner(c.id, it.id, e.target.value)}
                         >
-                          <option value="">Team</option>
+                          <option value="">{tr("Team")}</option>
                           {crew.map((u) => (
                             <option key={u.id} value={u.id}>
                               {u.name}
@@ -302,12 +302,12 @@ export function ChecklistsPage() {
                           {/* Keep a stale assignment visible instead of silently
                               re-teaming it when someone leaves the roster. */}
                           {it.owner && !crew.some((u) => u.id === it.owner) && (
-                            <option value={it.owner}>(removed member)</option>
+                            <option value={it.owner}>{tr("(removed member)")}</option>
                           )}
                         </select>
                         <button
                           className="cl-item-x"
-                          title="Remove step"
+                          title={tr("Remove step")}
                           onClick={(e) => {
                             e.preventDefault();
                             cl.removeItem(c.id, it.id);
@@ -322,7 +322,7 @@ export function ChecklistsPage() {
                     {!editing && <div className="cl-additem">
                       <input
                         className="input"
-                        placeholder='Add a step… (paste a list for many; "# Title" or "Title:" makes a section header)'
+                        placeholder={tr("Add a step… (paste a list for many; \"# Title\" or \"Title:\" makes a section header)")}
                         value={isOpen ? draft : ""}
                         onChange={(e) => setDraft(e.target.value)}
                         onKeyDown={(e) => {
@@ -363,7 +363,7 @@ export function ChecklistsPage() {
                             )
                           }
                         />
-                        <span>Repeats weekly</span>
+                        <span>{tr("Repeats weekly")}</span>
                       </label>
 
                       {recurring ? (
@@ -389,7 +389,7 @@ export function ChecklistsPage() {
                               />
                               <button
                                 className="cl-slot-x"
-                                title="Remove time"
+                                title={tr("Remove time")}
                                 onClick={() =>
                                   cl.setSchedule(
                                     c.id,
@@ -407,12 +407,12 @@ export function ChecklistsPage() {
                               cl.setSchedule(c.id, [...c.schedule, { day: 0, time: "08:00" }])
                             }
                           >
-                            + Add time
+                            {tr("+ Add time")}
                           </button>
                         </div>
                       ) : (
                         <label className="cl-duefield">
-                          <span>Due (one‑time)</span>
+                          <span>{tr("Due (one‑time)")}</span>
                           <input
                             className="input"
                             type="datetime-local"
@@ -425,33 +425,33 @@ export function ChecklistsPage() {
 
                     <div className="cl-card-foot">
                       <span className="cl-next muted small">
-                        {recurring && due ? `Next: ${fmtDue(due)}` : !recurring && !c.due ? "Unchecks itself the day after it's used" : ""}
+                        {recurring && due ? tr`Next: ${fmtDue(due)}` : !recurring && !c.due ? tr("Unchecks itself the day after it's used") : ""}
                       </span>
                       <div className="cl-card-actions">
                         <button
                           className="btn small ghost"
                           onClick={() => cl.resetChecklist(c.id)}
-                          title="Uncheck all"
+                          title={tr("Uncheck all")}
                         >
-                          Reset
+                          {tr("Reset")}
                         </button>
                         <button
                           className="btn small ghost"
                           onClick={async () => {
-                            const n = await askText("Rename checklist", c.name);
+                            const n = await askText(tr("Rename checklist"), c.name);
                             if (n?.trim()) cl.renameChecklist(c.id, n.trim());
                           }}
                         >
-                          Rename
+                          {tr("Rename")}
                         </button>
                         <button
                           className="btn small ghost danger"
                           onClick={async () => {
-                            if (await askConfirm(`Delete "${c.name}"?`, "Delete"))
+                            if (await askConfirm(tr`Delete "${c.name}"?`, tr("Delete")))
                               cl.deleteChecklist(c.id);
                           }}
                         >
-                          Delete
+                          {tr("Delete")}
                         </button>
                       </div>
                     </div>
@@ -475,13 +475,13 @@ function MoveControls({ label, first, last, onUp, onDown }: { label: string; fir
   };
   return (
     <span className="cl-move" onClick={stop}>
-      <span className="cl-grip" aria-hidden="true" title="Drag to reorder">
+      <span className="cl-grip" aria-hidden="true" title={tr("Drag to reorder")}>
         ⠿
       </span>
-      <button className="cl-move-btn" disabled={first} aria-label={`Move ${label} up`} onClick={(e) => (stop(e), onUp())}>
+      <button className="cl-move-btn" disabled={first} aria-label={tr`Move ${label} up`} onClick={(e) => (stop(e), onUp())}>
         ↑
       </button>
-      <button className="cl-move-btn" disabled={last} aria-label={`Move ${label} down`} onClick={(e) => (stop(e), onDown())}>
+      <button className="cl-move-btn" disabled={last} aria-label={tr`Move ${label} down`} onClick={(e) => (stop(e), onDown())}>
         ↓
       </button>
     </span>

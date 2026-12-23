@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // Auto-Follow v2 — the decision engine (design/AUTOFOLLOW.md).
 //
 // Pure and clock-injected so it can be tested on recorded transcripts. The
@@ -513,7 +515,7 @@ export class FollowEngine {
   onLive(songId: string | null, slide: number | null, now: number): Action[] {
     const song = songId ? this.byId.get(songId) ?? null : null;
     if (!song || slide == null) {
-      if (song == null && songId) this.release("Pro left the playlist");
+      if (song == null && songId) this.release(tr("Pro left the playlist"));
       this.pro = null;
       return [];
     }
@@ -551,7 +553,7 @@ export class FollowEngine {
     if (this.song?.id === song.id && this.cur === slide) return [];
     if (!ours) {
       this.view.lastVia = "pro";
-      this.view.lastReason = "moved in ProPresenter";
+      this.view.lastReason = tr("moved in ProPresenter");
       this.clockOnly = 0;
     }
     this.setPosition(song, slide, now);
@@ -561,7 +563,7 @@ export class FollowEngine {
   onHeard(h: Heard, now: number): Action[] {
     if (h.quiet) {
       this.view.hearing = "quiet";
-      if (this.song && now - Math.max(this.lastSound, this.lastWords) > TUNING.silenceRelease) this.release("quiet for a minute");
+      if (this.song && now - Math.max(this.lastSound, this.lastWords) > TUNING.silenceRelease) this.release(tr("quiet for a minute"));
       return [];
     }
     this.lastSound = now;
@@ -614,7 +616,7 @@ export class FollowEngine {
     const pick = (this.activeSongId && this.byId.get(this.activeSongId)) || (this.lastSongIdx >= 0 ? this.songs[this.lastSongIdx + 1] : null) || (this.songs.length === 1 ? this.songs[0] : null);
     if (!pick) return [];
     this.setPosition(pick, 0, now);
-    this.view.lastReason = `Playback started ${pick.name}`;
+    this.view.lastReason = tr`Playback started ${pick.name}`;
     return this.promptAction();
   }
 
@@ -664,16 +666,16 @@ export class FollowEngine {
         .filter((g, i) => i !== gi && sectionMatches(g.section, parsed.section!))
         .sort((x, y) => Math.abs(x.start - cur) - Math.abs(y.start - cur))[0];
     if (!target) {
-      this.debug?.(`cue "${c.text}" matches no section in ${song.name}`);
+      this.debug?.(tr`cue "${c.text}" matches no section in ${song.name}`);
       return [];
     }
     const at = this.landing(c.t0);
     this.anchor = { songId: song.id, group: target.start, t: at, fromCue: true };
     this.lastCueFor = { songId: song.id, slide: target.start, t0: c.t0 };
     this.view.cueTarget = { slide: target.start, section: song.slides[target.start]?.section ?? "", at };
-    this.debug?.(`cue "${c.text}" → slide ${target.start} now (section downbeat ${(at / 1000).toFixed(1)})`);
+    this.debug?.(tr`cue "${c.text}" → slide ${target.start} now (section downbeat ${(at / 1000).toFixed(1)})`);
     if (target.start === this.cur) return [];
-    return this.trigger(song, target.start, "cue", `guide said "${c.text}"`, now);
+    return this.trigger(song, target.start, "cue", tr`guide said "${c.text}"`, now);
   }
 
   /** When the section a cue called begins. Learned from people's clicks
@@ -745,7 +747,7 @@ export class FollowEngine {
     this.asking = false;
     if (!this.song || this.song.id !== songId || noise || slide == null || confidence < 0.6) return [];
     if (slide === this.cur || !this.song.slides[slide]) return [];
-    return this.trigger(this.song, slide, "model", `model picked it (${Math.round(confidence * 100)}%)`, now);
+    return this.trigger(this.song, slide, "model", tr`model picked it (${Math.round(confidence * 100)}%)`, now);
   }
 
   modelFailed() {
@@ -788,7 +790,7 @@ export class FollowEngine {
       const at = this.placeIn(a.song);
       const slide = at != null ? f.slide[at] : firstLyric(a.song);
       if (slide == null) return [];
-      const acts = this.trigger(a.song, slide, "heard", `heard ${a.song.name}`, now);
+      const acts = this.trigger(a.song, slide, "heard", tr`heard ${a.song.name}`, now);
       if (at != null) this.commit(at, now, now);
       return acts;
     }
@@ -808,7 +810,7 @@ export class FollowEngine {
         const at = this.placeIn(top.song);
         const slide = at != null ? f.slide[at] : firstLyric(top.song);
         if (slide != null) {
-          const acts = this.trigger(top.song, slide, "heard", `switched to ${top.song.name}`, now);
+          const acts = this.trigger(top.song, slide, "heard", tr`switched to ${top.song.name}`, now);
           if (at != null) this.commit(at, now, now);
           return acts;
         }
@@ -929,7 +931,7 @@ export class FollowEngine {
       if (this.jumpStreak.n < 2) return [];
       this.jumpStreak = null;
       this.commit(np, t, now);
-      return this.trigger(song, f.slide[np], "heard", back ? "went back" : "jumped ahead", now, true);
+      return this.trigger(song, f.slide[np], "heard", back ? tr("went back") : tr("jumped ahead"), now, true);
     }
     this.jumpStreak = null;
     if (np <= this.p) {
@@ -944,7 +946,7 @@ export class FollowEngine {
     const sp = f.slide[np];
     if (sp > this.cur) {
       // Words from a later slide: we are late. Go now.
-      return this.trigger(song, sp, "heard", sp === this.cur + 1 ? "heard the next slide" : "caught up", now, true);
+      return this.trigger(song, sp, "heard", sp === this.cur + 1 ? tr("heard the next slide") : tr("caught up"), now, true);
     }
     return [];
   }
@@ -977,7 +979,7 @@ export class FollowEngine {
       if (b != null) {
         const due = this.anchor.t + b * P;
         this.view.dueAt = due;
-        if (now >= due - Math.min(700, P) && now - this.lastTrigger >= TUNING.minGap) return this.trigger(song, next, "beat", "on the beat", now);
+        if (now >= due - Math.min(700, P) && now - this.lastTrigger >= TUNING.minGap) return this.trigger(song, next, "beat", tr("on the beat"), now);
         if (now < due - Math.min(700, P)) return [];
       }
     }
@@ -1023,9 +1025,9 @@ export class FollowEngine {
         // only, and only if the slide before was heard right to its end.
         if (this.clockOnly >= 1 || this.p < 0 || this.pTime < this.startedAt - 3000) return [];
         this.clockOnly++;
-        return this.trigger(song, next, "predicted", "on time by the song's pace", now);
+        return this.trigger(song, next, "predicted", tr("on time by the song's pace"), now);
       }
-      return this.trigger(song, next, "heard", this.p === last ? "heard the last word" : "last line ending now", now);
+      return this.trigger(song, next, "heard", this.p === last ? tr("heard the last word") : tr("last line ending now"), now);
     }
     // A blank slide (instrumental): its learned length, then the next.
     const d = this.dwell(song, cur);
@@ -1035,7 +1037,7 @@ export class FollowEngine {
     if (now < due - TUNING.lead || now - this.lastTrigger < TUNING.minGap || this.clockOnly >= 1) return [];
     if (now - this.lastSound > 4000) return []; // the band stopped: hold
     this.clockOnly++;
-    return this.trigger(song, next, "clock", "on time by the clock", now);
+    return this.trigger(song, next, "clock", tr("on time by the clock"), now);
   }
 
   // ---- effects ----

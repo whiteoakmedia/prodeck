@@ -9,6 +9,7 @@ import {
 import { IS_WEB, checklistToggle, edgeFetch, getWebToken, loadChecklists, on, saveChecklists } from "./lib/tauri";
 import { enqueue } from "./lib/outbox";
 import { moveTo } from "./lib/reorder";
+import { tr } from "./lib/i18n";
 
 export interface ChItem {
   id: string;
@@ -93,7 +94,7 @@ export function listVisibleFor(
   }
 }
 
-export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const DAY_NAMES = [tr("Sun"), tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat")];
 const HOUR = 3600_000;
 const MAX_OVERDUE = 6 * HOUR; // longest a missed occurrence stays flagged
 
@@ -398,7 +399,7 @@ export function ChecklistProvider({ children }: { children: ReactNode }) {
     addChecklist: (name) =>
       setChecklists((prev) => [
         ...prev,
-        { id: uid(), name: name.trim() || "Checklist", items: [], due: null, schedule: [], activeDue: null },
+        { id: uid(), name: name.trim() || tr("Checklist"), items: [], due: null, schedule: [], activeDue: null },
       ]),
     renameChecklist: (id, name) => patch(id, (c) => ({ ...c, name: name.trim() || c.name })),
     setRole: (id, role) => patch(id, (c) => ({ ...c, role: role.trim() || undefined })),
@@ -502,7 +503,7 @@ export function ChecklistProvider({ children }: { children: ReactNode }) {
     dueAt,
     recurrenceSummary: (c) =>
       c.schedule && c.schedule.length > 0
-        ? "Weekly · " +
+        ? tr("Weekly · ") +
           [...c.schedule]
             .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time))
             .map((s) => `${DAY_NAMES[s.day]} ${s.time}`)

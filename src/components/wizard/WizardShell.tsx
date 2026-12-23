@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { tr } from "../../lib/i18n";
 
 // The frame both setup wizards share: steps down the left, the step on the
 // right, Back and Next at the bottom. Each wizard owns its own steps and what
@@ -48,17 +49,17 @@ export function WizardShell(props: {
             ))}
           </ol>
           <button className="btn ghost small wz-close" onClick={onClose}>
-            Close
+            {tr("Close")}
           </button>
         </aside>
         <main className="wz-main">
           <div className="wz-eyebrow">
-            Step {at + 1} of {steps.length}
+            {tr("Step ")}{at + 1}{tr(" of ")}{steps.length}
           </div>
           <div className="wz-body">{children}</div>
           <div className="wz-actions">
             <button className="btn ghost" disabled={at === 0 || busy} onClick={() => onGo(at - 1)}>
-              Back
+              {tr("Back")}
             </button>
             <div className="wz-actions-r">{actions}</div>
           </div>
@@ -73,7 +74,7 @@ export function LevelBar({ db }: { db: number | undefined }) {
   const pct = db == null || db <= -90 ? 0 : Math.min(100, Math.max(0, ((db + 90) / 90) * 100));
   const tone = db == null || db <= -118 ? "none" : db > -60 ? "on" : "quiet";
   return (
-    <span className={`wz-meter ${tone}`} aria-label={db == null || db <= -118 ? "no audio" : `${Math.round(db)} dB`}>
+    <span className={`wz-meter ${tone}`} aria-label={db == null || db <= -118 ? tr("no audio") : `${Math.round(db)} dB`}>
       <span style={{ width: `${pct}%` }} />
     </span>
   );

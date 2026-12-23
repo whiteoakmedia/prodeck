@@ -110,6 +110,7 @@ import { ChopRunner } from "./chopStore";
 import { WalkInRunner } from "./musicStore";
 import { openFeedback } from "./lib/feedback";
 import "./App.css";
+import { tr } from "./lib/i18n";
 
 type Page =
   | "dashboard"
@@ -131,18 +132,18 @@ type Page =
 // stage output — there are no NDI cameras. The Captions page came back in
 // Sep 2026 as "Auto-Follow" (lyrics → ProPresenter slides live there).
 const NAV: { id: Page; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "dashboard" },
-  { id: "setup", label: "Setup", icon: "checklist" },
+  { id: "dashboard", label: tr("Dashboard"), icon: "dashboard" },
+  { id: "setup", label: tr("Setup"), icon: "checklist" },
   { id: "propresenter", label: "ProPresenter", icon: "slides" },
-  { id: "captions", label: "Auto-Follow", icon: "captions" },
+  { id: "captions", label: tr("Auto-Follow"), icon: "captions" },
   { id: "planning", label: "Planning Center", icon: "calendar" },
-  { id: "checklists", label: "Checklists", icon: "checklist" },
-  { id: "routing", label: "Routing", icon: "grid" },
-  { id: "lighting", label: "Lighting", icon: "lighting" },
-  { id: "recording", label: "Recording", icon: "mic" },
-  { id: "report", label: "Analytics", icon: "report" },
-  { id: "help", label: "Help", icon: "help" },
-  { id: "settings", label: "Settings", icon: "settings" },
+  { id: "checklists", label: tr("Checklists"), icon: "checklist" },
+  { id: "routing", label: tr("Routing"), icon: "grid" },
+  { id: "lighting", label: tr("Lighting"), icon: "lighting" },
+  { id: "recording", label: tr("Recording"), icon: "mic" },
+  { id: "report", label: tr("Analytics"), icon: "report" },
+  { id: "help", label: tr("Help"), icon: "help" },
+  { id: "settings", label: tr("Settings"), icon: "settings" },
 ];
 
 function Shell() {
@@ -154,7 +155,7 @@ function Shell() {
     (IS_SHOTS && (SHOT_PAGE as Page)) || "dashboard",
     async (from, to) =>
       !(from === "settings" && to !== "settings" && isSettingsDirty()) ||
-      askConfirm("Leave Settings without saving your changes?", "Leave without saving"),
+      askConfirm(tr("Leave Settings without saving your changes?"), tr("Leave without saving")),
   );
   const page = nav.value;
   const setPage = nav.go;
@@ -336,11 +337,11 @@ function Shell() {
           <span className="brand-mark" />
           <span className="brand-name">ProDeck</span>
           {nav.depth > 0 && (
-            <button className="nav-back" title="Back to the page before (⌘[)" aria-label="Back" onClick={() => goBack()}>
+            <button className="nav-back" title={tr("Back to the page before (⌘[)")} aria-label={tr("Back")} onClick={() => goBack()}>
               ‹
             </button>
           )}
-          <button className="nav-collapse" title="Hide sidebar" onClick={toggleNav}>
+          <button className="nav-collapse" title={tr("Hide sidebar")} onClick={toggleNav}>
             «
           </button>
         </div>
@@ -352,7 +353,7 @@ function Shell() {
               onClick={async () => {
                 // Leaving Settings with edits not saved: ask, don't drop them.
                 if (page === "settings" && n.id !== "settings" && isSettingsDirty() &&
-                  !(await askConfirm("Leave Settings without saving your changes?", "Leave without saving"))) return;
+                  !(await askConfirm(tr("Leave Settings without saving your changes?"), tr("Leave without saving")))) return;
                 setPage(n.id);
               }}
             >
@@ -371,7 +372,7 @@ function Shell() {
             onClick={() => chat.setOpen(!chat.open)}
           >
             <Icon name="captions" />
-            <span>Messages</span>
+            <span>{tr("Messages")}</span>
             {chat.unread > 0 && <span className="nav-badge">{chat.unread}</span>}
           </button>
           {/* Church Studio, from the people who give ProDeck away. Booth only. */}
@@ -380,13 +381,13 @@ function Shell() {
               className={`nav-item ${page === "website" ? "active" : ""}`}
               onClick={async () => {
                 if (page === "settings" && isSettingsDirty() &&
-                  !(await askConfirm("Leave Settings without saving your changes?", "Leave without saving"))) return;
+                  !(await askConfirm(tr("Leave Settings without saving your changes?"), tr("Leave without saving")))) return;
                 setPage("website");
               }}
             >
               <Icon name="website" />
-              <span>Website</span>
-              {!websiteSeen && <span className="nav-new">New</span>}
+              <span>{tr("Website")}</span>
+              {!websiteSeen && <span className="nav-new">{tr("New")}</span>}
             </button>
           )}
         </nav>
@@ -398,13 +399,13 @@ function Shell() {
               light, the phone tabs. Never offered on the booth computer. */}
           {IS_WEB && (
             <button className="btn ghost small crew-layout-switch" onClick={() => switchLayout("crew")}>
-              Crew view: comms and tally light
+              {tr("Crew view: comms and tally light")}
             </button>
           )}
           <div className="fb-links">
-            <button className="link-btn" onClick={() => openFeedback({ kind: "bug" })}>Report a bug</button>
+            <button className="link-btn" onClick={() => openFeedback({ kind: "bug" })}>{tr("Report a bug")}</button>
             <span aria-hidden="true">·</span>
-            <button className="link-btn" onClick={() => openFeedback({ kind: "feature" })}>Request a feature</button>
+            <button className="link-btn" onClick={() => openFeedback({ kind: "feature" })}>{tr("Request a feature")}</button>
           </div>
           <GiftCredit />
         </div>
@@ -415,7 +416,7 @@ function Shell() {
 
       <main className="main">
         {navHidden && (
-          <button className="nav-show" title="Show sidebar" onClick={toggleNav}>
+          <button className="nav-show" title={tr("Show sidebar")} onClick={toggleNav}>
             »
           </button>
         )}
@@ -424,7 +425,7 @@ function Shell() {
         <UpdateBanner />
         {gearNote.note && (
           <div className="banner">
-            ProDeck now shows only what you use: {gearNote.note}. Anything you set up later shows up too.
+            {tr("ProDeck now shows only what you use: ")}{gearNote.note}{tr(". Anything you set up later shows up too.")}
             <button
               className="btn small"
               onClick={() => {
@@ -433,20 +434,20 @@ function Shell() {
                 setPage("settings");
               }}
             >
-              Change
+              {tr("Change")}
             </button>
             <button className="btn small primary" onClick={gearNote.dismiss}>
-              Got it
+              {tr("Got it")}
             </button>
           </div>
         )}
         {pendingCrew.length > 0 && page !== "settings" && (
           <div className="banner">
             {pendingCrew.length === 1
-              ? `${pendingCrew[0]} is waiting to join the crew.`
-              : `${pendingCrew.length} people are waiting to join the crew: ${pendingCrew.join(", ")}.`}
+              ? tr`${pendingCrew[0]} is waiting to join the crew.`
+              : tr`${pendingCrew.length} people are waiting to join the crew: ${pendingCrew.join(", ")}.`}
             <button className="btn small primary" onClick={() => setPage("settings")}>
-              Review &amp; approve
+              {tr("Review & approve")}
             </button>
           </div>
         )}
@@ -497,7 +498,7 @@ function AlertStack() {
     <div key={a.id} className={`alert-toast ${a.severity}`}>
       <span className="alert-dot" />
       <span className="alert-msg">{a.message}</span>
-      <button className="alert-x" title="Dismiss" onClick={() => dismiss(a.id)}>
+      <button className="alert-x" title={tr("Dismiss")} onClick={() => dismiss(a.id)}>
         ×
       </button>
     </div>
@@ -517,7 +518,7 @@ function ControlToast() {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
     const onErr = (e: Event) => {
-      setMsg(((e as CustomEvent).detail as string) || "Control action failed");
+      setMsg(((e as CustomEvent).detail as string) || tr("Control action failed"));
       if (t) clearTimeout(t);
       t = setTimeout(() => setMsg(null), 4000);
     };
@@ -531,7 +532,7 @@ function ControlToast() {
   return (
     <div className="control-toast" onClick={() => setMsg(null)}>
       <span className="alert-dot" />
-      <span>Couldn’t reach ProPresenter — {msg}</span>
+      <span>{tr("Couldn’t reach ProPresenter — ")}{msg}</span>
     </div>
   );
 }
@@ -544,11 +545,10 @@ function DemoBanner() {
     <div className="demo-banner" role="status">
       <span className="demo-dot" />
       <span>
-        <strong>Demo mode</strong> — everything on screen is sample data. Nothing is
-        saved and none of your equipment is connected.
+        <strong>{tr("Demo mode")}</strong>{tr(" — everything on screen is sample data. Nothing is saved and none of your equipment is connected.")}
       </span>
       <button className="btn small primary" onClick={() => setDemo(false)}>
-        Exit demo
+        {tr("Exit demo")}
       </button>
     </div>
   );
@@ -580,24 +580,24 @@ function UpdateBanner() {
         <div className="update-announce-head">
           <span className="dot online" />
           <div className="update-announce-title">
-            <strong>ProDeck v{u.newVersion} is ready to install</strong>
+            <strong>ProDeck v{u.newVersion}{tr(" is ready to install")}</strong>
             <span className="muted small">
-              You're on v{u.version}. Installing takes a few seconds and restarts the app.
+              {tr("You're on v")}{u.version}{tr(". Installing takes a few seconds and restarts the app.")}
             </span>
           </div>
           <div className="update-announce-actions">
             <button className="btn small primary" onClick={() => u.install()}>
-              Install &amp; Restart
+              {tr("Install & Restart")}
             </button>
             <button className="btn small ghost" onClick={() => u.dismiss()}>
-              Later
+              {tr("Later")}
             </button>
           </div>
         </div>
         {blocks.length > 0 && (
           <div className="update-announce-notes">
             <button className="update-announce-toggle" onClick={() => setShowNotes((v) => !v)}>
-              What's new {showNotes ? "▾" : "▸"}
+              {tr("What's new ")}{showNotes ? "▾" : "▸"}
             </button>
             {showNotes && (
               <div className="update-announce-body">
@@ -620,7 +620,7 @@ function UpdateBanner() {
   if (u.status === "downloading" || u.status === "ready") {
     return (
       <div className="update-banner">
-        <span>{u.status === "ready" ? "Restarting…" : `Downloading update… ${u.progress}%`}</span>
+        <span>{u.status === "ready" ? tr("Restarting…") : tr`Downloading update… ${u.progress}%`}</span>
         <div className="update-bar">
           <div className="update-fill" style={{ width: `${u.progress}%` }} />
         </div>
@@ -636,11 +636,11 @@ function UpdateBanner() {
       <div className="update-banner err">
         <span className="dot bad" />
         <span>
-          <strong>Update didn't install.</strong>{" "}
-          {u.error || "Something went wrong downloading or replacing the app."}
+          <strong>{tr("Update didn't install.")}</strong>{" "}
+          {u.error || tr("Something went wrong downloading or replacing the app.")}
         </span>
         <button className="btn small" onClick={() => u.check()}>
-          Try again
+          {tr("Try again")}
         </button>
         <button
           className="btn small primary"
@@ -648,10 +648,10 @@ function UpdateBanner() {
             window.open("https://github.com/whiteoakmedia/prodeck/releases/latest", "_blank", "noopener")
           }
         >
-          Download it manually
+          {tr("Download it manually")}
         </button>
         <button className="btn small ghost" onClick={() => u.dismiss()}>
-          Dismiss
+          {tr("Dismiss")}
         </button>
       </div>
     );
@@ -673,7 +673,7 @@ function WebGate({ children }: { children: ReactNode }) {
     const onUnauth = () => {
       if (IS_DEMO) return; // demo mode has no session to expire
       setAuthed(false);
-      setErr("Session expired — sign in again.");
+      setErr(tr("Session expired — sign in again."));
     };
     window.addEventListener("prodeck-web-unauthorized", onUnauth);
     return () => window.removeEventListener("prodeck-web-unauthorized", onUnauth);
@@ -700,8 +700,8 @@ function WebGate({ children }: { children: ReactNode }) {
       const offline = String((e as Error)?.message ?? "") !== "unauthorized";
       const ok = offline ? await cloudPasswordOk(pw).catch(() => null) : false;
       if (ok) setAuthed(true);
-      else if (ok === null) setErr("Can't reach the booth right now.");
-      else setErr("Wrong password.");
+      else if (ok === null) setErr(tr("Can't reach the booth right now."));
+      else setErr(tr("Wrong password."));
     } finally {
       setBusy(false);
     }
@@ -710,12 +710,11 @@ function WebGate({ children }: { children: ReactNode }) {
   return (
     <div className="web-login">
       <form className="web-login-card" onSubmit={submit}>
-        <img className="login-lockup" src={lockupStacked} alt="ProDeck by White Oak Media" />
+        <img className="login-lockup" src={lockupStacked} alt={tr("ProDeck by White Oak Media")} />
         {/* "view & control" oversold the member tier — most phones sign in
             with the crew password and get a viewer + chat + check-in. */}
         <p className="muted">
-          Enter the password set on the ProDeck computer. The member password
-          gets you in; the admin password also unlocks controls.
+          {tr("Enter the password set on the ProDeck computer. The member password gets you in; the admin password also unlocks controls.")}
         </p>
         <input
           className="input"
@@ -723,10 +722,10 @@ function WebGate({ children }: { children: ReactNode }) {
           autoFocus
           value={pw}
           onChange={(e) => setPw(e.target.value)}
-          placeholder="Access password"
+          placeholder={tr("Access password")}
         />
         <button className="btn primary" disabled={busy || !pw}>
-          {busy ? "Connecting…" : "Connect"}
+          {busy ? tr("Connecting…") : tr("Connect")}
         </button>
         {err && <p className="error">{err}</p>}
       </form>

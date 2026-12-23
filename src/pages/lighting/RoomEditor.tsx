@@ -15,6 +15,7 @@ import { askConfirm } from "../../lib/dialogs";
 import { IS_WEB } from "../../lib/tauri";
 import { IS_DEMO } from "../../lib/demo";
 import { lightingLightkeyProjects, lightingReadLightkey, type LightkeyFile } from "../../lib/tauri";
+import { locale, tr } from "../../lib/i18n";
 
 type Snapshot = { room: Room; fixtures: Map<string, Pick<PatchedFixture, "plan" | "mount">> };
 
@@ -120,20 +121,20 @@ export function RoomEditor() {
 
   const importLightkey = async (read: () => Promise<ArrayBuffer>) => {
     const anyPlaced = show.fixtures.some((x) => x.plan) || show.room.things.length > 1;
-    if (anyPlaced && !(await askConfirm("Replace this room plan with the layout from Lightkey? Undo brings this one back.", "Replace the plan"))) return;
+    if (anyPlaced && !(await askConfirm(tr("Replace this room plan with the layout from Lightkey? Undo brings this one back."), tr("Replace the plan")))) return;
     setProjects(null);
     try {
       const buf = await read();
-      if (!buf || buf.byteLength === 0) throw new Error("That file came through empty.");
+      if (!buf || buf.byteLength === 0) throw new Error(tr("That file came through empty."));
       commit();
       const r = L.importLightkey(buf);
-      const parts = [`Placed ${r.placed} lights where they are in Lightkey.`];
-      if (r.parked) parts.push(`${r.parked} weren't placed there yet, so they're waiting below.`);
-      if (r.missing.length) parts.push(`Not in that project: ${r.missing.slice(0, 8).join(", ")}${r.missing.length > 8 ? ` and ${r.missing.length - 8} more` : ""}.`);
+      const parts = [tr`Placed ${r.placed} lights where they are in Lightkey.`];
+      if (r.parked) parts.push(tr`${r.parked} weren't placed there yet, so they're waiting below.`);
+      if (r.missing.length) parts.push(tr`Not in that project: ${r.missing.slice(0, 8).join(", ")}${r.missing.length > 8 ? tr` and ${r.missing.length - 8} more` : ""}.`);
       setMsg(parts.join(" "));
       setThingId(null);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : String(e) || "That file couldn't be read.");
+      setMsg(e instanceof Error ? e.message : String(e) || tr("That file couldn't be read."));
     }
   };
   // On the booth, ProDeck finds and reads Lightkey projects itself; the
@@ -169,14 +170,14 @@ export function RoomEditor() {
       }}
     >
       <div className="lx-room-bar">
-        <div className="lx-room-group" role="group" aria-label="Add to the room">
-          <span className="lx-cap">Add</span>
+        <div className="lx-room-group" role="group" aria-label={tr("Add to the room")}>
+          <span className="lx-cap">{tr("Add")}</span>
           <button className="lx-chip" onClick={() => addThing(newThing("platform", show.room))}>
-            Platform
+            {tr("Platform")}
           </button>
           <select
             className="lx-chip lx-chip-select"
-            aria-label="Add a person"
+            aria-label={tr("Add a person")}
             value=""
             onChange={(e) => {
               const p = PEOPLE.find((x) => x.kind === e.target.value);
@@ -184,7 +185,7 @@ export function RoomEditor() {
             }}
           >
             <option value="" disabled>
-              Person
+              {tr("Person")}
             </option>
             {PEOPLE.map((p) => (
               <option key={p.kind} value={p.kind}>
@@ -193,34 +194,34 @@ export function RoomEditor() {
             ))}
           </select>
           <button className="lx-chip" onClick={() => addThing(newThing("label", show.room))}>
-            Label
+            {tr("Label")}
           </button>
         </div>
 
-        <div className="lx-room-group" role="group" aria-label="Arrange the picked lights">
-          <span className="lx-cap">{selFx.length ? `${selFx.length} picked` : "Pick lights to arrange"}</span>
+        <div className="lx-room-group" role="group" aria-label={tr("Arrange the picked lights")}>
+          <span className="lx-cap">{selFx.length ? tr`${selFx.length} picked` : tr("Pick lights to arrange")}</span>
           <button className="lx-chip" disabled={selFx.length < 2} onClick={() => apply(lineUp(selFx, true))}>
-            Line up across
+            {tr("Line up across")}
           </button>
           <button className="lx-chip" disabled={selFx.length < 2} onClick={() => apply(lineUp(selFx, false))}>
-            Line up down
+            {tr("Line up down")}
           </button>
           <button className="lx-chip" disabled={selFx.length < 3} onClick={() => apply(spaceEvenly(selFx))}>
-            Space evenly
+            {tr("Space evenly")}
           </button>
           <button className="lx-chip" disabled={!selFx.length} onClick={() => apply(mirrorPositions(selFx))}>
-            Mirror
+            {tr("Mirror")}
           </button>
-          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights anticlockwise" onClick={() => turn(45)}>
-            Turn ⟲
+          <button className="lx-chip" disabled={!selFx.length} aria-label={tr("Turn the picked lights anticlockwise")} onClick={() => turn(45)}>
+            {tr("Turn ⟲")}
           </button>
-          <button className="lx-chip" disabled={!selFx.length} aria-label="Turn the picked lights clockwise" onClick={() => turn(-45)}>
-            Turn ⟳
+          <button className="lx-chip" disabled={!selFx.length} aria-label={tr("Turn the picked lights clockwise")} onClick={() => turn(-45)}>
+            {tr("Turn ⟳")}
           </button>
         </div>
 
         <span className="lx-spacer" />
-        <label className="lx-check lx-lightup" title="Light up the lights you pick, so you can find them in the room">
+        <label className="lx-check lx-lightup" title={tr("Light up the lights you pick, so you can find them in the room")}>
           <input
             type="checkbox"
             checked={lightUp}
@@ -233,13 +234,13 @@ export function RoomEditor() {
               }
             }}
           />{" "}
-          Light up what I pick
+          {tr("Light up what I pick")}
         </label>
         <button className="lx-chip" disabled={!history.current.length} onClick={undo}>
-          Undo
+          {tr("Undo")}
         </button>
         <button className="lx-chip" onClick={() => void startImport()}>
-          Import from Lightkey
+          {tr("Import from Lightkey")}
         </button>
         <input
           ref={file}
@@ -255,22 +256,22 @@ export function RoomEditor() {
       </div>
 
       {projects && (
-        <div className="lx-projects" role="group" aria-label="Lightkey projects on this computer">
-          <span className="lx-cap">Lightkey projects on this computer</span>
+        <div className="lx-projects" role="group" aria-label={tr("Lightkey projects on this computer")}>
+          <span className="lx-cap">{tr("Lightkey projects on this computer")}</span>
           {projects.map((p) => (
             <button key={p.path} className="lx-project" onClick={() => void importLightkey(() => lightingReadLightkey(p.path))}>
               <span className="lx-strong">{p.name}</span>
               <span className="lx-muted">
-                {where(p.path)} · saved {new Date(p.modified * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                {where(p.path)}{tr(" · saved ")}{new Date(p.modified * 1000).toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" })}
               </span>
             </button>
           ))}
           <div className="lx-row">
             <button className="lx-link" onClick={() => file.current?.click()}>
-              Choose another file
+              {tr("Choose another file")}
             </button>
             <button className="lx-link" onClick={() => setProjects(null)}>
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         </div>
@@ -280,7 +281,7 @@ export function RoomEditor() {
         <div className="lx-notice">
           <span>{msg}</span>
           <button className="lx-link" onClick={() => setMsg("")}>
-            Done
+            {tr("Done")}
           </button>
         </div>
       )}
@@ -292,9 +293,9 @@ export function RoomEditor() {
       <div className="lx-room-foot">
         {thing ? (
           <div className="lx-room-inspect">
-            <span className="lx-cap">{thing.kind === "platform" ? "Platform" : thing.kind === "person" ? "Person" : "Label"}</span>
+            <span className="lx-cap">{thing.kind === "platform" ? tr("Platform") : thing.kind === "person" ? tr("Person") : tr("Label")}</span>
             {thing.kind === "person" && (
-              <select className="lx-select" aria-label="Who stands here" value={thing.who} onChange={(e) => updateThing({ who: e.target.value as PersonKind })}>
+              <select className="lx-select" aria-label={tr("Who stands here")} value={thing.who} onChange={(e) => updateThing({ who: e.target.value as PersonKind })}>
                 {PEOPLE.map((p) => (
                   <option key={p.kind} value={p.kind}>
                     {p.name}
@@ -304,13 +305,13 @@ export function RoomEditor() {
             )}
             <input
               className="lx-input"
-              aria-label={thing.kind === "label" ? "Label text" : "Name"}
-              placeholder={thing.kind === "person" ? "Name, if you like" : "Name"}
+              aria-label={thing.kind === "label" ? tr("Label text") : tr("Name")}
+              placeholder={thing.kind === "person" ? tr("Name, if you like") : tr("Name")}
               value={thing.kind === "label" ? thing.text : thing.name}
               onFocus={commit}
               onChange={(e) => updateThing(thing.kind === "label" ? { text: e.target.value } : { name: e.target.value })}
             />
-            <span className="lx-muted">{thing.kind === "platform" ? "Drag to move it, the corner to size it." : "Drag to move it."}</span>
+            <span className="lx-muted">{thing.kind === "platform" ? tr("Drag to move it, the corner to size it.") : tr("Drag to move it.")}</span>
             <span className="lx-spacer" />
             <button
               className="lx-link danger"
@@ -320,53 +321,53 @@ export function RoomEditor() {
                 setThingId(null);
               }}
             >
-              Remove
+              {tr("Remove")}
             </button>
           </div>
         ) : one ? (
           <div className="lx-room-inspect">
             <span className="lx-strong">{one.name}</span>
             <span className="lx-muted">
-              {profileOf(one)?.model ?? one.profileId} · channel {one.address}
+              {profileOf(one)?.model ?? one.profileId}{tr(" · channel ")}{one.address}
             </span>
             <select
               className="lx-select"
-              aria-label={`How ${one.name} is hung`}
+              aria-label={tr`How ${one.name} is hung`}
               value={onFloor(one) ? "floor" : "truss"}
               onChange={(e) => {
                 commit();
                 L.setMount([one.id], { hang: e.target.value as "truss" | "floor" });
               }}
             >
-              <option value="truss">Hanging</option>
-              <option value="floor">On the floor</option>
+              <option value="truss">{tr("Hanging")}</option>
+              <option value="floor">{tr("On the floor")}</option>
             </select>
-            <span className="lx-muted">Faces {facingWords(turnOf(one.mount))}</span>
+            <span className="lx-muted">{tr("Faces ")}{facingWords(turnOf(one.mount))}</span>
             <span className="lx-spacer" />
             <button className="lx-link" onClick={() => apply({ [one.id]: null })}>
-              Take it off the plan
+              {tr("Take it off the plan")}
             </button>
             <button className="lx-link" onClick={() => setRetype(retype === one.id ? null : one.id)}>
-              Change what it is
+              {tr("Change what it is")}
             </button>
             <button
               className="lx-link danger"
               onClick={async () => {
-                if (await askConfirm(`Remove ${one.name} from the rig? Looks that use it forget it.`, "Remove")) L.removeLights([one.id]);
+                if (await askConfirm(tr`Remove ${one.name} from the rig? Looks that use it forget it.`, tr("Remove"))) L.removeLights([one.id]);
               }}
             >
-              Remove from the rig
+              {tr("Remove from the rig")}
             </button>
             <Orientation f={one} onCommit={commit} />
           </div>
         ) : selFx.length > 1 ? (
           <div className="lx-room-inspect">
-            <span className="lx-strong">{selFx.length} lights picked</span>
+            <span className="lx-strong">{selFx.length}{tr(" lights picked")}</span>
             <span className="lx-muted">{selFx.map((f) => f.name).slice(0, 12).join(", ")}{selFx.length > 12 ? "…" : ""}</span>
           </div>
         ) : (
           <p className="lx-muted">
-            Drag lights where they hang. Drag across empty floor to pick several, then line them up or space them out. Arrow keys nudge, Shift nudges further, Option drags freely, Command Z undoes.
+            {tr("Drag lights where they hang. Drag across empty floor to pick several, then line them up or space them out. Arrow keys nudge, Shift nudges further, Option drags freely, Command Z undoes.")}
           </p>
         )}
       </div>
@@ -384,33 +385,33 @@ export function RoomEditor() {
       {!thing && <DimmingRow ids={selFx.filter((f) => modeOf(f)?.channels.some((c) => c.attr === "intensity")).map((f) => f.id)} onCommit={commit} />}
 
       {unplaced.length > 0 && (
-        <section className="lx-tray" aria-label="Lights not on the plan yet">
+        <section className="lx-tray" aria-label={tr("Lights not on the plan yet")}>
           <div className="lx-row">
             <span className="lx-cap">
-              Not on the plan yet · {unplaced.length}
+              {tr("Not on the plan yet · ")}{unplaced.length}
             </span>
             <span className="lx-muted">
               {placing.length
-                ? `${lightUp ? (placing.length === 1 ? "It's lit so you can find it. " : "They're lit so you can find them. ") : ""}Now click the plan where ${placing.length === 1 ? "it goes" : "they go"}.`
+                ? tr`${lightUp ? (placing.length === 1 ? tr("It's lit so you can find it. ") : tr("They're lit so you can find them. ")) : ""}Now click the plan where ${placing.length === 1 ? tr("it goes") : tr("they go")}.`
                 : lightUp
-                  ? "Press one and it lights up in the room. Then click the plan where it goes."
-                  : "Pick some, then click the plan where they go."}
+                  ? tr("Press one and it lights up in the room. Then click the plan where it goes.")
+                  : tr("Pick some, then click the plan where they go.")}
             </span>
             <span className="lx-spacer" />
             {placing.length > 0 && (
               <button className="lx-link" onClick={() => setPlacing([])}>
-                Cancel
+                {tr("Cancel")}
               </button>
             )}
             <button className="lx-chip" onClick={placeAll}>
-              Put them all in front of the stage
+              {tr("Put them all in front of the stage")}
             </button>
           </div>
           <div className="lx-tray-chips">
             {unplaced.map((f) => {
               const on = placing.includes(f.id);
               return (
-                <button key={f.id} className={`lx-tray-chip${on ? " on" : ""}`} aria-pressed={on} title={`${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`} onClick={() => setPlacing(on ? placing.filter((x) => x !== f.id) : [...placing, f.id])}>
+                <button key={f.id} className={`lx-tray-chip${on ? " on" : ""}`} aria-pressed={on} title={tr`${profileOf(f)?.model ?? f.profileId} · channel ${f.address}`} onClick={() => setPlacing(on ? placing.filter((x) => x !== f.id) : [...placing, f.id])}>
                   <span className={`lx-tray-k k-${moves(f) ? "mover" : kindOf(f)}`} />
                   {f.name}
                 </button>
@@ -452,33 +453,33 @@ function DimmingRow({ ids, onCommit }: { ids: string[]; onCommit: () => void }) 
     else L.setFor(ids, { intensity: v });
   };
   return (
-    <section className="lx-dimming" aria-label="Dimming">
+    <section className="lx-dimming" aria-label={tr("Dimming")}>
       <div className="lx-row">
-        <span className="lx-cap">Dimming · {ids.length === 1 ? fs[0].name : `${ids.length} lights`}</span>
-        <span className="lx-muted">For lamps that stay dark at low levels, jump on, or only switch.</span>
+        <span className="lx-cap">{tr("Dimming · ")}{ids.length === 1 ? fs[0].name : tr`${ids.length} lights`}</span>
+        <span className="lx-muted">{tr("For lamps that stay dark at low levels, jump on, or only switch.")}</span>
       </div>
       <div className="lx-dimming-row">
         <label className="lx-muted">
-          Glows from
+          {tr("Glows from")}
           <input className="lx-input tiny" type="number" min={0} max={90} disabled={d.switchOnly} value={pct(d.from)} onChange={(e) => set({ from: Math.max(0, Math.min(0.9, Number(e.target.value) / 100)) })} />%
         </label>
         <label className="lx-muted">
-          Full at
+          {tr("Full at")}
           <input className="lx-input tiny" type="number" min={10} max={100} disabled={d.switchOnly} value={pct(d.to)} onChange={(e) => set({ to: Math.max(0.1, Math.min(1, Number(e.target.value) / 100)) })} />%
         </label>
         <label className="lx-check">
-          <input type="checkbox" checked={d.switchOnly} onChange={(e) => set({ switchOnly: e.target.checked })} /> Only switches on and off
+          <input type="checkbox" checked={d.switchOnly} onChange={(e) => set({ switchOnly: e.target.checked })} />{tr(" Only switches on and off")}
         </label>
         <span className="lx-spacer" />
-        <span className="lx-muted">Test</span>
+        <span className="lx-muted">{tr("Test")}</span>
         {[0, 0.1, 0.25, 0.5, 1].map((v) => (
           <button key={v} className={`lx-chip${testing === v ? " on" : ""}`} onClick={() => test(v)}>
-            {v === 0 ? "Off" : v === 1 ? "Full" : `${pct(v)}%`}
+            {v === 0 ? tr("Off") : v === 1 ? tr("Full") : `${pct(v)}%`}
           </button>
         ))}
         {testing !== null && (
           <button className="lx-link" onClick={() => test(null)}>
-            Done testing
+            {tr("Done testing")}
           </button>
         )}
       </div>
@@ -495,11 +496,11 @@ export function where(path: string): string {
 
 function facingWords(t: number): string {
   const a = Math.abs(t);
-  if (a <= 22) return "the room";
-  if (a >= 158) return "the back wall";
+  if (a <= 22) return tr("the room");
+  if (a >= 158) return tr("the back wall");
   const side = t > 0 ? "right" : "left";
-  if (a >= 68 && a <= 112) return `the ${side} side`;
-  return a < 90 ? `the room and ${side}` : `the back and ${side}`;
+  if (a >= 68 && a <= 112) return tr`the ${side} side`;
+  return a < 90 ? tr`the room and ${side}` : tr`the back and ${side}`;
 }
 
 /** One light's orientation, the way it's really hung, and its type's beam:
@@ -534,28 +535,28 @@ function Orientation({ f, onCommit }: { f: PatchedFixture; onCommit: () => void 
   return (
     <div className="lx-orient">
       <div className="lx-row lx-wrap">
-        <label htmlFor="lx-turn-deg">Turned</label>
+        <label htmlFor="lx-turn-deg">{tr("Turned")}</label>
         <input id="lx-turn-deg" className="lx-input lx-num-in" type="number" min={-180} max={180} step={15} value={turnText} onChange={(e) => setTurnText(e.target.value)} onBlur={setTurnFromText} onKeyDown={(e) => e.key === "Enter" && setTurnFromText()} />
-        <span className="lx-muted">degrees. 0 faces the room, 90 the right side, 180 the back. Or drag the dot by it on the plan.</span>
+        <span className="lx-muted">{tr("degrees. 0 faces the room, 90 the right side, 180 the back. Or drag the dot by it on the plan.")}</span>
       </div>
       {mover && (
         <div className="lx-row lx-wrap">
           <button className="lx-chip" onClick={() => pointWith(m)}>
-            Point it at the room
+            {tr("Point it at the room")}
           </button>
           <label className="lx-check">
             <input type="checkbox" checked={m.flipPan} onChange={() => flip("flipPan")} />
-            <span>Pan reversed</span>
+            <span>{tr("Pan reversed")}</span>
           </label>
           <label className="lx-check">
             <input type="checkbox" checked={m.flipTilt} onChange={() => flip("flipTilt")} />
-            <span>Tilt reversed</span>
+            <span>{tr("Tilt reversed")}</span>
           </label>
-          <span className="lx-muted">It should point out at the seats, halfway up. If it swings the other way, tick Pan reversed; if it points at the floor or ceiling instead, tick Tilt reversed.</span>
+          <span className="lx-muted">{tr("It should point out at the seats, halfway up. If it swings the other way, tick Pan reversed; if it points at the floor or ceiling instead, tick Tilt reversed.")}</span>
         </div>
       )}
       <div className="lx-row lx-wrap">
-        <label htmlFor="lx-beam">Beam</label>
+        <label htmlFor="lx-beam">{tr("Beam")}</label>
         <select
           id="lx-beam"
           className="lx-select"
@@ -573,22 +574,22 @@ function Orientation({ f, onCommit }: { f: PatchedFixture; onCommit: () => void 
         </select>
         {(beam.layout === "strip" || beam.layout === "ring" || beam.layout === "rings") && (
           <>
-            <input className="lx-input lx-num-in" type="number" min={2} max={64} aria-label={`How many ${cellsLabel}`} value={beam.cells} onChange={(e) => L.setBeam(f.profileId, { cells: Math.max(2, Math.min(64, parseInt(e.target.value) || 2)) })} />
+            <input className="lx-input lx-num-in" type="number" min={2} max={64} aria-label={tr`How many ${cellsLabel}`} value={beam.cells} onChange={(e) => L.setBeam(f.profileId, { cells: Math.max(2, Math.min(64, parseInt(e.target.value) || 2)) })} />
             <span className="lx-muted">{cellsLabel}</span>
           </>
         )}
         {beam.layout !== "none" && (
           <>
-            <input className="lx-input lx-num-in" type="number" min={1} max={90} aria-label="How wide the beam spreads, in degrees" value={beam.spread} onChange={(e) => L.setBeam(f.profileId, { spread: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })} />
-            <span className="lx-muted">degrees wide</span>
+            <input className="lx-input lx-num-in" type="number" min={1} max={90} aria-label={tr("How wide the beam spreads, in degrees")} value={beam.spread} onChange={(e) => L.setBeam(f.profileId, { spread: Math.max(1, Math.min(90, Number(e.target.value) || 1)) })} />
+            <span className="lx-muted">{tr("degrees wide")}</span>
           </>
         )}
         <span className="lx-muted">
-          For {sameType > 1 ? `all ${sameType} ${model} lights` : `every ${model}`}.
+          {tr("For ")}{sameType > 1 ? tr`all ${sameType} ${model} lights` : tr`every ${model}`}.
         </span>
         {L.show.beams[f.profileId] && (
           <button className="lx-link" onClick={() => L.setBeam(f.profileId, null)}>
-            Back to the usual
+            {tr("Back to the usual")}
           </button>
         )}
       </div>

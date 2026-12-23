@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // How the Settings page is organised: a few sections down the side, each
 // holding the cards that belong together, so it's one screen at a time
 // instead of twenty-eight cards in one scroll. Every card keeps its old
@@ -15,38 +17,38 @@ export interface SettingsSection {
 export const SECTIONS: SettingsSection[] = [
   {
     id: "connections",
-    label: "Connections",
-    blurb: "What you have, then ProPresenter or OpenLP, your sound console, OBS, cameras and a Vista lighting desk.",
+    label: tr("Connections"),
+    blurb: tr("What you have, then ProPresenter or OpenLP, your sound console, OBS, cameras and a Vista lighting desk."),
     cards: ["set-gear", "set-connections", "set-pp", "set-openlp", "set-avantis", "set-obs", "set-vista", "set-atem", "set-ndi", "set-relay"],
   },
   {
     id: "sound",
-    label: "Sound",
-    blurb: "What ProDeck listens to, recording, song keys and walk-in music.",
+    label: tr("Sound"),
+    blurb: tr("What ProDeck listens to, recording, song keys and walk-in music."),
     cards: ["set-audio", "set-recorder", "set-songkey", "set-music", "set-alerts"],
   },
   {
     id: "automation",
-    label: "Automation",
-    blurb: "Things ProDeck can do for you: follow the lyrics, mix the band, ride the speech mics, react to buttons.",
+    label: tr("Automation"),
+    blurb: tr("Things ProDeck can do for you: follow the lyrics, mix the band, ride the speech mics, react to buttons."),
     cards: ["set-gemini", "set-automix", "set-autopilot", "set-inputs"],
   },
   {
     id: "online",
-    label: "Online",
-    blurb: "Church Online, live viewer counts and TapLink giving discs.",
+    label: tr("Online"),
+    blurb: tr("Church Online, live viewer counts and TapLink giving discs."),
     cards: ["set-chop", "set-ga4", "set-taplink"],
   },
   {
     id: "crew",
-    label: "Crew & screens",
-    blurb: "Crew accounts, scheduled pages, phones, kiosks, tally and comms.",
+    label: tr("Crew & screens"),
+    blurb: tr("Crew accounts, scheduled pages, phones, kiosks, tally and comms."),
     cards: ["set-crew", "set-schedule", "set-web", "set-local", "set-crewaddr", "set-kiosk", "set-tv", "set-tally", "set-comms"],
   },
   {
     id: "app",
-    label: "App & help",
-    blurb: "Updates, help, the troubleshooter, backups and how ProDeck looks.",
+    label: tr("App & help"),
+    blurb: tr("Updates, help, the troubleshooter, backups and how ProDeck looks."),
     cards: ["set-update", "set-help", "set-assist", "set-reliability", "set-backup", "set-appearance"],
   },
 ];

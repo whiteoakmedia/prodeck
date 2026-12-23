@@ -7,6 +7,7 @@
 import { useRef, type PointerEvent as RPE } from "react";
 import { aimToDial, dialToAim, mountOf } from "../../lib/lighting/aim";
 import type { PatchedFixture } from "../../lib/lighting/types";
+import { tr } from "../../lib/i18n";
 
 type Aim = { yaw: number; tilt: number };
 type P = { x: number; y: number };
@@ -58,7 +59,7 @@ export function AimDial({
         ref={svg}
         viewBox="-125 -125 250 250"
         role="slider"
-        aria-label="Point the picked moving lights. Drag from the middle the way the beam should go."
+        aria-label={tr("Point the picked moving lights. Drag from the middle the way the beam should go.")}
         aria-valuetext={describe(a0)}
         tabIndex={0}
         onPointerDown={(e) => {
@@ -84,26 +85,26 @@ export function AimDial({
           <g>
             <circle r={level} className="lx-dial-ring level" />
             <text x={3} y={-level + 9} className="lx-dial-deg">
-              Level
+              {tr("Level")}
             </text>
           </g>
         )}
         <line x1={-100} y1={0} x2={100} y2={0} className="lx-dial-cross" />
         <line x1={0} y1={-100} x2={0} y2={100} className="lx-dial-cross" />
         <text y={-110} className="lx-dial-side">
-          Back wall
+          {tr("Back wall")}
         </text>
         <text y={118} className="lx-dial-side">
-          Room
+          {tr("Room")}
         </text>
         <text x={-113} y={3} className="lx-dial-side">
-          Left
+          {tr("Left")}
         </text>
         <text x={113} y={3} className="lx-dial-side">
-          Right
+          {tr("Right")}
         </text>
         <text y={16} className="lx-dial-deg mid">
-          {floor ? "Up" : "Down"}
+          {floor ? tr("Up") : tr("Down")}
         </text>
         {movers.slice(1).map((f) => {
           const p = aimToDial(aimOf(f), reach);
@@ -122,7 +123,7 @@ export function AimDial({
       </svg>
       {first && (
         <span className="lx-muted">
-          {movers.length > 1 ? `${first.name} and ${movers.length - 1} more` : first.name}: {describe(a0)}. Edge of the circle is {Math.round(reach)}°, as far as {movers.length > 1 ? "they tilt" : "it tilts"}.
+          {movers.length > 1 ? tr`${first.name} and ${movers.length - 1} more` : first.name}: {describe(a0)}{tr(". Edge of the circle is ")}{Math.round(reach)}{tr("°, as far as ")}{movers.length > 1 ? tr("they tilt") : tr("it tilts")}.
         </span>
       )}
     </div>
@@ -131,8 +132,8 @@ export function AimDial({
 
 function describe(a: Aim): string {
   const t = Math.abs(a.tilt);
-  if (t < 0.5) return "straight down";
+  if (t < 0.5) return tr("straight down");
   const y = Math.round(Math.abs(a.yaw));
-  const way = y < 3 ? "into the room" : y > 177 ? "toward the back wall" : `${y}° ${a.yaw < 0 ? "left" : "right"} of the room`;
-  return `${Math.round(t)}° out, ${way}`;
+  const way = y < 3 ? tr("into the room") : y > 177 ? tr("toward the back wall") : tr`${y}° ${a.yaw < 0 ? "left" : "right"} of the room`;
+  return tr`${Math.round(t)}° out, ${way}`;
 }

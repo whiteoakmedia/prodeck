@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAlerts, type Subsystem } from "../alertsStore";
 import { useProDeck } from "../store";
 import { deskHealthText } from "../lib/consoles";
+import { tr } from "../lib/i18n";
 
 // D17 — the troubleshooting strip. Four traffic lights, always visible in the
 // sidebar footer; clicking one opens a card that says what the thing IS, what
@@ -14,76 +15,76 @@ export const EXPLAIN: Record<
 > = {
   pp: {
     name: "ProPresenter",
-    what: "The slides computer. ProDeck follows it for lyrics, slides, and triggers.",
+    what: tr("The slides computer. ProDeck follows it for lyrics, slides, and triggers."),
     page: "propresenter",
     fix: {
-      ok: "Connected and healthy.",
-      bad: "Connection lost. Make sure ProPresenter is open on the presentation Mac — ProDeck reconnects by itself. Still red after a minute? Open the ProPresenter page and press Find.",
-      idle: "Not connected yet this session. Open the ProPresenter page and press Find.",
+      ok: tr("Connected and healthy."),
+      bad: tr("Connection lost. Make sure ProPresenter is open on the presentation Mac — ProDeck reconnects by itself. Still red after a minute? Open the ProPresenter page and press Find."),
+      idle: tr("Not connected yet this session. Open the ProPresenter page and press Find."),
     },
   },
   pco: {
     name: "Planning Center",
-    what: "The service plan — the rundown, the team, call times.",
+    what: tr("The service plan — the rundown, the team, call times."),
     page: "planning",
     fix: {
-      ok: "Synced and live.",
-      warn: "A plan is loaded but not syncing — open Planning Center and press Sync.",
-      idle: "No plan selected. Open Planning Center and pick this week's plan.",
+      ok: tr("Synced and live."),
+      warn: tr("A plan is loaded but not syncing — open Planning Center and press Sync."),
+      idle: tr("No plan selected. Open Planning Center and pick this week's plan."),
     },
   },
   audio: {
     name: "Audio",
     page: "settings",
-    what: "The mix feed ProDeck listens to (over the Dante network) for SPL and the phone Listen stream.",
+    what: tr("The mix feed ProDeck listens to (over the Dante network) for SPL and the phone Listen stream."),
     fix: {
-      ok: "Hearing sound.",
-      idle: "Quiet — monitoring is off, or nothing is playing yet. That's normal before the band starts.",
-      bad: "Sound was flowing and then stopped. Audio comes in over Dante — check the Dante route to this Mac and the network switch. The Routing page walks the whole chain.",
-      warn: "The room has been very loud for a while. Nothing is broken — check levels.",
+      ok: tr("Hearing sound."),
+      idle: tr("Quiet — monitoring is off, or nothing is playing yet. That's normal before the band starts."),
+      bad: tr("Sound was flowing and then stopped. Audio comes in over Dante — check the Dante route to this Mac and the network switch. The Routing page walks the whole chain."),
+      warn: tr("The room has been very loud for a while. Nothing is broken — check levels."),
     },
   },
   desk: {
-    name: "Sound desk",
+    name: tr("Sound desk"),
     page: "settings",
-    what: "Your sound console: Allen & Heath (Avantis, dLive, SQ, Qu-5/6/7), Behringer X32 / Midas M32, or Yamaha (CL, QL, TF). ProDeck mirrors mutes, faders, scenes and channel names.",
+    what: tr("Your sound console: Allen & Heath (Avantis, dLive, SQ, Qu-5/6/7), Behringer X32 / Midas M32, or Yamaha (CL, QL, TF). ProDeck mirrors mutes, faders, scenes and channel names."),
     // Named for the desk actually picked: see deskHealthText.
     fix: {},
   },
   openlp: {
     name: "OpenLP",
     page: "settings",
-    what: "The slides computer, when your church runs OpenLP. ProDeck follows it for what's live and next.",
+    what: tr("The slides computer, when your church runs OpenLP. ProDeck follows it for what's live and next."),
     fix: {
-      ok: "Connected.",
-      bad: "OpenLP isn't answering. Make sure OpenLP is open on the slides computer, with Settings, Configure OpenLP, Remote turned on. ProDeck reconnects on its own.",
+      ok: tr("Connected."),
+      bad: tr("OpenLP isn't answering. Make sure OpenLP is open on the slides computer, with Settings, Configure OpenLP, Remote turned on. ProDeck reconnects on its own."),
     },
   },
   obs: {
     name: "OBS",
     page: "settings",
-    what: "OBS Studio, the streaming and recording app. ProDeck watches it over obs-websocket: are we live, and is the stream healthy.",
+    what: tr("OBS Studio, the streaming and recording app. ProDeck watches it over obs-websocket: are we live, and is the stream healthy."),
     fix: {
-      ok: "Connected.",
-      warn: "The stream is struggling: frames are dropping or OBS can't reach the stream service. Check the internet connection on the streaming computer.",
-      bad: "OBS isn't answering. If it crashed, reopen it on the streaming computer and start the stream again. ProDeck reconnects on its own. Never connected? Check Settings, Connections, OBS: the address, port 4455 and the password from OBS, Tools, WebSocket Server Settings.",
+      ok: tr("Connected."),
+      warn: tr("The stream is struggling: frames are dropping or OBS can't reach the stream service. Check the internet connection on the streaming computer."),
+      bad: tr("OBS isn't answering. If it crashed, reopen it on the streaming computer and start the stream again. ProDeck reconnects on its own. Never connected? Check Settings, Connections, OBS: the address, port 4455 and the password from OBS, Tools, WebSocket Server Settings."),
     },
   },
   cam: {
-    name: "Stage feed",
+    name: tr("Stage feed"),
     page: "settings",
-    what: "ProPresenter's stage output shared over the network (NDI) — the confidence screen.",
+    what: tr("ProPresenter's stage output shared over the network (NDI) — the confidence screen."),
     fix: {
-      ok: "Feed alive.",
-      bad: "The stage feed dropped. Check ProPresenter is running and its NDI output is on, then the network.",
-      idle: "No stage feed in use right now.",
+      ok: tr("Feed alive."),
+      bad: tr("The stage feed dropped. Check ProPresenter is running and its NDI output is on, then the network."),
+      idle: tr("No stage feed in use right now."),
     },
   },
 };
 
 /** The one thing to try for a light, in its current state. */
 export function fixText(sub: Subsystem, deskModel: string | null | undefined): string {
-  if (sub.key === "desk") return deskHealthText(deskModel, sub.state, sub.detail === "unreachable" ? null : sub.detail);
+  if (sub.key === "desk") return deskHealthText(deskModel, sub.state, sub.detail === tr("unreachable") ? null : sub.detail);
   return EXPLAIN[sub.key]?.fix[sub.state] ?? sub.detail;
 }
 
@@ -116,12 +117,12 @@ export function HealthStrip() {
         {/* The stage-feed light only earns its spot when a feed is actually
             in use — an always-idle fourth light is noise. */}
         {subsystems
-          .filter((s) => !(s.key === "cam" && s.detail === "none"))
+          .filter((s) => !(s.key === "cam" && s.state === "idle"))
           .map((s: Subsystem) => (
           <button
             key={s.key}
             className={`health-light ${openKey === s.key ? "open" : ""}${s.flash ? " flash" : ""}`}
-            title={`${EXPLAIN[s.key]?.name ?? s.label}: ${s.detail} — click for what to do`}
+            title={tr`${EXPLAIN[s.key]?.name ?? s.label}: ${s.detail} — click for what to do`}
             onClick={() => setOpenKey(openKey === s.key ? null : s.key)}
           >
             <span className={`hl-dot ${s.state}${s.flash ? " flash" : ""}`} />

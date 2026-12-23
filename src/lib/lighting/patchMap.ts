@@ -4,6 +4,7 @@
 // this. Pure, so it's tested without a rig.
 
 import type { PatchedFixture } from "./types";
+import { tr } from "../i18n";
 
 /** How many channels a light takes (its mode's footprint). */
 export type SizeOf = (f: PatchedFixture) => number;
@@ -75,13 +76,13 @@ export function usedIn(fixtures: PatchedFixture[], sizeOf: SizeOf, universe: num
  */
 export function placeProblem(fixtures: PatchedFixture[], sizeOf: SizeOf, id: string, universe: number, address: number): string | null {
   const f = fixtures.find((x) => x.id === id);
-  if (!f) return "That light isn't in the rig.";
+  if (!f) return tr("That light isn't in the rig.");
   const size = sizeOf(f);
-  if (!Number.isInteger(address) || address < 1) return "Addresses start at 1.";
+  if (!Number.isInteger(address) || address < 1) return tr("Addresses start at 1.");
   const end = address + size - 1;
-  if (end > 512) return `${f.name} takes ${size} channels, so it can start no later than ${513 - size}.`;
+  if (end > 512) return tr`${f.name} takes ${size} channels, so it can start no later than ${513 - size}.`;
   const hit = fixtures.find((o) => o.id !== id && uni(o) === universe && o.address <= end && o.address + sizeOf(o) - 1 >= address);
-  return hit ? `That overlaps ${hit.name} (channels ${hit.address} to ${hit.address + sizeOf(hit) - 1}).` : null;
+  return hit ? tr`That overlaps ${hit.name} (channels ${hit.address} to ${hit.address + sizeOf(hit) - 1}).` : null;
 }
 
 /** The light (if any) on a channel. */

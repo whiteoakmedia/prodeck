@@ -7,6 +7,7 @@
 import { crewUrl, edgeFetch, getWebToken } from "./tauri";
 import { readBest } from "./nextSlide";
 import { weekKey } from "./weekKey";
+import { tr } from "./i18n";
 
 const PLAYER_KEY = "prodeck.nextSlidePlayer";
 const NICK_KEY = "prodeck.nextSlideNick";
@@ -93,7 +94,7 @@ async function boardFetch(path: string, init?: RequestInit): Promise<Response> {
 export async function loadBoard(): Promise<Board> {
   const r = await boardFetch(`/game/board?token=${encodeURIComponent(getWebToken())}&player=${playerId()}`);
   const j = (await r.json()) as Board & { error?: string };
-  if (!r.ok) throw new Error(j.error || "The leaderboard isn't reachable right now.");
+  if (!r.ok) throw new Error(j.error || tr("The leaderboard isn't reachable right now."));
   return j;
 }
 
@@ -106,6 +107,6 @@ export async function submit(nick = savedNick()): Promise<Board | null> {
     body: JSON.stringify({ token: getWebToken(), player: playerId(), nick, week: weekBest(), all: readBest() }),
   });
   const j = (await r.json()) as Board & { error?: string };
-  if (!r.ok) throw new Error(j.error || "That didn't reach the leaderboard.");
+  if (!r.ok) throw new Error(j.error || tr("That didn't reach the leaderboard."));
   return j;
 }

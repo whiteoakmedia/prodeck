@@ -31,6 +31,7 @@ import { dbToRaw, rawToDb } from "./lib/autopilotMix";
 import { setMixArmed } from "./lib/mixArm";
 import { askConfirm } from "./lib/dialogs";
 import { automixAcknowledged, setAutomixAcknowledged } from "./lib/automixAck";
+import { tr } from "./lib/i18n";
 
 // The automix, live (lib/automix.ts has the logic, with tests). Armed by
 // hand, never at launch. Booth only.
@@ -200,7 +201,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
     const id = names.current[cfg.current.fx];
     if (!id) return;
     avantisSetMute(id, muted)
-      .then(() => say(`${muted ? "Muted" : "Unmuted"} ${cfg.current.fx}: ${why}.`))
+      .then(() => say(`${muted ? tr("Muted") : tr("Unmuted")} ${cfg.current.fx}: ${why}.`))
       .catch(() => {});
   };
 
@@ -245,7 +246,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       targets[name] = home.current[name] + (base[name] ?? 0) + (boost[name] ?? 0);
     }
     if (!Object.keys(targets).length) {
-      say(`${why} → ${key}: nothing to move.`);
+      say(tr`${why} → ${key}: nothing to move.`);
       return;
     }
     sec.current = { from: null, targets, at, fadeMs };
@@ -254,7 +255,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       .map(([nm, db]) => `${nm} ${(db - home.current[nm]).toFixed(1)}`)
       .join(", ");
     const inS = (at + fadeMs - Date.now()) / 1000;
-    say(`${why} → ${key}${idx > 1 ? ` (pass ${idx})` : ""}: ${desc} — ${inS > 0.1 ? `lands in ${inS.toFixed(1)} s` : "now"}.`);
+    say(`${why} → ${key}${idx > 1 ? tr` (pass ${idx})` : ""}: ${desc} — ${inS > 0.1 ? tr`lands in ${inS.toFixed(1)} s` : tr("now")}.`);
   };
 
   /** Who's leading: the mic whose scene the desk last recalled. */
@@ -304,7 +305,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
         followDebugLog({ kind: "mix-touch", dca: name, from: prev != null ? rawToDb(prev) : null, to: rawToDb(raw as number), section: cur.current.key, song: songName(), songId: song()?.id ?? null }).catch(() => {});
         if (armedRef.current && home.current[name] != null && !letGo.current.has(name)) {
           letGo.current.add(name);
-          say(`You moved ${name} — let go of it for the rest of this song.`);
+          say(tr`You moved ${name} — let go of it for the rest of this song.`);
         }
       }
       setTick((x) => x + 1);
@@ -357,7 +358,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       if (!b) return;
       clock.current.onMidiStart(b.t);
       lastClockAt.current = Date.now();
-      fxMute(false, "Playback started the song");
+      fxMute(false, tr("Playback started the song"));
       finishSection();
       const sg = songRef.current;
       run.current = { startT: b.t, song: sg, sections: [] };
@@ -373,18 +374,18 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       const h = sg ? store.current.homes[sg.id] : undefined;
       if (sg && h && Object.keys(h).length) {
         home.current = { ...home.current, ...h };
-        say(`${sg.name}: home = your chorus levels from last time (${Object.entries(h).map(([n, db]) => `${n} ${db.toFixed(1)}`).join(", ")}).`);
+        say(tr`${sg.name}: home = your chorus levels from last time (${Object.entries(h).map(([n, db]) => `${n} ${db.toFixed(1)}`).join(", ")}).`);
       }
       secHold.current = { ...home.current }; // every song starts from home
       const map = sg ? store.current.maps[sg.id] : undefined;
       if (sg && map?.sections?.length) {
         schedule.current = map.sections.map((x) => ({ ...x, done: false }));
-        say(`${sg.name}: moves will land on the beat from last time's map (${map.sections.length} sections); the guide checks it.`);
+        say(tr`${sg.name}: moves will land on the beat from last time's map (${map.sections.length} sections); the guide checks it.`);
       }
     });
     const x = on("follow:mstop", () => {
       clock.current.onMidiStop();
-      fxMute(true, "Playback stopped — the song ended");
+      fxMute(true, tr("Playback stopped — the song ended"));
       finishSection();
       const r = run.current;
       run.current = null;
@@ -392,7 +393,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       cur.current = { key: "", idx: 0, startedAt: 0, touched: new Set() };
       if (r?.song && r.sections.length >= 3) {
         store.current.maps[r.song.id] = { name: r.song.name, bpm: clock.current.bpm() ?? 0, sections: r.sections };
-        say(`Learned ${r.song.name}'s map: ${r.sections.length} sections.`);
+        say(tr`Learned ${r.song.name}'s map: ${r.sections.length} sections.`);
       }
       saveStore();
       setTick((t) => t + 1);
@@ -421,16 +422,16 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       if (schedule.current && beat != null && armedRef.current) {
         if (confirms(schedule.current, info.key, beat) >= 0) return;
         schedule.current = null;
-        say(`The band went a different way (guide said "${c.text}", the map expected otherwise) — following the guide for the rest of this song.`);
+        say(tr`The band went a different way (guide said "${c.text}", the map expected otherwise) — following the guide for the rest of this song.`);
       }
       const build = info.key === "build";
       const now = Date.now();
       // Land ON the downbeat: fade the bar before it when there's time, else
       // as fast as the time left allows (a build ramps over four bars).
-      if (build) startSection(info.key, info.n, at, 16 * P, `Heard "${c.text}"`);
+      if (build) startSection(info.key, info.n, at, 16 * P, tr`Heard "${c.text}"`);
       else {
         const lead = Math.min(2 * P, Math.max(0, at - now - 50));
-        startSection(info.key, info.n, at - lead, Math.max(lead, 400), `Heard "${c.text}"`);
+        startSection(info.key, info.n, at - lead, Math.max(lead, 400), tr`Heard "${c.text}"`);
       }
     });
     return () => {
@@ -449,8 +450,8 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
     wasSong.current = isSong;
     if (prev == null) return;
     const clockLive = Date.now() - lastClockAt.current < 10_000;
-    if (prev && !isSong) fxMute(true, "the plan left the songs");
-    else if (!prev && isSong && !clockLive) fxMute(false, "the plan reached a song");
+    if (prev && !isSong) fxMute(true, tr("the plan left the songs"));
+    else if (!prev && isSong && !clockLive) fxMute(false, tr("the plan reached a song"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveItemId]);
 
@@ -522,7 +523,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
           if (now < start - 40) break;
           x.done = true;
           if (now - due > 4 * P) continue; // long gone (armed mid-song)
-          startSection(x.key, x.n ?? null, start, build ? 16 * P : 2 * P, "On the beat (song map)");
+          startSection(x.key, x.n ?? null, start, build ? 16 * P : 2 * P, tr("On the beat (song map)"));
         }
       }
       if (heldRef.current) return;
@@ -534,7 +535,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
           const k = feed.current.leading(nudgeable);
           if (k) {
             extraTarget.current[k] = 2;
-            say(`${k} is carrying the instrumental — up 2 dB for it.`);
+            say(tr`${k} is carrying the instrumental — up 2 dB for it.`);
           }
         }
         if (cur.current.key !== "instrumental" && now - lastTrim > 500) {
@@ -542,11 +543,11 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
           const { trim, release } = feed.current.checkTrims(nudgeable, now);
           for (const k of trim) {
             extraTarget.current[k] = -2;
-            say(`${k} dug in well above its usual level — trimmed 2 dB.`);
+            say(tr`${k} dug in well above its usual level — trimmed 2 dB.`);
           }
           for (const k of release) {
             delete extraTarget.current[k];
-            say(`${k} settled — trim released.`);
+            say(tr`${k} settled — trim released.`);
           }
         }
       }
@@ -603,8 +604,8 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       if (confirming.current) return;
       confirming.current = true;
       const ok = await askConfirm(
-        "Automix moves your console's faders live, and the speech mics open and close with the plan, while it's armed. It comes with no warranty, so try it at a rehearsal before a service. Touch any fader to take it back, or disarm to stop everything. Arm it now?",
-        "Arm automix",
+        tr("Automix moves your console's faders live, and the speech mics open and close with the plan, while it's armed. It comes with no warranty, so try it at a rehearsal before a service. Touch any fader to take it back, or disarm to stop everything. Arm it now?"),
+        tr("Arm automix"),
       ).finally(() => (confirming.current = false));
       if (!ok) return;
       setAutomixAcknowledged();
@@ -628,7 +629,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
     setArmed(true);
     heldRef.current = false;
     setHeld(false);
-    say(`Armed. Home = your positions now (your chorus mix): ${Object.entries(home.current).map(([n, db]) => `${n} ${db.toFixed(1)}`).join(", ") || "none known — move each fader once"}.`);
+    say(tr`Armed. Home = your positions now (your chorus mix): ${Object.entries(home.current).map(([n, db]) => `${n} ${db.toFixed(1)}`).join(", ") || tr("none known — move each fader once")}.`);
   }
   function doDisarm() {
     armedRef.current = false;
@@ -638,18 +639,18 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
     sec.current = null;
     setPending(null);
     saveStore();
-    say("Disarmed. The desk is all yours.");
+    say(tr("Disarmed. The desk is all yours."));
   }
   function doHold() {
     const h = !heldRef.current;
     heldRef.current = h;
     setHeld(h);
-    say(h ? "Hold — frozen where it is." : "Hold released — mixing again.");
+    say(h ? tr("Hold — frozen where it is.") : tr("Hold released — mixing again."));
   }
   function doHome() {
     extraTarget.current = {};
     sec.current = { from: null, targets: { ...home.current }, at: Date.now(), fadeMs: 1500 };
-    say("Back to your positions.");
+    say(tr("Back to your positions."));
   }
 
   void tick;
@@ -686,7 +687,7 @@ export function AutomixProvider({ children }: { children: ReactNode }) {
       const sr = (store.current.songRules[sg.song] ??= {});
       (sr[sg.key] ??= {})[sg.fader] = sg.suggested;
       saveStore();
-      say(`${sg.songName}: ${sg.fader} in the ${sg.key} is now ${sg.suggested > 0 ? "+" : ""}${sg.suggested} dB for this song.`);
+      say(tr`${sg.songName}: ${sg.fader} in the ${sg.key} is now ${sg.suggested > 0 ? "+" : ""}${sg.suggested} dB for this song.`);
       setTick((x) => x + 1);
     },
     dismiss: (sg) => {

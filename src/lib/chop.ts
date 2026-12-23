@@ -10,6 +10,7 @@
 // Neither carries chat or prayer text: ChOP doesn't send it.
 
 import { isSalvation, type SlimEvent } from "../../feedback-edge/src/chopEvents";
+import { tr } from "./i18n";
 
 export { isSalvation };
 export type { SlimEvent };
@@ -37,7 +38,7 @@ export interface ChopService {
 /** The live service, else the next one; null when ChOP has none scheduled. */
 export async function fetchCurrentService(domain: string, fetchImpl: typeof fetch = fetch): Promise<ChopService | null> {
   const host = chopHost(domain);
-  if (!host) throw new Error("Add your Church Online address first.");
+  if (!host) throw new Error(tr("Add your Church Online address first."));
   let res: Response;
   try {
     res = await fetchImpl(`https://${host}/graphql`, {
@@ -50,15 +51,15 @@ export async function fetchCurrentService(domain: string, fetchImpl: typeof fetc
       }),
     });
   } catch {
-    throw new Error(`Couldn't reach ${host}. Check the address and the internet connection.`);
+    throw new Error(tr`Couldn't reach ${host}. Check the address and the internet connection.`);
   }
-  if (!res.ok) throw new Error(`${host} didn't answer as a Church Online site (error ${res.status}). Check the address.`);
+  if (!res.ok) throw new Error(tr`${host} didn't answer as a Church Online site (error ${res.status}). Check the address.`);
   const j = (await res.json().catch(() => null)) as any;
   const s = j?.data?.currentService;
   if (!s?.id) return null;
   return {
     id: String(s.id),
-    title: String(s.content?.title ?? "Online service"),
+    title: String(s.content?.title ?? tr("Online service")),
     start: Date.parse(s.startTime),
     end: Date.parse(s.endTime),
   };
@@ -83,11 +84,11 @@ async function relay<T>(path: string, init: RequestInit, token?: string, fetchIm
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
   } catch {
-    throw new Error("Couldn't reach White Oak's relay. Check the internet connection.");
+    throw new Error(tr("Couldn't reach White Oak's relay. Check the internet connection."));
   }
   const j = (await res.json().catch(() => ({}))) as any;
   if (!res.ok || j?.ok === false) {
-    const err = new Error(j?.error || `The relay said ${res.status}.`) as Error & { status?: number };
+    const err = new Error(j?.error || tr`The relay said ${res.status}.`) as Error & { status?: number };
     err.status = res.status;
     throw err;
   }
@@ -200,9 +201,9 @@ export function pageFor(
   now: number,
 ): string | null {
   if (now - e.at > 15 * 60_000) return null;
-  const who = e.who || "Someone who isn't signed in";
-  if (e.kind === "prayer" && opts.prayer) return `Prayer request on Church Online from ${who}. Someone from the prayer team can pray with them there.`;
-  if (isSalvation(e) && opts.salvation) return `${who} responded to the salvation moment on Church Online.`;
+  const who = e.who || tr("Someone who isn't signed in");
+  if (e.kind === "prayer" && opts.prayer) return tr`Prayer request on Church Online from ${who}. Someone from the prayer team can pray with them there.`;
+  if (isSalvation(e) && opts.salvation) return tr`${who} responded to the salvation moment on Church Online.`;
   return null;
 }
 

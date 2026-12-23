@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePco } from "../pcoStore";
 import { ppGet, ppPut } from "../lib/tauri";
+import { tr, trn } from "../lib/i18n";
 
 // ---------------------------------------------------------------------------
 // ProPresenter setlist swap. Zach's playlists are hand-built scaffolds
@@ -258,7 +259,7 @@ export function ProSetlistSwap({
       // replaced, the PUT would write the playlist back unchanged. Refuse
       // rather than report success for a no-op.
       if (slotIdx.length === 0) {
-        setErr("Nothing was selected to replace — tick the slots to swap first.");
+        setErr(tr("Nothing was selected to replace — tick the slots to swap first."));
         return;
       }
       await ppPut(`playlist/${playlistUuid}`, next.map(patchRowForWrite));
@@ -273,9 +274,9 @@ export function ProSetlistSwap({
         if (placed.includes(r.presentation_info?.presentation_uuid)) marks[r.id.uuid] = true;
       setSlots(marks);
       setDone(
-        `Placed ${placed.length} song(s)` +
-          (unresolved.length ? ` — skipped ${unresolved.length} without a master` : "") +
-          " — the rest of the playlist untouched.",
+        tr`Placed ${placed.length} song(s)` +
+          (unresolved.length ? tr` — skipped ${unresolved.length} without a master` : "") +
+          tr(" — the rest of the playlist untouched."),
       );
       onSwapped?.();
     } catch (e) {
@@ -288,20 +289,18 @@ export function ProSetlistSwap({
   return (
     <>
       <div className="card-head" style={{ marginBottom: 0 }}>
-        <h3>ProPresenter setlist</h3>
+        <h3>{tr("ProPresenter setlist")}</h3>
         <button
           className="btn small primary"
           disabled={busy || !ready}
-          title="Replace the checked song slots with this week's PCO songs, in plan order"
+          title={tr("Replace the checked song slots with this week's PCO songs, in plan order")}
           onClick={() => setReview(true)}
         >
-          {busy ? "Swapping…" : "Swap songs from PCO"}
+          {busy ? tr("Swapping…") : tr("Swap songs from PCO")}
         </button>
       </div>
       <p className="muted small">
-        Swaps only the checked rows to this week's set — your scaffold (looks,
-        templates, order) is written back untouched. Song choices are
-        remembered per song <em>and key</em>; the playlist per service type.
+        {tr("Swaps only the checked rows to this week's set — your scaffold (looks, templates, order) is written back untouched. Song choices are remembered per song ")}<em>{tr("and key")}</em>{tr("; the playlist per service type.")}
       </p>
       {review && (
         <div
@@ -314,7 +313,7 @@ export function ProSetlistSwap({
           }}
         >
           <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 10 }}>
-            Ready to update “{playlists.find((pl) => pl.uuid === playlistUuid)?.name}”
+            {tr("Ready to update “")}{playlists.find((pl) => pl.uuid === playlistUuid)?.name}”
           </div>
           {songs.filter((sg) => resolve(sg)).map((sg, k) => (
             <div key={sg.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "3px 0" }}>
@@ -339,31 +338,30 @@ export function ProSetlistSwap({
           {unresolved.length > 0 && (
             <div style={{ marginTop: 10, padding: "8px 10px", borderRadius: 8, background: "rgba(230,162,60,0.08)" }}>
               <span style={{ color: "var(--warn, #e6a23c)", fontWeight: 600 }}>
-                Skipping {unresolved.length} — no master in your library:
+                {tr("Skipping ")}{unresolved.length}{tr(" — no master in your library:")}
               </span>{" "}
               <span className="muted">{unresolved.map((sg) => sg.title).join(", ")}</span>
               <div className="muted small" style={{ marginTop: 2 }}>
-                Their current rows stay put. Create these in Pro once and they'll swap next week.
+                {tr("Their current rows stay put. Create these in Pro once and they'll swap next week.")}
               </div>
             </div>
           )}
           <p className="muted small" style={{ margin: "10px 0 12px" }}>
-            Everything else in the playlist stays exactly where it is.
+            {tr("Everything else in the playlist stays exactly where it is.")}
           </p>
           <div style={{ display: "flex", gap: 8 }}>
             <button className="btn primary" onClick={swap}>
-              Place {songs.filter((sg) => resolve(sg)).length} song{songs.filter((sg) => resolve(sg)).length === 1 ? "" : "s"} →
+              {trn(songs.filter((sg) => resolve(sg)).length, "Place {0} song →", "Place {0} songs →")}
             </button>
             <button className="btn ghost" onClick={() => setReview(false)}>
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         </div>
       )}
       {playlists.length === 0 ? (
         <p className="muted small">
-          Waiting on the ProPresenter link — playlists appear here once Pro is
-          connected.
+          {tr("Waiting on the ProPresenter link — playlists appear here once Pro is connected.")}
         </p>
       ) : (
         <div className="field-row" style={{ alignItems: "center" }}>
@@ -375,7 +373,7 @@ export function ProSetlistSwap({
               saveCfg({ ...cfg, playlistByType: { ...cfg.playlistByType, [typeKey]: e.target.value } })
             }
           >
-            <option value="">Choose…</option>
+            <option value="">{tr("Choose…")}</option>
             {playlists.map((p) => (
               <option key={p.uuid} value={p.uuid}>
                 {p.name}
@@ -413,7 +411,7 @@ export function ProSetlistSwap({
                   value={hit?.uuid ?? ""}
                   onChange={(e) => setPicks((p) => ({ ...p, [aliasKey(s)]: e.target.value }))}
                 >
-                  <option value="">Pick the presentation…</option>
+                  <option value="">{tr("Pick the presentation…")}</option>
                   {(cands.length > 0 ? cands : lib).map((l) => (
                     <option key={l.uuid} value={l.uuid}>
                       {l.name}
@@ -426,8 +424,7 @@ export function ProSetlistSwap({
         })}
       {unresolved.length > 0 && rows.length > 0 && (
         <p className="muted small">
-          Songs without a pick get SKIPPED (old slot stays) — choose a
-          presentation to include them; picks are remembered per song &amp; key.
+          {tr("Songs without a pick get SKIPPED (old slot stays) — choose a presentation to include them; picks are remembered per song & key.")}
         </p>
       )}
       {err && <p className="small" style={{ color: "var(--warn, #e6a23c)" }}>{err}</p>}

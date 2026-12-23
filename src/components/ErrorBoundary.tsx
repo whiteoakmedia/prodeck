@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reportRenderCrash } from "../lib/crashReports";
 import { FeedbackDialog } from "./FeedbackDialog";
+import { tr } from "../lib/i18n";
 
 /**
  * Last line of defence. An uncaught render error used to leave a black
@@ -60,15 +61,14 @@ export class ErrorBoundary extends Component<Props, State> {
     return (
       <div className="crash">
         <div className="crash-card">
-          <h1>ProDeck hit an error.</h1>
+          <h1>{tr("ProDeck hit an error.")}</h1>
           <p className="crash-lead">
-            The screen stopped drawing, but nothing was lost — your settings and
-            layouts are on disk. Reloading usually fixes it.
+            {tr("The screen stopped drawing, but nothing was lost — your settings and layouts are on disk. Reloading usually fixes it.")}
           </p>
           <pre className="crash-msg">{error.message}</pre>
           <div className="crash-actions">
             <button className="btn primary" onClick={() => location.reload()}>
-              Reload ProDeck
+              {tr("Reload ProDeck")}
             </button>
             {demo && (
               <button
@@ -82,7 +82,7 @@ export class ErrorBoundary extends Component<Props, State> {
                   location.reload();
                 }}
               >
-                Turn off demo mode &amp; reload
+                {tr("Turn off demo mode & reload")}
               </button>
             )}
             <button
@@ -94,29 +94,28 @@ export class ErrorBoundary extends Component<Props, State> {
                   .catch(() => {});
               }}
             >
-              {this.state.copied ? "Copied ✓" : "Copy error details"}
+              {this.state.copied ? tr("Copied ✓") : tr("Copy error details")}
             </button>
             <button className="btn ghost" onClick={() => this.setState({ telling: true })}>
-              Tell White Oak what happened
+              {tr("Tell White Oak what happened")}
             </button>
           </div>
           <p className="crash-foot">
-            If it keeps happening, tell White Oak Media what you were doing when it broke.
-            The error details go along with it, and they contain no passwords.
+            {tr("If it keeps happening, tell White Oak Media what you were doing when it broke. The error details go along with it, and they contain no passwords.")}
           </p>
           {this.state.telling && (
             <FeedbackDialog
               initial={{
                 kind: "bug",
-                title: `ProDeck stopped drawing: ${error.message}`.slice(0, 140),
-                details: `What I was doing when it happened:\n\n\n---\n${this.details()}`.slice(0, 8000),
+                title: tr`ProDeck stopped drawing: ${error.message}`.slice(0, 140),
+                details: tr`What I was doing when it happened:\n\n\n---\n${this.details()}`.slice(0, 8000),
               }}
               page="crash screen"
               onClose={() => this.setState({ telling: false })}
             />
           )}
           <details className="crash-more">
-            <summary>Technical details</summary>
+            <summary>{tr("Technical details")}</summary>
             <pre>{this.details()}</pre>
           </details>
         </div>

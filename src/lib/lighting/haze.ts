@@ -4,6 +4,7 @@
 
 import type { HazeTime } from "./show";
 import type { ChannelDef } from "./types";
+import { language, tr } from "../i18n";
 
 /** A haze or fog channel that only switches (its capabilities name an "On"
  *  range): it gets that, not a level. Some DMX interfaces, like Pea Soup's,
@@ -58,17 +59,18 @@ export function hazeState(
   return h ? { on: true, why: "schedule", until: null } : { on: false, why: "off", until: null };
 }
 
-const DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+const DAYS = [tr("Sundays"), tr("Mondays"), tr("Tuesdays"), tr("Wednesdays"), tr("Thursdays"), tr("Fridays"), tr("Saturdays")];
 const clock = (hhmm: string) => {
   const m = minutes(hhmm);
   const h = Math.floor(m / 60);
+  if (language() === "es") return `${h}:${String(m % 60).padStart(2, "0")}`;
   return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
 
 /** "Sundays, 9:10 AM to 12:40 PM" / "20 minutes before each service until 15 after". */
 export function describeHaze(h: HazeTime): string {
-  if (h.kind === "weekly") return `${DAYS[h.day]}, ${clock(h.from)} to ${clock(h.to)}`;
-  return `${h.before} minutes before each service until ${h.after} after`;
+  if (h.kind === "weekly") return tr`${DAYS[h.day]}, ${clock(h.from)} to ${clock(h.to)}`;
+  return tr`${h.before} minutes before each service until ${h.after} after`;
 }
 
 /** On or off right now from the schedule (worked out by schedule.ts) and

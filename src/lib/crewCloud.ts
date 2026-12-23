@@ -1,3 +1,5 @@
+import { locale, tr } from "./i18n";
+
 // Crew address (<name>-crew.prodeck.live, design/CREW_ADDRESS.md): the rules
 // the booth and the phones share, kept free of React so they can be tested.
 //
@@ -123,18 +125,18 @@ export function cloudPlanSnapshot(input: {
  * "The booth is off. Showing the last plan it sent at 9:14 PM".
  */
 export function cloudCopyLine(sentMs: number, now: number = Date.now()): string {
-  if (!sentMs) return "The booth is off, and it hasn't sent a plan yet.";
+  if (!sentMs) return tr("The booth is off, and it hasn't sent a plan yet.");
   const sent = new Date(sentMs);
-  const time = sent.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const time = sent.toLocaleTimeString(locale("en-US"), { hour: "numeric", minute: "2-digit" });
   const today = new Date(now);
   const sameDay = sent.toDateString() === today.toDateString();
   const yesterday = new Date(now - 86_400_000).toDateString() === sent.toDateString();
   const when = sameDay
-    ? `at ${time}`
+    ? tr`at ${time}`
     : yesterday
-      ? `yesterday at ${time}`
-      : `on ${sent.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })} at ${time}`;
-  return `The booth is off. Showing the last plan it sent ${when}.`;
+      ? tr`yesterday at ${time}`
+      : tr`on ${sent.toLocaleDateString(locale("en-US"), { weekday: "long", month: "short", day: "numeric" })} at ${time}`;
+  return tr`The booth is off. Showing the last plan it sent ${when}.`;
 }
 
 // ---------------------------------------------------------------- moving over

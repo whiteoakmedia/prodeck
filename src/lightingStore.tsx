@@ -51,6 +51,7 @@ import { hazeNow, hazeValue } from "./lib/lighting/haze";
 import { allServices, firedBetween, nextStart, runningNow, type ScheduleItem, type Service } from "./lib/lighting/schedule";
 import { EFFECTS, tapTempo, toEngine, withoutLights, type LookEffect } from "./lib/lighting/effects";
 import type { FixtureKind, FixtureMode, FixtureProfile, Mount, PatchedFixture } from "./lib/lighting/types";
+import { tr } from "./lib/i18n";
 
 /** How long Planning Center's live item has to sit still before its look
  *  plays. Long enough to skip a stray item from a poll that was already on
@@ -359,7 +360,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         if (read.fixtures.length || read.looks.length)
           lightingCopies()
             .then((cs) => {
-              if (!cs.length || Date.now() / 1000 - cs[0].at > 20 * 3600) return lightingCopySave("Start of the day", JSON.stringify(read));
+              if (!cs.length || Date.now() / 1000 - cs[0].at > 20 * 3600) return lightingCopySave(tr("Start of the day"), JSON.stringify(read));
             })
             .catch(() => {});
       })
@@ -604,8 +605,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setFollowOn(null);
   };
   const deleteLooks = (ids: string[]) => {
-    const what = ids.length === 1 ? `deleting ${showRef.current.looks.find((l) => l.id === ids[0])?.name ?? "a look"}` : `deleting ${ids.length} looks`;
-    void saveCopy(`Before ${what}`);
+    const what = ids.length === 1 ? tr`deleting ${showRef.current.looks.find((l) => l.id === ids[0])?.name ?? tr("a look")}` : tr`deleting ${ids.length} looks`;
+    void saveCopy(tr`Before ${what}`);
     remember(what);
     // Its slide cues (the Show tab) go with it.
     setShow((s) => ({ ...s, looks: removeLooks(s.looks, ids), slideCues: s.slideCues.filter((c) => !ids.includes(c.lookId)) }));
@@ -742,7 +743,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setCurrentId(null);
     setSequence(null);
     setHouseUp(true);
-    log("house", "House lights up");
+    log("house", tr("House lights up"));
     setBlackout(false);
     glide.current++;
     if (!IS_WEB) lightingGo(toChannels(vals, "keep"), fade).catch(() => {});
@@ -835,7 +836,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         go(l.id, "auto");
         return;
       }
-      log("warning", `A slide in ${proName} asks for a look called ${asked}, and there's no look by that name`);
+      log("warning", tr`A slide in ${proName} asks for a look called ${asked}, and there's no look by that name`);
     }
     // A look dropped on this slide in the Show tab.
     const cue = cueOnSlide(showRef.current.slideCues, proName, proUuid, proSlide, slides);
@@ -985,7 +986,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     const outline = lookOutline(show.looks);
     const idx = outline.findIndex((o) => o.look.id === currentId || o.parts.some((p) => p.id === currentId));
     lightingSetDeckState({
-      look: look?.name ?? (houseUp ? "House up" : ""),
+      look: look?.name ?? (houseUp ? tr("House up") : ""),
       number: idx >= 0 ? idx + 1 : 0,
       next: nextLook(show.looks, currentId)?.name ?? "",
       blackout,
@@ -1024,7 +1025,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const firstLog = useRef(true);
   useEffect(() => {
     if (firstLog.current) return;
-    log("blackout", blackout ? "Blackout" : "Blackout off");
+    log("blackout", blackout ? "Blackout" : tr("Blackout off"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blackout]);
   useEffect(() => {
@@ -1041,7 +1042,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const nowLv: Record<string, number> = {};
       for (const a of showRef.current.areas) {
         nowLv[a.id] = a.level;
-        if (!firstLog.current && prev[a.id] !== undefined && Math.abs(prev[a.id] - a.level) >= 0.05) log("hand", `${a.name} at ${Math.round(a.level * 100)}%`);
+        if (!firstLog.current && prev[a.id] !== undefined && Math.abs(prev[a.id] - a.level) >= 0.05) log("hand", tr`${a.name} at ${Math.round(a.level * 100)}%`);
       }
       lastAreas.current = nowLv;
     }, 3000);
@@ -1051,7 +1052,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
   const liveCount = buildOpen || editingId ? 0 : Object.keys(programmer).length;
   useEffect(() => {
     if (firstLog.current || !liveCount) return;
-    const t = setTimeout(() => log("hand", `Changed ${liveCount === 1 ? "a light" : `${liveCount} lights`} by hand`), 3000);
+    const t = setTimeout(() => log("hand", tr`Changed ${liveCount === 1 ? tr("a light") : tr`${liveCount} lights`} by hand`), 3000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveCount]);
@@ -1125,7 +1126,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const quiet = Date.now() - lastFrame;
       if (quiet > 8000) {
         setScreenStatus((st) =>
-          st.status === "error" && st.error.startsWith("Can't find") ? st : { status: "error", error: `Can't find the screen "${source}" on the network. Check ProPresenter's NDI output is on, or pick the screen again in Setup, Connections.` },
+          st.status === "error" && st.error.includes(`"${source}"`) ? st : { status: "error", error: tr`Can't find the screen "${source}" on the network. Check ProPresenter's NDI output is on, or pick the screen again in Setup, Connections.` },
         );
         if ((gone || !port) && Date.now() - asked > 10_000) ask();
       }
@@ -1136,7 +1137,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
           gone = true;
           throw e;
         });
-        if (!r.ok) throw new Error("no picture yet");
+        if (!r.ok) throw new Error(tr("no picture yet"));
         const bmp = await createImageBitmap(await r.blob(), { resizeWidth: 48, resizeHeight: 27 });
         const c = new OffscreenCanvas(48, 27);
         const ctx = c.getContext("2d");
@@ -1284,7 +1285,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     blackout,
     setBlackout,
     serviceOver: () => {
-      log("over", "Service over");
+      log("over", tr("Service over"));
       houseUpNow(3);
       setHazeManualState({ on: false, since: Date.now() });
     },
@@ -1358,18 +1359,18 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setEditEffects(effects.map((e) => ({ ...e })));
     },
     addLooks: (looks) => {
-      if (looks.length >= 3) void saveCopy(`Before adding ${looks.length} looks`);
-      remember(looks.length === 1 ? `adding ${looks[0].name}` : `adding ${looks.length} looks`);
+      if (looks.length >= 3) void saveCopy(tr`Before adding ${looks.length} looks`);
+      remember(looks.length === 1 ? tr`adding ${looks[0].name}` : tr`adding ${looks.length} looks`);
       setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
     },
     duplicateLook: (id) => {
       const src = showRef.current.looks.find((l) => l.id === id);
       if (!src) return;
-      remember(`copying ${src.name}`);
+      remember(tr`copying ${src.name}`);
       // The copy fires only when tapped. A copy of a song's own look stands
       // alone (a song has one); a copy of a part stays in the song.
       const { song: _s, section: _p, ...plain } = JSON.parse(JSON.stringify(src)) as Look;
-      const copy: Look = { ...(src.section ? { ...plain, song: src.song, section: `${src.section} copy` } : plain), id: `look${Date.now()}`, name: `${src.name} copy`, trigger: { kind: "tap" } };
+      const copy: Look = { ...(src.section ? { ...plain, song: src.song, section: tr`${src.section} copy` } : plain), id: `look${Date.now()}`, name: tr`${src.name} copy`, trigger: { kind: "tap" } };
       setShow((s) => {
         const i = s.looks.findIndex((l) => l.id === id);
         const looks = [...s.looks];
@@ -1413,7 +1414,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       const coloured: Look = ownColours ? { ...(base as Look), ownColours: true } : (({ ownColours: _o, ...l }) => l)(base as Look);
       const withThen: Look = then ? { ...coloured, then } : (({ then: _t, ...l }) => l)(coloured);
       const look: Look = withThen.cues?.length ? (withThen.cueClock === "look" ? (({ cueClock: _c, ...l }) => l)(withThen) : withThen) : (({ cues: _q, cueClock: _c, ...l }) => l)(withThen);
-      remember(`saving ${look.name}`);
+      remember(tr`saving ${look.name}`);
       setShow((s) => ({ ...s, looks: existing ? s.looks.map((l) => (l.id === look.id ? look : l)) : [...s.looks, look] }));
       setEditingId(look.id);
       return look;
@@ -1427,7 +1428,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     deleteLook: (id) => deleteLooks([id]),
     deleteLooks,
     moveLook: (id, by) => {
-      remember("moving a look");
+      remember(tr("moving a look"));
       setShow((s) => ({ ...s, looks: moveInOutline(s.looks, id, by) }));
     },
 
@@ -1438,7 +1439,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         if (v.pan !== undefined && v.tilt !== undefined) positions[id] = { pan: v.pan, tilt: v.tilt };
       }
       if (!Object.keys(positions).length) return null;
-      const aim: Aim = { id: `aim${Date.now()}`, name: name.trim() || "Aim point", positions };
+      const aim: Aim = { id: `aim${Date.now()}`, name: name.trim() || tr("Aim point"), positions };
       setShow((s) => ({ ...s, aims: [...s.aims, aim] }));
       // The lights now use it, so a look saved from here follows it.
       setProgrammer((p) => {
@@ -1462,7 +1463,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         }),
       })),
     deleteAim: (aimId) => {
-      remember("deleting an aim point", ["aims", "looks"]);
+      remember(tr("deleting an aim point"), ["aims", "looks"]);
       setShow((s) => {
         const aim = s.aims.find((a) => a.id === aimId);
         return aim ? { ...s, aims: s.aims.filter((a) => a.id !== aimId), looks: bakeAim(s.looks, aim) } : s;
@@ -1471,8 +1472,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     setMount: (ids, patch) =>
       setShow((s) => ({ ...s, fixtures: s.fixtures.map((f) => (ids.includes(f.id) ? { ...f, mount: { ...(f.mount ?? {}), ...patch } } : f)) })),
 
-    importList: (text, keepUniverses = false) => store.importRows(parsePatchList(text), keepUniverses, "the patch list"),
-    importRows: (rows, keepUniverses = false, from = "the patch list") => {
+    importList: (text, keepUniverses = false) => store.importRows(parsePatchList(text), keepUniverses, tr("the patch list")),
+    importRows: (rows, keepUniverses = false, from = tr("the patch list")) => {
       const result = importPatch(rows, (r) => r.name || r.model, keepUniverses);
       const fixtures = result.fixtures.map((f) => {
         const [maker, ...rest] = f.profileId.split("/");
@@ -1495,8 +1496,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       // the room plan, matched by
       // address and fixture type.
       const old = new Map(showRef.current.fixtures.map((f) => [`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`, f]));
-      if (showRef.current.fixtures.length) void saveCopy(`Before importing ${from}`);
-      remember(`importing ${from}`, ["fixtures", "groups", "areas", "moved"]);
+      if (showRef.current.fixtures.length) void saveCopy(tr`Before importing ${from}`);
+      remember(tr`importing ${from}`, ["fixtures", "groups", "areas", "moved"]);
       const laidNew = autoLayout(fixtures, kindOf, moves);
       const laid = laidNew.map((f) => {
         const o = old.get(`${f.universe || 1}|${f.address}|${f.profileId}|${f.mode}`);
@@ -1513,7 +1514,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       setProgrammer({});
       return { ...result, fixtures: laid, problems, unknown: [...types.values()] };
     },
-    repatch: (moves, label = moves.length === 1 ? "moving a light" : `moving ${moves.length} lights`) => {
+    repatch: (moves, label = moves.length === 1 ? tr("moving a light") : tr`moving ${moves.length} lights`) => {
       if (!moves.length) return;
       remember(label, ["fixtures"]);
       const to = new Map(moves.map((m) => [m.id, m]));
@@ -1557,8 +1558,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       return made;
     },
     removeLights: (ids) => {
-      void saveCopy(`Before removing ${ids.length === 1 ? "a light" : `${ids.length} lights`}`);
-      remember(ids.length === 1 ? "removing a light" : `removing ${ids.length} lights`, ["fixtures", "groups", "areas"]);
+      void saveCopy(tr`Before removing ${ids.length === 1 ? tr("a light") : tr`${ids.length} lights`}`);
+      remember(ids.length === 1 ? tr("removing a light") : tr`removing ${ids.length} lights`, ["fixtures", "groups", "areas"]);
       setShow((s) => {
         const fixtures = s.fixtures.filter((f) => !ids.includes(f.id));
         const levels = new Map(s.areas.map((a) => [a.id, a.level]));
@@ -1606,7 +1607,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     importLightkey: (file) => {
       const layout = readLightkeyLayout(file);
       const r = applyLightkey(showRef.current.fixtures, layout, moves);
-      remember("bringing in the Lightkey room plan", ["fixtures", "room", "beams"]);
+      remember(tr("bringing in the Lightkey room plan"), ["fixtures", "room", "beams"]);
       // Beam shapes come across for types the church hasn't set itself.
       setShow((s) => ({ ...s, fixtures: r.fixtures, room: layout.room, beams: { ...r.beams, ...s.beams } }));
       return { placed: r.placed, parked: r.parked, missing: r.missing };
@@ -1616,8 +1617,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
       if (!found.length) return 0;
       const taken = Object.values(showRef.current.midi).filter((k): k is MidiKey => !!k);
       const looks = lightkeyToLooks(found, showRef.current.looks, taken);
-      void saveCopy("Before bringing in Lightkey looks");
-      remember(found.length === 1 ? `bringing in ${found[0].name}` : `bringing in ${found.length} Lightkey looks`);
+      void saveCopy(tr("Before bringing in Lightkey looks"));
+      remember(found.length === 1 ? tr`bringing in ${found[0].name}` : tr`bringing in ${found.length} Lightkey looks`);
       setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
       return found.length;
     },
@@ -1652,8 +1653,8 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         return r.look;
       });
       if (!n) return 0;
-      void saveCopy(`Before the ${theme.name} colours`);
-      remember(`the ${theme.name} colours`);
+      void saveCopy(tr`Before the ${theme.name} colours`);
+      remember(tr`the ${theme.name} colours`);
       setShow((s) => ({ ...s, looks }));
       const open = editingId ? looks.find((l) => l.id === editingId) : null;
       if (open && ids.includes(open.id)) setProgrammer(JSON.parse(JSON.stringify(open.values)));
@@ -1694,7 +1695,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
         cur.looks.map((l) => l.name),
       );
       if (!looks.length) return 0;
-      remember(`adding ${looks.length} starter looks`);
+      remember(tr`adding ${looks.length} starter looks`);
       setShow((s) => ({ ...s, looks: [...s.looks, ...looks] }));
       return looks.length;
     },
@@ -1711,7 +1712,7 @@ export function LightingProvider({ children }: { children: ReactNode }) {
     },
     beamFor: (f) => beamOf(showRef.current.beams[f.profileId], kindOf(f), modeOf(f)),
     setBeam: (profileId, shape) => {
-      remember("changing a beam", ["beams"]);
+      remember(tr("changing a beam"), ["beams"]);
       setShow((s) => {
         const beams = { ...s.beams };
         if (shape) beams[profileId] = { ...(beams[profileId] ?? {}), ...shape };

@@ -8,6 +8,7 @@
 // kept in the show file. Pure apart from DOMParser, so it's tested here.
 
 import type { Attr, Capability, ChannelDef, FixtureKind, FixtureMode, FixtureProfile } from "./types";
+import { tr } from "../i18n";
 
 export type SourceKey = "o" | "q";
 /** [maker, model, type, source, ref] */
@@ -259,7 +260,7 @@ function qlcAttr(name: string, preset: string | null, group: string | null, colo
 
 export function qxfToProfile(xml: string): FixtureProfile {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
-  if (doc.getElementsByTagName("parsererror").length) throw new Error("That fixture file couldn't be read.");
+  if (doc.getElementsByTagName("parsererror").length) throw new Error(tr("That fixture file couldn't be read."));
   const kids = (el: Element, tag: string) => Array.from(el.children).filter((c) => c.localName === tag);
   const root = doc.documentElement;
   const text = (tag: string) => kids(root, tag)[0]?.textContent?.trim() ?? "";
@@ -339,7 +340,7 @@ export async function fetchProfile(e: IndexEntry, get: (url: string) => Promise<
   try {
     body = await get(sourceUrl(src, ref));
   } catch {
-    throw new Error("That light's details couldn't be downloaded. Check this computer is online and try again.");
+    throw new Error(tr("That light's details couldn't be downloaded. Check this computer is online and try again."));
   }
   // Open Fixture Library renames point at the new file.
   if (src === "o") {
@@ -347,7 +348,7 @@ export async function fetchProfile(e: IndexEntry, get: (url: string) => Promise<
     if (j.redirectTo) body = await get(sourceUrl("o", j.redirectTo));
   }
   const p = toProfile(src, body, maker);
-  if (!p.modes.length) throw new Error(`${p.model} only has pixel-mapped modes, which ProDeck can't run yet.`);
+  if (!p.modes.length) throw new Error(tr`${p.model} only has pixel-mapped modes, which ProDeck can't run yet.`);
   return p;
 }
 

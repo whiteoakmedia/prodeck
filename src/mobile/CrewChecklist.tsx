@@ -20,6 +20,7 @@ import { enqueue, flush, queueSize } from "../lib/outbox";
 // completion state driving the progress.
 
 import { clock, dayClock } from "./fmt";
+import { tr, trn } from "../lib/i18n";
 
 export function CrewChecklist() {
   const cl = useChecklists();
@@ -126,16 +127,16 @@ export function CrewChecklist() {
 
   return (
     <div className="crew-page">
-      <h1 className="crew-title">Checklist</h1>
+      <h1 className="crew-title">{tr("Checklist")}</h1>
       <p className="crew-hint muted" style={{ marginTop: -4 }}>
         {mine.length > 0
-          ? `Mine ${myDone} of ${mine.length} · team ${totals.done} of ${totals.total}`
-          : `Team checklist · ${totals.done} of ${totals.total} done`}
+          ? tr`Mine ${myDone} of ${mine.length} · team ${totals.done} of ${totals.total}`
+          : tr`Team checklist · ${totals.done} of ${totals.total} done`}
       </p>
       {queued > 0 && (
         <button className="crew-queued" onClick={() => flush().then(() => setQueued(queueSize()))}>
           <span className="pulse-dot" style={{ background: "var(--warn)" }} />
-          {queued} change{queued === 1 ? "" : "s"} waiting to reach the booth · tap to retry
+          {trn(queued, "{0} change waiting to reach the booth · tap to retry", "{0} changes waiting to reach the booth · tap to retry")}
         </button>
       )}
 
@@ -143,12 +144,12 @@ export function CrewChecklist() {
       <div className={`crew-card ${checked ? "sunk" : "accent"}`}>
         {checked ? (
           <span className="crew-checkin-done">
-            <span className="crew-check on green">✓</span> Checked in {clock(checked)}
+            <span className="crew-check on green">✓</span>{tr(" Checked in ")}{clock(checked)}
           </span>
         ) : (
           <div className="crew-checkin-inner">
             <div>
-              <div className="crew-buzz-title">I'm here</div>
+              <div className="crew-buzz-title">{tr("I'm here")}</div>
               <div className="crew-buzz-sub">
                 {(() => {
                   // MY call time from the PCO schedule; service start only as
@@ -158,15 +159,15 @@ export function CrewChecklist() {
                     myRole,
                   );
                   const t = m.ts ?? start;
-                  if (!t) return "tells the booth";
+                  if (!t) return tr("tells the booth");
                   return m.ts
-                    ? `Expected ${dayClock(t)} · tells the booth`
-                    : `Expected ${dayClock(t)} (service start, since you're not on this week's plan) · tells the booth`;
+                    ? tr`Expected ${dayClock(t)} · tells the booth`
+                    : tr`Expected ${dayClock(t)} (service start, since you're not on this week's plan) · tells the booth`;
                 })()}
               </div>
             </div>
             <button className="crew-checkin-btn" disabled={busy} onClick={checkIn}>
-              {busy ? "…" : "Check in"}
+              {busy ? "…" : tr("Check in")}
             </button>
             {err && <div className="crew-buzz-sub err">{err}</div>}
           </div>
@@ -177,7 +178,7 @@ export function CrewChecklist() {
       {mine.length > 0 && (
         <div className="crew-card accent-line edge">
           <div className="crew-row-head">
-            <span className="crew-buzz-title">My checklist</span>
+            <span className="crew-buzz-title">{tr("My checklist")}</span>
             <span className="mono-data crew-count-of">
               {myDone}/{mine.length}
             </span>
@@ -205,10 +206,10 @@ export function CrewChecklist() {
       {visible.length === 0 && (
         <p className="crew-hint muted">
           {cl.checklists.length === 0
-            ? "No checklists set up at the booth yet."
+            ? tr("No checklists set up at the booth yet.")
             : myRole
-              ? `Nothing for "${myRole}" this week.`
-              : "You're not on this week's plan in Planning Center, so there's no position checklist for you."}
+              ? tr`Nothing for "${myRole}" this week.`
+              : tr("You're not on this week's plan in Planning Center, so there's no position checklist for you.")}
         </p>
       )}
 
@@ -218,7 +219,7 @@ export function CrewChecklist() {
 
       {hiddenCount > 0 && !isAdmin && (
         <p className="crew-hint muted" style={{ textAlign: "center" }}>
-          {hiddenCount} other-position checklist{hiddenCount === 1 ? "" : "s"} hidden
+          {trn(hiddenCount, "{0} other-position checklist hidden", "{0} other-position checklists hidden")}
         </p>
       )}
     </div>
@@ -272,7 +273,7 @@ function ChecklistCard({ list, myId }: { list: Checklist; myId: string }) {
             {p.done}/{p.total}
           </span>
         </div>
-        <div className="mono-data crew-buzz-sub">assigned to the team individually</div>
+        <div className="mono-data crew-buzz-sub">{tr("assigned to the team individually")}</div>
       </div>
     );
   }
@@ -285,7 +286,7 @@ function ChecklistCard({ list, myId }: { list: Checklist; myId: string }) {
         className="crew-list-toggle"
         onClick={toggle}
         aria-expanded={open}
-        aria-label={`${open ? "Collapse" : "Expand"} ${list.name}`}
+        aria-label={`${open ? tr("Collapse") : tr("Expand")} ${list.name}`}
       >
         <div className="crew-row-head">
           <span className={`crew-caret ${open ? "open" : ""}`}>▸</span>
@@ -295,10 +296,10 @@ function ChecklistCard({ list, myId }: { list: Checklist; myId: string }) {
           </span>
         </div>
         <div className="mono-data crew-buzz-sub">
-          {due ? `due ${dayClock(due)}` : cl.recurrenceSummary(list)}
-          {overdue ? " · overdue" : ""}
-          {others > 0 ? ` · ${others} assigned` : ""}
-          {!open ? ` · ${p.total - p.done} left` : ""}
+          {due ? tr`due ${dayClock(due)}` : cl.recurrenceSummary(list)}
+          {overdue ? tr(" · overdue") : ""}
+          {others > 0 ? tr` · ${others} assigned` : ""}
+          {!open ? tr` · ${p.total - p.done} left` : ""}
         </div>
       </button>
 

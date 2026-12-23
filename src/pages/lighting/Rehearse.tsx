@@ -10,6 +10,7 @@ import { frontLights } from "../../lib/lighting/show";
 import { EFFECTS } from "../../lib/lighting/effects";
 import { PlanView } from "./PlanView";
 import { StageView } from "./StageView";
+import { tr } from "../../lib/i18n";
 
 export function Rehearse({ onClose }: { onClose: () => void }) {
   const L = useLighting();
@@ -47,20 +48,20 @@ export function Rehearse({ onClose }: { onClose: () => void }) {
       <div className="lx-modal-card lx-rehearse" onClick={(e) => e.stopPropagation()}>
         <div className="lx-row">
           <span className="lx-h1" id="lx-rehearse-title">
-            Rehearse{plan ? `: ${plan}` : ""}
+            {tr("Rehearse")}{plan ? `: ${plan}` : ""}
           </span>
-          <span className="lx-muted">On screen only. The stage doesn't change.</span>
+          <span className="lx-muted">{tr("On screen only. The stage doesn't change.")}</span>
         </div>
         {!steps.length ? (
-          <span className="lx-muted">No plan is loaded from Planning Center yet.</span>
+          <span className="lx-muted">{tr("No plan is loaded from Planning Center yet.")}</span>
         ) : (
           <div className="lx-rehearse-body">
-            <ol className="lx-rehearse-steps" aria-label="The service, step by step">
+            <ol className="lx-rehearse-steps" aria-label={tr("The service, step by step")}>
               {steps.map((s, i) => (
                 <li key={s.key} id={`lx-rh-${i}`}>
                   <button className={`${s.part ? "part" : ""}${i === at ? " on" : ""}`} aria-current={i === at} onClick={() => setAt(i)}>
                     <span className="lx-strong">{s.part ?? s.item}</span>
-                    <span className="lx-muted">{s.look ? s.look.name : s.stays ? `${s.stays.name} stays on` : "Nothing on yet"}</span>
+                    <span className="lx-muted">{s.look ? s.look.name : s.stays ? tr`${s.stays.name} stays on` : tr("Nothing on yet")}</span>
                     {s.warnings.length > 0 && <span className="lx-rh-warn">{s.warnings[0]}</span>}
                   </button>
                 </li>
@@ -74,11 +75,11 @@ export function Rehearse({ onClose }: { onClose: () => void }) {
                     {step.item}
                     {step.part ? `, ${step.part}` : ""}
                   </span>
-                  <span className="lx-strong">{showing ? showing.name : "Nothing on"}</span>
+                  <span className="lx-strong">{showing ? showing.name : tr("Nothing on")}</span>
                   <span className="lx-muted">
                     {step.how}
-                    {step.look ? ` · fades in over ${step.look.fade}s` : ""}
-                    {showing?.effects.length ? ` · ${[...new Set(showing.effects.map((e) => EFFECTS.find((x) => x.kind === e.kind)?.name ?? e.kind))].join(", ")} (not moving here)` : ""}
+                    {step.look ? tr` · fades in over ${step.look.fade}s` : ""}
+                    {showing?.effects.length ? tr` · ${[...new Set(showing.effects.map((e) => EFFECTS.find((x) => x.kind === e.kind)?.name ?? e.kind))].join(", ")} (not moving here)` : ""}
                   </span>
                   {step.warnings.map((w) => (
                     <span key={w} className="lx-rh-warn">
@@ -91,15 +92,15 @@ export function Rehearse({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="lx-modal-btns">
-          <span className="lx-muted lx-push">{problems ? `${problems} ${problems === 1 ? "step needs" : "steps need"} a look` : steps.length ? "Nothing to fix" : ""}</span>
+          <span className="lx-muted lx-push">{problems ? tr`${problems} ${problems === 1 ? tr("step needs") : tr("steps need")} a look` : steps.length ? tr("Nothing to fix") : ""}</span>
           <button className="lx-btn" onClick={() => setAt((n) => Math.max(0, n - 1))} disabled={at === 0}>
-            Back
+            {tr("Back")}
           </button>
           <button className="lx-btn primary" onClick={() => setAt((n) => Math.min(steps.length - 1, n + 1))} disabled={at >= steps.length - 1}>
-            Next
+            {tr("Next")}
           </button>
           <button className="lx-btn" onClick={onClose}>
-            Done
+            {tr("Done")}
           </button>
         </div>
       </div>

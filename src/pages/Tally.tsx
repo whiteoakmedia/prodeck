@@ -4,6 +4,7 @@ import { autoRejoin, setCommsAllowed, setStationName } from "../lib/intercom";
 import { boardSources, cardLabel, findSource, liveAndNext, tallyOf, tallySources, tallyView, type Tally } from "../lib/tally";
 import type { AtemInput } from "../lib/tauri";
 import { TallyComms, TallyCommsMenu } from "../mobile/CrewComms";
+import { tr } from "../lib/i18n";
 
 // Tally screen (?tally=<camera>&token=…): a phone or tablet mounted on a
 // camera, full screen red when that camera is on air and green when it's
@@ -96,7 +97,7 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
   // In the app the camera operator also wants what is live and next.
   const view = inApp ? "operator" : tallyView(TALLY_OPTS.view, param);
   const src = findSource(snap, chosen);
-  useHomeScreenApp(view === "board" ? "Tally board" : `Tally ${src?.short || src?.name || ""}`.trim(), !inApp);
+  useHomeScreenApp(view === "board" ? tr("Tally board") : `Tally ${src?.short || src?.name || ""}`.trim(), !inApp);
   const known = !!snap && snap.connected && snap.ready && gateway && fails < FAILS_FOR_NO_TALLY;
   let shown: Shown = known && src ? tallyOf(snap, src.id, TALLY_OPTS.me) : "unknown";
   if (shown === "preview" && !TALLY_OPTS.preview) shown = "off";
@@ -134,11 +135,11 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
   };
 
   const why = !gateway || fails >= FAILS_FOR_NO_TALLY
-    ? "Can't reach ProDeck"
+    ? tr("Can't reach ProDeck")
     : snap && !snap.connected
-      ? "ProDeck can't reach the switcher"
+      ? tr("ProDeck can't reach the switcher")
       : !snap || !snap.ready
-        ? "Reading the switcher"
+        ? tr("Reading the switcher")
         : "";
 
   // On a tally link (no crew sign-in) this device is a camera station, on
@@ -146,21 +147,21 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
   // (Above the board's early return: hooks run in the same order every time.)
   useEffect(() => {
     if (inApp || !src || view === "board") return;
-    setStationName(src.name || src.short || `Camera ${src.id}`);
+    setStationName(src.name || src.short || tr`Camera ${src.id}`);
     autoRejoin();
   }, [inApp, src?.id, src?.name, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (view === "board") return <TallyBoard snap={snap} known={known} why={why} />;
 
-  const name = src?.name || src?.short || (chosen ? `Camera ${chosen}` : "Camera");
+  const name = src?.name || src?.short || (chosen ? tr`Camera ${chosen}` : tr("Camera"));
 
   // No camera chosen, or it isn't on this switcher (renamed, or a new one).
   if ((snap && !src) || picking) {
     const list = tallySources(snap);
     return (
       <div className="tally tally-pick">
-        <h1>Which camera is this?</h1>
-        {chosen && !picking && <p>"{chosen}" isn't on the switcher any more. Choose again.</p>}
+        <h1>{tr("Which camera is this?")}</h1>
+        {chosen && !picking && <p>"{chosen}{tr("\" isn't on the switcher any more. Choose again.")}</p>}
         <div className="tally-pick-list">
           {list.map((i) => (
             <button key={i.id} type="button" className="tally-pick-btn" onClick={() => choose(i.id)}>
@@ -169,22 +170,22 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
             </button>
           ))}
         </div>
-        {list.length === 0 && <p>Waiting for the switcher…</p>}
+        {list.length === 0 && <p>{tr("Waiting for the switcher…")}</p>}
         {picking && (
           <button type="button" className="tally-info-btn" onClick={() => setPicking(false)}>
-            Keep {name}
+            {tr("Keep ")}{name}
           </button>
         )}
         {onExit && (
           <button type="button" className="tally-info-btn" onClick={onExit}>
-            Back to ProDeck
+            {tr("Back to ProDeck")}
           </button>
         )}
       </div>
     );
   }
 
-  const word = shown === "program" ? "LIVE" : shown === "preview" ? "NEXT" : shown === "off" ? "" : "NO TALLY";
+  const word = shown === "program" ? "LIVE" : shown === "preview" ? "NEXT" : shown === "off" ? "" : tr("NO TALLY");
   const ln = liveAndNext(snap, TALLY_OPTS.me);
 
   return (
@@ -196,38 +197,38 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
       }}
       role="status"
       aria-live="assertive"
-      aria-label={`${name}: ${word || "off air"}`}
+      aria-label={`${name}: ${word || tr("off air")}`}
     >
       {word && <div className="tally-word">{word}</div>}
       <div className="tally-name">{name}</div>
-      {shown === "unknown" && <div className="tally-why">{why}. Don't trust this light.</div>}
+      {shown === "unknown" && <div className="tally-why">{why}{tr(". Don't trust this light.")}</div>}
       {/* A camera operator on comms talks from the tally itself. */}
       {/* Out of the way while the tap menu is up (it carries Open mic and Leave). */}
       {commsOn && !info && <TallyComms />}
       {view === "operator" && known && (
         <div className="tally-strip">
           <span className="tally-strip-cell live">
-            <b>LIVE</b> <span>{names(ln.live)}</span>
+            <b>{tr("LIVE")}</b> <span>{names(ln.live)}</span>
           </span>
           <span className="tally-strip-cell next">
-            <b>NEXT</b> <span>{names(ln.next)}</span>
+            <b>{tr("NEXT")}</b> <span>{names(ln.next)}</span>
           </span>
         </div>
       )}
       {info && (
         <div className="tally-info" onClick={(e) => e.stopPropagation()}>
           <span>
-            {src ? `Source ${src.id}` : ""}
-            {snap?.product ? ` on ${snap.product}` : ""}
+            {src ? tr`Source ${src.id}` : ""}
+            {snap?.product ? tr` on ${snap.product}` : ""}
             {typeof TALLY_OPTS.me === "number" ? `, M/E ${TALLY_OPTS.me + 1}` : ""}
           </span>
           <button type="button" className="tally-info-btn" onClick={() => setPicking(true)}>
-            Change camera
+            {tr("Change camera")}
           </button>
           {commsOn && <TallyCommsMenu />}
           {onExit && (
             <button type="button" className="tally-info-btn" onClick={onExit}>
-              Back to ProDeck
+              {tr("Back to ProDeck")}
             </button>
           )}
         </div>
@@ -236,7 +237,7 @@ export function TallyPage({ param, onExit }: { param: string; onExit?: () => voi
   );
 }
 
-const names = (l: AtemInput[]) => (l.length ? l.map((i) => i.name || i.short || `Source ${i.id}`).join(" + ") : "Nothing");
+const names = (l: AtemInput[]) => (l.length ? l.map((i) => i.name || i.short || tr`Source ${i.id}`).join(" + ") : tr("Nothing"));
 
 /**
  * Every camera at once: what's live, what's next, the rest dark. Sources
@@ -261,26 +262,26 @@ function TallyBoard({ snap, known, why }: { snap: AtemSnapshot | null; known: bo
     <div className={`tally-board${known ? "" : " unknown"}`} role="status" aria-live="polite">
       <header className="tally-board-head">
         <span className="tally-board-now live">
-          <b>LIVE</b> <span>{known ? names(ln.live) : "?"}</span>
+          <b>{tr("LIVE")}</b> <span>{known ? names(ln.live) : "?"}</span>
         </span>
         <span className="tally-board-now next">
-          <b>NEXT</b> <span>{known ? names(ln.next) : "?"}</span>
+          <b>{tr("NEXT")}</b> <span>{known ? names(ln.next) : "?"}</span>
         </span>
       </header>
-      {!known && <p className="tally-board-why">{why || "Waiting for the switcher"}. Don't trust these lights.</p>}
+      {!known && <p className="tally-board-why">{why || tr("Waiting for the switcher")}{tr(". Don't trust these lights.")}</p>}
       <div className="tally-board-grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {cards.map((i) => {
           const t = known ? tallyOf(snap, i.id, me) : "unknown";
           const l = cardLabel(i);
           return (
             <div key={i.id} className={`tally-card ${t}`}>
-              <span className="tally-card-word">{t === "program" ? "LIVE" : t === "preview" ? "NEXT" : "\u00a0"}</span>
+              <span className="tally-card-word">{t === "program" ? tr("LIVE") : t === "preview" ? tr("NEXT") : "\u00a0"}</span>
               <strong className="tally-card-short">{l.big}</strong>
               {l.small && <span className="tally-card-name">{l.small}</span>}
             </div>
           );
         })}
-        {cards.length === 0 && <p className="tally-board-why">Waiting for the switcher…</p>}
+        {cards.length === 0 && <p className="tally-board-why">{tr("Waiting for the switcher…")}</p>}
       </div>
     </div>
   );

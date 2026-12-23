@@ -5,6 +5,7 @@
 // tested without a clock.
 
 import type { HazeTime } from "./show";
+import { language, locale, tr, trn } from "../i18n";
 
 export type ScheduleWhat =
   | { kind: "haze" }
@@ -154,45 +155,46 @@ export function fromHazeTimes(times: HazeTime[]): ScheduleItem[] {
   }));
 }
 
-const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-export const DAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+const DAY_PLURALS = [tr("Sundays"), tr("Mondays"), tr("Tuesdays"), tr("Wednesdays"), tr("Thursdays"), tr("Fridays"), tr("Saturdays")];
+export const DAY_SHORT = tr("S M T W T F S").split(" ");
 
 export function clock(hhmm: string): string {
   const m = mins(hhmm);
   const h = Math.floor(m / 60) % 24;
+  if (language() === "es") return `${h}:${String(m % 60).padStart(2, "0")}`;
   return `${((h + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-const ORD = ["first", "second", "third", "fourth", "fifth"];
+const ORD = [tr("first"), tr("second"), tr("third"), tr("fourth"), tr("fifth")];
 function ordinals(n: number[]): string {
-  const w = [...n].sort().map((x) => ORD[x - 1] ?? `${x}th`);
-  return w.length > 1 ? `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}` : w[0];
+  const w = [...n].sort().map((x) => ORD[x - 1] ?? tr`${x}th`);
+  return w.length > 1 ? tr`${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}` : w[0];
 }
 
 /** "Sundays 9:00 AM and 11:00 AM, 75 minutes". */
 export function describeService(w: WeeklyService): string {
-  return `${days(w.days)}, ${clock(w.at)}, ${w.minutes} minutes`;
+  return tr`${days(w.days)}, ${clock(w.at)}, ${w.minutes} minutes`;
 }
 
 function days(d: number[]): string {
   const s = [...d].sort();
-  if (s.length === 7) return "Every day";
-  if (s.join() === "1,2,3,4,5") return "Weekdays";
-  if (s.join() === "0,6") return "Weekends";
-  return s.map((x) => `${DAY_NAMES[x]}s`).join(", ");
+  if (s.length === 7) return tr("Every day");
+  if (s.join() === "1,2,3,4,5") return tr("Weekdays");
+  if (s.join() === "0,6") return tr("Weekends");
+  return s.map((x) => DAY_PLURALS[x]).join(", ");
 }
 
 /** "Sundays, 9:00 AM to 12:30 PM" / "20 minutes before each service, until 15 after it ends". */
 export function describeWhen(item: ScheduleItem): string {
   const w = item.when;
   const stretch = isStretch(item.what);
-  if (w.kind === "weekly") return `${days(w.days)}, ${clock(w.from)}${stretch && w.to ? ` to ${clock(w.to)}` : ""}`;
+  if (w.kind === "weekly") return `${days(w.days)}, ${clock(w.from)}${stretch && w.to ? tr` to ${clock(w.to)}` : ""}`;
   if (w.kind === "service") {
-    const each = w.which?.length ? `the ${ordinals(w.which)} ${w.which.length === 1 ? "service" : "services"} each day` : "each service";
-    const start = w.before > 0 ? `${w.before} minutes before ${each}` : w.before < 0 ? `${-w.before} minutes into ${each}` : `As ${each} starts`;
-    return stretch && w.after !== undefined ? `${start}, until ${w.after} after it ends` : start;
+    const each = w.which?.length ? trn(w.which.length, "the {1} service each day", "the {1} services each day", ordinals(w.which)) : tr("each service");
+    const start = w.before > 0 ? tr`${w.before} minutes before ${each}` : w.before < 0 ? tr`${-w.before} minutes into ${each}` : tr`As ${each} starts`;
+    return stretch && w.after !== undefined ? tr`${start}, until ${w.after} after it ends` : start;
   }
   const [y, m, d] = w.date.split("-").map((n) => parseInt(n, 10));
-  const date = y ? new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : w.date;
-  return `${date}, ${clock(w.from)}${stretch && w.to ? ` to ${clock(w.to)}` : ""}`;
+  const date = y ? new Date(y, m - 1, d).toLocaleDateString(locale(), { weekday: "short", month: "short", day: "numeric" }) : w.date;
+  return `${date}, ${clock(w.from)}${stretch && w.to ? tr` to ${clock(w.to)}` : ""}`;
 }

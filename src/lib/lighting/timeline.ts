@@ -3,6 +3,7 @@
 // same walk the live follow does), and a sequence's cues on a ruler.
 
 import type { Cue, Look } from "./show";
+import { tr } from "../i18n";
 
 export interface PlNode {
   uuid: string;
@@ -43,7 +44,7 @@ export function playlistItems(j: unknown): PlItem[] {
       presUuid: it?.presentation_info?.presentation_uuid ?? "",
       plIndex: n,
       arrangementUuid: it?.presentation_info?.arrangement_uuid ?? "",
-      name: it?.id?.name ?? "Item",
+      name: it?.id?.name ?? tr("Item"),
       type: `${it?.type ?? "presentation"}`.toLowerCase(),
     }))
     .filter((it) => it.itemUuid);

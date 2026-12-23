@@ -1,4 +1,5 @@
 import { WIDGETS } from "../widgets/registry";
+import { tr } from "../lib/i18n";
 
 // Widget lab (demo mode only: ?shots=1&lab=1). Every tile in the shapes a
 // dashboard can give it: wide and short, tall and narrow, a phone in
@@ -6,10 +7,10 @@ import { WIDGETS } from "../widgets/registry";
 // overlaps whatever shape it's given (lab.ts measures it).
 
 export const LAB_SHAPES = [
-  { id: "wide", label: "Wide (12 × 3)", w: 1160, h: 238 },
-  { id: "tall", label: "Tall (3 × 8)", w: 276, h: 644 },
-  { id: "phone", label: "Phone portrait", w: 343, h: 420 },
-  { id: "small", label: "Small (3 × 3)", w: 276, h: 238 },
+  { id: "wide", label: tr("Wide (12 × 3)"), w: 1160, h: 238 },
+  { id: "tall", label: tr("Tall (3 × 8)"), w: 276, h: 644 },
+  { id: "phone", label: tr("Phone portrait"), w: 343, h: 420 },
+  { id: "small", label: tr("Small (3 × 3)"), w: 276, h: 238 },
 ] as const;
 
 export function WidgetLab() {

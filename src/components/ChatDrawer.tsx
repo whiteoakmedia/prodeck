@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useChat } from "../chatStore";
 import { ChatPanel } from "./ChatPanel";
 import { IS_WEB } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 // App-level Messages drawer: docked to the right edge on every page (full-width
 // sheet on phones). The nav's Messages button toggles it; while it's closed, a
@@ -39,12 +40,12 @@ export function ChatDrawer() {
         <aside className="chat-drawer">
           <header className="chat-drawer-head">
             <div className="chat-drawer-title">
-              <h3>Messages</h3>
+              <h3>{tr("Messages")}</h3>
               <span className="muted small chat-drawer-name">
-                Sending as <strong>{chat.name || "…"}</strong>
+                {tr("Sending as ")}<strong>{chat.name || "…"}</strong>
                 {IS_WEB && chat.auth === "in" && (
-                  <button className="btn small ghost" onClick={chat.signOut} title="Sign out">
-                    Sign out
+                  <button className="btn small ghost" onClick={chat.signOut} title={tr("Sign out")}>
+                    {tr("Sign out")}
                   </button>
                 )}
               </span>
@@ -58,15 +59,15 @@ export function ChatDrawer() {
                 className="btn small ghost"
                 title={
                   chat.sound
-                    ? "New messages play a chime. Click to silence it."
-                    : "New messages are silent. Click to hear a chime."
+                    ? tr("New messages play a chime. Click to silence it.")
+                    : tr("New messages are silent. Click to hear a chime.")
                 }
                 onClick={() => chat.setSound(!chat.sound)}
               >
-                {chat.sound ? "🔔 Sound on" : "🔕 Muted"}
+                {chat.sound ? tr("🔔 Sound on") : tr("🔕 Muted")}
               </button>
             )}
-            <button className="btn small ghost chat-drawer-close" aria-label="Close messages" onClick={() => chat.setOpen(false)}>
+            <button className="btn small ghost chat-drawer-close" aria-label={tr("Close messages")} onClick={() => chat.setOpen(false)}>
               ×
             </button>
           </header>

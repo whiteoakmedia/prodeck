@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { usePco, type PlanItem , isDeclined } from "../pcoStore";
+import { tr } from "../lib/i18n";
 
 // Common worship keys (sharps/flats mixed to match how PCO usually names them).
 // Anything unusual — "C (Capo 1)", odd spellings — goes through the free-text box.
@@ -34,7 +35,7 @@ function FreeText({
         }}
       />
       <button className="btn small primary" onClick={() => onApply(v)}>
-        Set
+        {tr("Set")}
       </button>
     </div>
   );
@@ -123,12 +124,12 @@ export function SongKeyLeader({
           className={`kl-chip leader ${item.leaderOverridden ? "ovr" : ""} ${item.leader ? "" : "empty"}`}
           title={
             item.leaderOverridden
-              ? `Leader overridden — Planning Center had ${item.pcoLeader || "none"}`
-              : "Set who's leading"
+              ? tr`Leader overridden — Planning Center had ${item.pcoLeader || "none"}`
+              : tr("Set who's leading")
           }
           onClick={(e) => open("leader", e)}
         >
-          {item.leader || "+ leader"}
+          {item.leader || tr("+ leader")}
           {mic && <span className="sf-mic">{mic}</span>}
           {item.leaderOverridden && <span className="kl-dot" />}
         </button>
@@ -138,12 +139,12 @@ export function SongKeyLeader({
           className={`kl-chip key ${item.keyOverridden ? "ovr" : ""} ${item.key ? "" : "empty"}`}
           title={
             item.keyOverridden
-              ? `Key overridden — Planning Center had ${item.pcoKey || "none"}`
-              : "Set the key"
+              ? tr`Key overridden — Planning Center had ${item.pcoKey || "none"}`
+              : tr("Set the key")
           }
           onClick={(e) => open("key", e)}
         >
-          {item.key || "+ key"}
+          {item.key || tr("+ key")}
           {item.keyOverridden && <span className="kl-dot" />}
         </button>
       )}
@@ -160,7 +161,7 @@ export function SongKeyLeader({
                   setPop(null);
                 }}
               >
-                reset to PCO ({item.pcoKey || "—"})
+                {tr("reset to PCO (")}{item.pcoKey || "—"})
               </button>
             )}
           </div>
@@ -194,7 +195,7 @@ export function SongKeyLeader({
           </div>
           <FreeText
             initial={item.key}
-            placeholder="Custom (e.g. C (Capo 2))"
+            placeholder={tr("Custom (e.g. C (Capo 2))")}
             onApply={(v) => {
               setKeyOverride(item.id, v.trim() || null);
               setPop(null);
@@ -215,7 +216,7 @@ export function SongKeyLeader({
                   setPop(null);
                 }}
               >
-                reset to PCO ({item.pcoLeader || "—"})
+                {tr("reset to PCO (")}{item.pcoLeader || "—"})
               </button>
             )}
           </div>
@@ -234,12 +235,12 @@ export function SongKeyLeader({
               </button>
             ))}
             {roster.length === 0 && (
-              <span className="muted small kl-l-empty">No team scheduled yet</span>
+              <span className="muted small kl-l-empty">{tr("No team scheduled yet")}</span>
             )}
           </div>
           <FreeText
             initial={item.leader}
-            placeholder="Type a name"
+            placeholder={tr("Type a name")}
             onApply={(v) => {
               setLeaderOverride(item.id, v.trim() || null);
               setPop(null);

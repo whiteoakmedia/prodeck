@@ -13,6 +13,7 @@ import { WHO_LABEL, fitPlan, fromPx, glyphOf, hitLight, pipes, planSpan, rgbOf, 
 import { onFloor } from "./PlanView";
 import type { RoomThing } from "../../lib/lighting/show";
 import type { PatchedFixture } from "../../lib/lighting/types";
+import { tr } from "../../lib/i18n";
 
 type RGB = [number, number, number];
 const rgba = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
@@ -125,7 +126,7 @@ export function RunPlan({ watch = false, pad = PAD }: { watch?: boolean; pad?: {
       className="lx-rplan"
       tabIndex={watch ? -1 : 0}
       role="group"
-      aria-label={watch ? "The room, live" : "The room, live. Tap lights to pick them; drag a box round several."}
+      aria-label={watch ? tr("The room, live") : tr("The room, live. Tap lights to pick them; drag a box round several.")}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -145,10 +146,10 @@ export function RunPlan({ watch = false, pad = PAD }: { watch?: boolean; pad?: {
       {hov && hp && !lasso && (
         <div className="lx-rplan-tip" style={{ left: hp.x + 12, top: hp.y - 30 }}>
           <b>{hov.f.name}</b>
-          {hov.level > 0.02 ? `${Math.round(hov.level * 100)}%` : "Off"}
+          {hov.level > 0.02 ? `${Math.round(hov.level * 100)}%` : tr("Off")}
         </div>
       )}
-      {placed.length === 0 && <p className="lx-stage-empty">Lay your lights out on the room plan in Setup to see them here.</p>}
+      {placed.length === 0 && <p className="lx-stage-empty">{tr("Lay your lights out on the room plan in Setup to see them here.")}</p>}
     </div>
   );
 }

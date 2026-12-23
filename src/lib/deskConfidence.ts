@@ -8,6 +8,7 @@
 // while the desk was open. Everything that acts on mutes uses this.
 
 import type { AvantisSnapshot } from "./tauri";
+import { locale } from "./i18n";
 
 export type MuteConfidence = "confirmed" | "remembered" | "unknown";
 
@@ -41,6 +42,6 @@ export function fmtSince(ms: number | null | undefined, now: number): string {
   if (!ms) return "";
   const d = new Date(ms);
   const sameDay = new Date(now).toDateString() === d.toDateString();
-  const hm = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return sameDay ? hm : `${d.toLocaleDateString([], { weekday: "short" })} ${hm}`;
+  const hm = d.toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
+  return sameDay ? hm : `${d.toLocaleDateString(locale(), { weekday: "short" })} ${hm}`;
 }

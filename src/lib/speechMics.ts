@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // Autopilot: the speech mics follow the plan (pure; tested in speech-mics.test.ts).
 //
 // The lapel is for preaching, 8 MC for the moments of transition. When the
@@ -77,7 +79,7 @@ export class SpeechKeeper {
     if (need) {
       this.mics[need].releasedAt = null;
       this.ours[need] = now;
-      out.push({ type: "open", mic: need, reason: need === "lapel" ? "the message started" : "a transition started" });
+      out.push({ type: "open", mic: need, reason: need === "lapel" ? tr("the message started") : tr("a transition started") });
     }
     return out;
   }
@@ -107,11 +109,11 @@ export class SpeechKeeper {
         if (now - quietSince >= CLOSE_AFTER_QUIET_MS) {
           s.releasedAt = null;
           this.ours[m] = now;
-          out.push({ type: "close", mic: m, reason: `quiet for ${Math.round(CLOSE_AFTER_QUIET_MS / 1000)} s after its moment ended` });
+          out.push({ type: "close", mic: m, reason: tr`quiet for ${Math.round(CLOSE_AFTER_QUIET_MS / 1000)} s after its moment ended` });
         }
       } else if (!s.reminded && now - s.releasedAt >= REMIND_AFTER_MS) {
         s.reminded = true;
-        out.push({ type: "remind", mic: m, reason: "the plan moved on and this mic is still open" });
+        out.push({ type: "remind", mic: m, reason: tr("the plan moved on and this mic is still open") });
       }
     }
     return out;

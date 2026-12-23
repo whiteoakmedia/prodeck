@@ -38,6 +38,7 @@ import { CrewSetlist } from "./CrewSetlist";
 import { CrewMySet } from "./CrewMySet";
 import { fileRuleFor } from "../pcoStore";
 import { IconChat, IconChecklist, IconGuide, IconMusic, IconNoSound, IconTap } from "./icons";
+import { tr, trn } from "../lib/i18n";
 
 export function CrewHome({
   onGoChecklist,
@@ -156,7 +157,7 @@ export function CrewHome({
   }, [checked, serviceKey, start]);
   // Human at any distance: "T-24 min to service" on Sunday morning,
   // "2d 7h to service" midweek — a bare T-3606 helps nobody.
-  const cd = start ? fmtCountdown(start) : { big: "No time", caption: "set for service" };
+  const cd = start ? fmtCountdown(start) : { big: tr("No time"), caption: tr("set for service") };
   // When ProPresenter is running a countdown (the pre-service timer on the
   // screens), the phones show THAT — it's the number the room is watching.
   const ppTimer = useLiveTimers().find((t) => t.state === "running");
@@ -278,12 +279,12 @@ export function CrewHome({
     <div className="crew-page">
       <header className="home-head">
         <div>
-          <h1 className="crew-title">Sunday</h1>
+          <h1 className="crew-title">{tr("Sunday", "home")}</h1>
           {/* Who the app thinks you are: the quiet confirmation that sign in
               and role assignment actually took. */}
           {myName && (
             <p className="home-hi">
-              Hi {myName.split(" ")[0]}
+              {tr("Hi ")}{myName.split(" ")[0]}
               {myRole ? ` · ${myRole}` : ""}
             </p>
           )}
@@ -291,9 +292,9 @@ export function CrewHome({
         {/* One quiet line of status where four cards' worth used to be.
             Pro is only shown once heard from: a phone that hasn't had a
             status frame yet must not be told "Pro offline". */}
-        <div className="home-status mono" aria-label="Status">
+        <div className="home-status mono" aria-label={tr("Status")}>
           <span className="crew-dot" style={{ background: boothUp ? "var(--success)" : "var(--danger)" }} />
-          {boothUp ? "Booth" : "Offline"}
+          {boothUp ? tr("Booth") : tr("Offline")}
           {connected && <span className="home-status-sep">Pro</span>}
           {audioRunning && audioDb > -85 && (
             <span className="home-status-sep">{Math.round(audioDb + splCalibration)} dB</span>
@@ -313,10 +314,10 @@ export function CrewHome({
         <div className="crew-count-rule" />
         <div className="crew-count-right">
           <div className="crew-count-when">
-            {start ? `Service starts ${dateClock(start)}` : "No service time set"}
+            {start ? tr`Service starts ${dateClock(start)}` : tr("No service time set")}
           </div>
           <div className="crew-hint muted">
-            {pco.items.length ? `${pco.items.length} items in the plan` : "No plan loaded"}
+            {pco.items.length ? tr`${pco.items.length} items in the plan` : tr("No plan loaded")}
           </div>
         </div>
       </div>
@@ -327,28 +328,28 @@ export function CrewHome({
       <div className="crew-checkin edge">
         {checked ? (
           <span className="crew-checkin-done">
-            <span className="crew-check on green">✓</span> Checked in {clock(checked)}
+            <span className="crew-check on green">✓</span>{tr(" Checked in ")}{clock(checked)}
           </span>
         ) : (
           <>
             <div>
               <div className="crew-buzz-title">
-                {myArrival.scheduled ? "Not checked in" : "Not on this week's plan"}
+                {myArrival.scheduled ? tr("Not checked in") : tr("Not on this week's plan")}
               </div>
               {myArrival.scheduled && expectedTs > 0 && (
                 <div className="mono-data crew-buzz-sub">
-                  expected {dayClock(expectedTs)}
-                  {myArrival.ts == null ? " · service start" : ""}
+                  {tr("expected ")}{dayClock(expectedTs)}
+                  {myArrival.ts == null ? tr(" · service start") : ""}
                 </div>
               )}
               {!myArrival.scheduled && (
                 <div className="mono-data crew-buzz-sub">
-                  filling in? check in anyway
+                  {tr("filling in? check in anyway")}
                 </div>
               )}
             </div>
             <button className="crew-checkin-btn" disabled={busy} onClick={checkIn}>
-              {busy ? "…" : "I'm here"}
+              {busy ? "…" : tr("I'm here")}
             </button>
           </>
         )}
@@ -377,7 +378,7 @@ export function CrewHome({
             )}
             {myFiles.length > 0 && (
               <div className="crew-guide-files">
-                <span className="mono crew-sheet-label">Files</span>
+                <span className="mono crew-sheet-label">{tr("Files")}</span>
                 {myFiles.map((f) => (
                   // Opened in a new tab rather than inlined: a PDF or an image
                   // wants the OS viewer's zoom, and the sheet stays put behind.
@@ -402,7 +403,7 @@ export function CrewHome({
             <button
               className="crew-back"
               onClick={() => setViewing(null)}
-              aria-label="Back to position"
+              aria-label={tr("Back to position")}
             >
               ‹
             </button>
@@ -415,7 +416,7 @@ export function CrewHome({
               target="_blank"
               rel="noreferrer"
             >
-              Open
+              {tr("Open")}
             </a>
           </header>
           <div className="crew-viewer-body">
@@ -429,8 +430,7 @@ export function CrewHome({
               />
             ) : (
               <p className="crew-hint muted crew-viewer-note">
-                This file type can't be shown inside the app. Tap Open to view it; you'll
-                come back with your phone's Back gesture.
+                {tr("This file type can't be shown inside the app. Tap Open to view it; you'll come back with your phone's Back gesture.")}
               </p>
             )}
           </div>
@@ -443,32 +443,32 @@ export function CrewHome({
         <div className="crew-card crew-duty">
           <div className="crew-row-head">
             <span className="mono" style={{ color: "var(--accent-hi)" }}>
-              My next duty
+              {tr("My next duty")}
             </span>
             <span className="mono-data crew-count-of">
               {dutyMins != null && dutyMins >= 0 && dutyMins <= 120
-                ? `in ${dutyMins} min`
+                ? tr`in ${dutyMins} min`
                 : dutyMins != null && dutyMins < 0 && dutyMins >= -120
-                  ? `${Math.abs(dutyMins)} min over`
-                  : `${dutyPool.length} to go`}
+                  ? tr`${Math.abs(dutyMins)} min over`
+                  : tr`${dutyPool.length} to go`}
             </span>
           </div>
           <div className="crew-duty-title home-duty-title">{duty.item.text}</div>
           <div className="crew-buzz-sub">
             {duty.list.name}
-            {dutyDue ? ` · due ${dayClock(dutyDue)}` : ""}
-            {dutyPool.length > 1 ? ` · then ${dutyPool.length - 1} more` : " · last one"}
+            {dutyDue ? tr` · due ${dayClock(dutyDue)}` : ""}
+            {dutyPool.length > 1 ? tr` · then ${dutyPool.length - 1} more` : tr(" · last one")}
           </div>
           <div className="field-row" style={{ marginTop: 12, marginBottom: 0 }}>
             <button
               className="crew-checkin-btn"
               onClick={() => cl.toggleItem(duty.list.id, duty.item.id)}
             >
-              ✓ Done
+              {tr("✓ Done")}
             </button>
             {onGoChecklist && (
               <button className="btn ghost" onClick={onGoChecklist}>
-                All steps
+                {tr("All steps")}
               </button>
             )}
           </div>
@@ -479,14 +479,14 @@ export function CrewHome({
           to the full thing. These were five separate cards. */}
       <div className="home-tiles">
         {songCount > 0 && !isBand && (
-          <HomeTile icon={<IconMusic />} title="Setlist" value={`${songCount} song${songCount === 1 ? "" : "s"}`} onClick={() => setSetlistOpen(true)} />
+          <HomeTile icon={<IconMusic />} title="Setlist" value={trn(songCount, "{0} song", "{0} songs")} onClick={() => setSetlistOpen(true)} />
         )}
         {totals.total > 0 && (
           <HomeTile
             icon={<IconChecklist />}
-            title="Checklist"
+            title={tr("Checklist")}
             value={`${totals.done}/${totals.total}`}
-            warn={overdue > 0 ? `${overdue} overdue` : undefined}
+            warn={overdue > 0 ? tr`${overdue} overdue` : undefined}
             progress={pct}
             onClick={onGoChecklist}
           />
@@ -494,16 +494,16 @@ export function CrewHome({
         <HomeTile
           icon={<IconChat />}
           title="Chat"
-          value={chat.unread ? `${chat.unread} unread` : "All read"}
+          value={chat.unread ? tr`${chat.unread} unread` : tr("All read")}
           accent={chat.unread > 0}
           onClick={onGoChat}
         />
-        {onGoWalk && <HomeTile icon={<IconNoSound />} title="No sound?" value="Find the fault" onClick={onGoWalk} />}
+        {onGoWalk && <HomeTile icon={<IconNoSound />} title={tr("No sound?")} value={tr("Find the fault")} onClick={onGoWalk} />}
         {(guideText || myFiles.length > 0) && (
-          <HomeTile icon={<IconGuide />} title="My role" value={myArrival.position || "Guide"} onClick={() => setGuideOpen(true)} />
+          <HomeTile icon={<IconGuide />} title={tr("My role")} value={myArrival.position || tr("Guide")} onClick={() => setGuideOpen(true)} />
         )}
         {isAdmin && (
-          <HomeTile icon={<IconTap />} title="TapLink" value={tap ? (tap.state ?? "default") : "Not reachable"} dot={tap ? "var(--success)" : "var(--dim)"} />
+          <HomeTile icon={<IconTap />} title="TapLink" value={tap ? (tap.state ?? "default") : tr("Not reachable")} dot={tap ? "var(--success)" : "var(--dim)"} />
         )}
       </div>
     </div>

@@ -20,6 +20,7 @@ import {
   pageFor,
   summarize,
 } from "./lib/chop";
+import { tr } from "./lib/i18n";
 
 const TALLY_KEY = "prodeck.chopTallies";
 const CURSOR_KEY = "prodeck.chopCursor";
@@ -147,7 +148,7 @@ export function ChopRunner() {
           connected: false,
           error:
             status === 401 || status === 404
-              ? "The relay doesn't recognise this inbox any more. Set up webhooks again in Settings, Church Online."
+              ? tr("The relay doesn't recognise this inbox any more. Set up webhooks again in Settings, Church Online.")
               : e instanceof Error
                 ? e.message
                 : String(e),

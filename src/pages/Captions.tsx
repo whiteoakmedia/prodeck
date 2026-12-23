@@ -14,8 +14,10 @@ import {
   transcriptionStatus,
   type TranscriptionConfig,
 } from "../lib/tauri";
+import { locale, tr } from "../lib/i18n";
 
 export function Captions() {
+  const statusText: Record<string, string> = { idle: tr("idle"), loading: tr("loading"), listening: tr("listening"), stopped: tr("stopped") };
   const { captions, captionStatus, audioLevel, audioRunning, clearCaptions } =
     useProDeck();
   const [inputs, setInputs] = useState<string[]>([]);
@@ -60,9 +62,9 @@ export function Captions() {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>Auto-Follow</h1>
+        <h1>{tr("Auto-Follow")}</h1>
         <span className={`chip ${audioRunning ? "online" : ""}`}>
-          {captionStatus}
+          {statusText[captionStatus] ?? captionStatus}
         </span>
       </header>
 
@@ -70,10 +72,7 @@ export function Captions() {
 
       {cfg && !cfg.configured && (
         <div className="banner warn">
-          Live captions aren't set up on this Mac yet — that's a one-time admin
-          job (a speech-to-text engine under Settings → Audio &amp; Captions).
-          You can still test the on-screen caption bar with the manual input
-          below.
+          {tr("Live captions aren't set up on this Mac yet — that's a one-time admin job (a speech-to-text engine under Settings → Audio & Captions). You can still test the on-screen caption bar with the manual input below.")}
         </div>
       )}
 
@@ -84,7 +83,7 @@ export function Captions() {
             value={device}
             onChange={(e) => setDevice(e.target.value)}
           >
-            {inputs.length === 0 && <option value="">Default input</option>}
+            {inputs.length === 0 && <option value="">{tr("Default input")}</option>}
             {inputs.map((i) => (
               <option key={i} value={i}>
                 {i}
@@ -93,11 +92,11 @@ export function Captions() {
           </select>
           {audioRunning ? (
             <button className="btn danger" onClick={stop}>
-              Stop
+              {tr("Stop")}
             </button>
           ) : (
             <button className="btn primary" onClick={start}>
-              <Icon name="mic" size={15} /> Start Listening
+              <Icon name="mic" size={15} />{tr(" Start Listening")}
             </button>
           )}
         </div>
@@ -113,7 +112,7 @@ export function Captions() {
 
       <section className="card lower-third-preview">
         <div className="card-head">
-          <h3>Lower-Third Preview</h3>
+          <h3>{tr("Lower-Third Preview")}</h3>
         </div>
         <div className="lt-stage">
           {last ? <div className="lt-text">{last.text}</div> : null}
@@ -122,19 +121,19 @@ export function Captions() {
 
       <section className="card">
         <div className="card-head">
-          <h3>Transcript</h3>
+          <h3>{tr("Transcript")}</h3>
           <button className="btn ghost small" onClick={clearCaptions}>
-            Clear
+            {tr("Clear", "text")}
           </button>
         </div>
         <div className="caption-feed" ref={feedRef}>
           {captions.length === 0 ? (
-            <p className="muted">No captions yet.</p>
+            <p className="muted">{tr("No captions yet.")}</p>
           ) : (
             captions.map((c, i) => (
               <p key={`${c.ts}-${i}`} className="caption-line">
                 <span className="caption-time">
-                  {new Date(c.ts).toLocaleTimeString([], {
+                  {new Date(c.ts).toLocaleTimeString(locale(), {
                     hour: "2-digit",
                     minute: "2-digit",
                     second: "2-digit",
@@ -149,7 +148,7 @@ export function Captions() {
           <input
             className="input"
             value={manual}
-            placeholder="Type a caption to push to the lower-third…"
+            placeholder={tr("Type a caption to push to the lower-third…")}
             onChange={(e) => setManual(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && manual.trim()) {
@@ -167,7 +166,7 @@ export function Captions() {
               }
             }}
           >
-            Push
+            {tr("Push")}
           </button>
         </div>
       </section>
@@ -186,37 +185,34 @@ function AutoFollowCard() {
     return () => clearInterval(t);
   }, [lf.armed]);
   const due = v.dueAt != null && v.slideStartedAt != null ? { left: Math.max(0, v.dueAt - now), frac: Math.min(1, (now - v.slideStartedAt) / Math.max(1, v.dueAt - v.slideStartedAt)) } : null;
-  const via = { heard: "heard it", predicted: "the song's pace", clock: "on the clock", cue: "the guide called it", beat: "on the beat", model: "the model read the lyric", pro: "moved in ProPresenter" } as const;
-  const hearing = { words: "hearing words", music: "music only", quiet: "quiet", idle: "idle" } as const;
+  const via = { heard: tr("heard it"), predicted: tr("the song's pace"), clock: tr("on the clock"), cue: tr("the guide called it"), beat: tr("on the beat"), model: tr("the model read the lyric"), pro: tr("moved in ProPresenter") } as const;
+  const hearing = { words: tr("hearing words"), music: tr("music only"), quiet: tr("quiet"), idle: tr("idle") } as const;
   return (
     <section className="card">
       <div className="card-head">
-        <h3>Auto‑Follow ProPresenter</h3>
+        <h3>{tr("Auto‑Follow ProPresenter")}</h3>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           {lf.armed && <span className={`chip ${v.hearing === "words" ? "online" : ""}`}>{hearing[v.hearing]}</span>}
           <span
             className={`chip ${lf.modelReady ? "online" : ""}`}
             title={
               lf.modelReady
-                ? "When two slides are equally likely, Follow asks Claude (Haiku) to read the lyric — a few times a song, on its own monthly budget."
-                : "No Anthropic key (Settings → Troubleshooter): Follow decides by ear alone."
+                ? tr("When two slides are equally likely, Follow asks Claude (Haiku) to read the lyric — a few times a song, on its own monthly budget.")
+                : tr("No Anthropic key (Settings → Troubleshooter): Follow decides by ear alone.")
             }
           >
-            {lf.modelReady ? "model on standby" : "by ear only"}
+            {lf.modelReady ? tr("model on standby") : tr("by ear only")}
           </span>
-          <span className={`chip ${lf.armed ? "online" : ""}`}>{lf.armed ? (lf.building ? "reading playlist…" : "following") : "off"}</span>
+          <span className={`chip ${lf.armed ? "online" : ""}`}>{lf.armed ? (lf.building ? tr("reading playlist…") : tr("following")) : tr("off")}</span>
         </div>
       </div>
       {/* What it does, how to start, how to take it back. */}
       <p className="muted small">
-        Follow listens to the board mix, finds the song in the playlist, and changes the slide as each slide's last line
-        finishes — a beat early rather than late. It learns how long every slide lasts from rehearsal and Sunday, and uses
-        each song's BPM from Planning Center. Choose the playlist and press <strong>Start auto‑follow</strong>. Clicking a
-        slide in ProPresenter always wins; Follow picks up from there.
+        {tr("Follow listens to the board mix, finds the song in the playlist, and changes the slide as each slide's last line finishes — a beat early rather than late. It learns how long every slide lasts from rehearsal and Sunday, and uses each song's BPM from Planning Center. Choose the playlist and press ")}<strong>{tr("Start auto‑follow")}</strong>{tr(". Clicking a slide in ProPresenter always wins; Follow picks up from there.")}
       </p>
       <div className="controls-row">
         <select className="input" value={lf.playlistId ?? ""} onChange={(e) => lf.setPlaylist(e.target.value || null)} disabled={lf.armed}>
-          <option value="">Follow which playlist…</option>
+          <option value="">{tr("Follow which playlist…")}</option>
           {lf.playlists.map((p) => (
             <option key={p.uuid} value={p.uuid}>
               {p.name}
@@ -225,19 +221,18 @@ function AutoFollowCard() {
         </select>
         {lf.armed ? (
           <button className="btn danger" onClick={lf.disarm}>
-            Stop follow
+            {tr("Stop follow")}
           </button>
         ) : (
           <button className="btn primary" onClick={lf.arm} disabled={!lf.playlistId}>
-            Start auto‑follow
+            {tr("Start auto‑follow")}
           </button>
         )}
       </div>
       <label className="field check af-practice">
         <input type="checkbox" checked={lf.practice} onChange={(e) => lf.setPractice(e.target.checked)} />
         <span>
-          <strong>Practice</strong> — listen and score, never move ProPresenter. Click slides as usual; Follow shows where it
-          would have moved and how early or late. Your clicks also teach it each slide's length.
+          <strong>{tr("Practice")}</strong>{tr(" — listen and score, never move ProPresenter. Click slides as usual; Follow shows where it would have moved and how early or late. Your clicks also teach it each slide's length.")}
         </span>
       </label>
       {lf.armed && lf.practice && <PracticeScoreLine score={lf.score} />}
@@ -249,35 +244,35 @@ function AutoFollowCard() {
       {lf.armed && (
         <div className="af-status">
           <div className="af-now">
-            <span className="af-label">{lf.practice ? "WOULD BE ON" : "NOW"}</span>
-            <span className="af-song">{v.song || "waiting for a song…"}</span>
+            <span className="af-label">{lf.practice ? tr("WOULD BE ON") : tr("NOW")}</span>
+            <span className="af-song">{v.song || tr("waiting for a song…")}</span>
             {v.slide != null && (
               <span className="af-slide">
-                {v.section ? `${v.section} · ` : ""}slide {v.slide + 1}
+                {v.section ? `${v.section} · ` : ""}{tr("slide ")}{v.slide + 1}
               </span>
             )}
             {v.bpm ? <span className="af-conf">{Math.round(v.bpm)} BPM</span> : null}
           </div>
-          <div className="af-bar" title={due ? "How far through this slide, by the learned clock" : "No learned length for this slide yet"}>
+          <div className="af-bar" title={due ? tr("How far through this slide, by the learned clock") : tr("No learned length for this slide yet")}>
             <div className="af-fill" style={{ width: `${Math.round((due?.frac ?? 0) * 100)}%` }} />
           </div>
           <div className="af-next muted small">
-            {due ? (due.left > 0 ? `next slide in ${(due.left / 1000).toFixed(1)} s` : "next slide due now") : v.song ? "next slide when its last line is heard" : ""}
-            {v.lastVia ? ` · last move: ${via[v.lastVia]}${v.lastReason && v.lastVia !== "pro" ? ` (${v.lastReason})` : ""}` : ""}
+            {due ? (due.left > 0 ? tr`next slide in ${(due.left / 1000).toFixed(1)} s` : tr("next slide due now")) : v.song ? tr("next slide when its last line is heard") : ""}
+            {v.lastVia ? tr` · last move: ${via[v.lastVia]}${v.lastReason && v.lastVia !== "pro" ? ` (${v.lastReason})` : ""}` : ""}
           </div>
           <div className="af-rig muted small">
-            {v.clickBpm ? `${v.clockSource === "midi" ? "MIDI clock" : "Click"} ${Math.round(v.clickBpm)} BPM` : "No click"}
+            {v.clickBpm ? `${v.clockSource === "midi" ? tr("MIDI clock") : "Click"} ${Math.round(v.clickBpm)} BPM` : tr("No click")}
             {" · "}
-            {v.lastCue ? `Guide: “${v.lastCue}”` : "No guide cue yet"}
-            {v.cueTarget ? ` → ${v.cueTarget.section || `slide ${v.cueTarget.slide + 1}`} in ${Math.max(0, (v.cueTarget.at - now) / 1000).toFixed(1)} s` : ""}
+            {v.lastCue ? tr`Guide: “${v.lastCue}”` : tr("No guide cue yet")}
+            {v.cueTarget ? tr` → ${v.cueTarget.section || tr`slide ${v.cueTarget.slide + 1}`} in ${Math.max(0, (v.cueTarget.at - now) / 1000).toFixed(1)} s` : ""}
           </div>
-          <div className="af-heard">{v.heard || "listening…"}</div>
+          <div className="af-heard">{v.heard || tr("listening…")}</div>
           <div className="controls-row">
             <button className="btn" onClick={() => lf.nudge(-1)} disabled={v.slide == null}>
-              ◀ Back one
+              {tr("◀ Back one")}
             </button>
             <button className="btn" onClick={() => lf.nudge(1)} disabled={v.slide == null}>
-              Forward one ▶
+              {tr("Forward one ▶")}
             </button>
           </div>
           {lf.songs.length > 0 && (
@@ -286,14 +281,14 @@ function AutoFollowCard() {
                 <li key={s.name}>
                   <span className="af-song-name">{s.name}</span>
                   <span className="muted small">
-                    {s.slides} lyric slides · {s.bpm ? `${Math.round(s.bpm)} BPM` : "no BPM in Planning Center"}
-                    {s.learned ? ` · timing learned for ${s.learned}` : " · no timing yet"}
+                    {s.slides}{tr(" lyric slides · ")}{s.bpm ? `${Math.round(s.bpm)} BPM` : tr("no BPM in Planning Center")}
+                    {s.learned ? tr` · timing learned for ${s.learned}` : tr(" · no timing yet")}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-          {!lf.ready && !lf.building && <div className="muted small">No songs found in that playlist.</div>}
+          {!lf.ready && !lf.building && <div className="muted small">{tr("No songs found in that playlist.")}</div>}
         </div>
       )}
     </section>
@@ -302,7 +297,7 @@ function AutoFollowCard() {
 
 function PracticeScoreLine({ score }: { score: import("../lyricFollow").PracticeScore }) {
   const d = score.deltas;
-  if (!d.length && !score.wrong && !score.missed) return <p className="muted small af-score">Practice: no slide changes scored yet.</p>;
+  if (!d.length && !score.wrong && !score.missed) return <p className="muted small af-score">{tr("Practice: no slide changes scored yet.")}</p>;
   const sorted = [...d].sort((a, b) => a - b);
   const med = sorted.length ? sorted[sorted.length >> 1] : 0;
   const within = d.filter((x) => x >= -1500 && x <= 1000).length;
@@ -310,10 +305,10 @@ function PracticeScoreLine({ score }: { score: import("../lyricFollow").Practice
   const fmt = (ms: number) => `${ms < 0 ? "" : "+"}${(ms / 1000).toFixed(1)} s`;
   return (
     <p className="af-score small">
-      <strong>Practice:</strong> {d.length} changes scored · {within} on time (within 1.5 s early / 1 s late) · {late} late
-      {sorted.length ? ` · typical ${fmt(med)} · range ${fmt(sorted[0])} to ${fmt(sorted[sorted.length - 1])}` : ""}
-      {score.wrong ? ` · ${score.wrong} wrong` : ""}
-      {score.missed ? ` · ${score.missed} missed` : ""}
+      <strong>{tr("Practice:")}</strong> {d.length}{tr(" changes scored · ")}{within}{tr(" on time (within 1.5 s early / 1 s late) · ")}{late}{tr(" late")}
+      {sorted.length ? tr` · typical ${fmt(med)} · range ${fmt(sorted[0])} to ${fmt(sorted[sorted.length - 1])}` : ""}
+      {score.wrong ? tr` · ${score.wrong} wrong` : ""}
+      {score.missed ? tr` · ${score.missed} missed` : ""}
     </p>
   );
 }

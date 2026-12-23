@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // The sound consoles ProDeck can mirror, in one place: the setup step, the
 // Settings card, and the dashboard tile all read from here so a desk can't be
 // described one way in one screen and another way in the next.
@@ -34,7 +36,7 @@ export const CONSOLES: ConsoleInfo[] = [
     name: "Avantis",
     option: "Allen & Heath Avantis",
     label: "Avantis",
-    hint: "Allen & Heath · base MIDI channel 1 to 12 · Utility → Control → MIDI",
+    hint: tr("Allen & Heath · base MIDI channel 1 to 12 · Utility → Control → MIDI"),
     port: 51325,
     midi: true,
     maxBase: 12,
@@ -43,9 +45,9 @@ export const CONSOLES: ConsoleInfo[] = [
   {
     id: "dlive",
     name: "dLive",
-    option: "Allen & Heath dLive (MixRack or Surface)",
+    option: tr("Allen & Heath dLive (MixRack or Surface)"),
     label: "dLive",
-    hint: "Allen & Heath · MixRack port 51325, Surface 51328 · base MIDI channel 1 to 12",
+    hint: tr("Allen & Heath · MixRack port 51325, Surface 51328 · base MIDI channel 1 to 12"),
     port: 51325,
     midi: true,
     maxBase: 12,
@@ -56,7 +58,7 @@ export const CONSOLES: ConsoleInfo[] = [
     name: "SQ-5 / SQ-6 / SQ-7",
     option: "Allen & Heath SQ-5 / SQ-6 / SQ-7",
     label: "SQ",
-    hint: "Allen & Heath · MIDI channel 1 to 16 · Utility → General → MIDI · no channel names",
+    hint: tr("Allen & Heath · MIDI channel 1 to 16 · Utility → General → MIDI · no channel names"),
     port: 51325,
     midi: true,
     maxBase: 16,
@@ -69,7 +71,7 @@ export const CONSOLES: ConsoleInfo[] = [
     name: "Qu-5 / Qu-6 / Qu-7",
     option: "Allen & Heath Qu-5 / Qu-6 / Qu-7",
     label: "Qu",
-    hint: "Allen & Heath · MIDI channel 1 to 16 · Utility → General → MIDI · no channel names",
+    hint: tr("Allen & Heath · MIDI channel 1 to 16 · Utility → General → MIDI · no channel names"),
     port: 51325,
     midi: true,
     maxBase: 16,
@@ -80,7 +82,7 @@ export const CONSOLES: ConsoleInfo[] = [
     name: "X32 / M32",
     option: "Behringer X32 / Midas M32",
     label: "X32 / M32",
-    hint: "Behringer X32 or Midas M32 · nothing to set on the desk",
+    hint: tr("Behringer X32 or Midas M32 · nothing to set on the desk"),
     port: 10023,
     midi: false,
     maxBase: 1,
@@ -91,7 +93,7 @@ export const CONSOLES: ConsoleInfo[] = [
     name: "WING",
     option: "Behringer WING / WING Compact / WING Rack",
     label: "WING",
-    hint: "Behringer WING, Compact or Rack · nothing to set on the desk",
+    hint: tr("Behringer WING, Compact or Rack · nothing to set on the desk"),
     port: 2223,
     midi: false,
     maxBase: 1,
@@ -100,9 +102,9 @@ export const CONSOLES: ConsoleInfo[] = [
   {
     id: "yamaha",
     name: "Yamaha",
-    option: "Yamaha CL, QL or TF",
+    option: tr("Yamaha CL, QL or TF"),
     label: "Yamaha",
-    hint: "CL, QL or TF series · nothing to set on the desk · view only for now",
+    hint: tr("CL, QL or TF series · nothing to set on the desk · view only for now"),
     port: 49280,
     midi: false,
     maxBase: 1,
@@ -140,13 +142,13 @@ export function isNrpnConsole(model: string | null | undefined): boolean {
  */
 export function deskHealthText(model: string | null | undefined, state: string, error?: string | null): string {
   const label = consoleLabel(model);
-  if (state === "ok") return "Connected and mirroring.";
-  if (state === "idle") return "Mirror is off (Settings → Connections → Sound Console).";
-  let text = `Can't reach the ${label}. Check it's powered on and its Network port is plugged into the switch; the address lives in Settings → Connections → Sound Console.`;
+  if (state === "ok") return tr("Connected and mirroring.");
+  if (state === "idle") return tr("Mirror is off (Settings → Connections → Sound Console).");
+  let text = tr`Can't reach the ${label}. Check it's powered on and its Network port is plugged into the switch; the address lives in Settings → Connections → Sound Console.`;
   if (consoleNeedsMidi(model)) {
-    text += " If Companion or Allen & Heath MIDI Control is also connected to the desk, close it and try again: some Allen & Heath desks take only one MIDI connection.";
+    text += tr(" If Companion or Allen & Heath MIDI Control is also connected to the desk, close it and try again: some Allen & Heath desks take only one MIDI connection.");
   }
-  if (error) text += ` Last attempt: ${error}.`;
+  if (error) text += tr` Last attempt: ${error}.`;
   return text;
 }
 
@@ -185,10 +187,10 @@ export type SetupChoice = ConsoleId | "other" | "";
 /** The "my desk isn't listed" tile. */
 export const OTHER_CONSOLE = {
   id: "other" as const,
-  name: "Something else",
-  hint: "DiGiCo, PreSonus, Soundcraft, Midas Pro, an analog desk…",
+  name: tr("Something else"),
+  hint: tr("DiGiCo, PreSonus, Soundcraft, Midas Pro, an analog desk…"),
   explain:
-    "ProDeck can't mirror that desk yet. Everything else in ProDeck works without it: slides, Planning Center, crew phones, pages, the stream and the rest. Carry on, and if that changes you can add a console later in Settings.",
+    tr("ProDeck can't mirror that desk yet. Everything else in ProDeck works without it: slides, Planning Center, crew phones, pages, the stream and the rest. Carry on, and if that changes you can add a console later in Settings."),
 };
 
 /**

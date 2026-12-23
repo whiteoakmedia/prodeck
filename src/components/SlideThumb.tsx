@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ppThumbnail, ppPlaylistThumbnail } from "../lib/tauri";
+import { tr } from "../lib/i18n";
 
 interface Props {
   uuid: string | null;
@@ -142,7 +143,7 @@ export function SlideThumb({
         <img src={src} alt={label ?? "slide"} />
       ) : (
         <div className="thumb-placeholder">
-          {failed ? "No preview" : label ? label : "—"}
+          {failed ? tr("No preview") : label ? label : "—"}
         </div>
       )}
     </div>

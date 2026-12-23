@@ -5,6 +5,7 @@
 // chip while it plays.
 
 import { IS_WEB, getWebToken } from "./tauri";
+import { tr } from "./i18n";
 
 export type ListenState = "idle" | "loading" | "playing";
 
@@ -39,7 +40,7 @@ function ensureEl(): HTMLAudioElement {
     el.preload = "none";
     const bounce = () => {
       if (kioskRetry) scheduleRetry();
-      else if (state !== "idle") set("idle", "Stream ended. Tap Listen to reconnect");
+      else if (state !== "idle") set("idle", tr("Stream ended. Tap Listen to reconnect"));
     };
     el.addEventListener("error", bounce);
     el.addEventListener("stalled", bounce);
@@ -59,7 +60,7 @@ function scheduleRetry() {
 
 export function startListen(kiosk = false) {
   if (!IS_WEB) {
-    set("idle", "Open ProDeck in a browser on a phone or tablet (on the church network) to listen.");
+    set("idle", tr("Open ProDeck in a browser on a phone or tablet (on the church network) to listen."));
     return;
   }
   kioskRetry = kiosk;
@@ -74,7 +75,7 @@ export function startListen(kiosk = false) {
         set(
           "idle",
           kiosk
-            ? "Autoplay blocked — launch Chrome with --autoplay-policy=no-user-gesture-required (see OFFICE_KIOSK.md)."
+            ? tr("Autoplay blocked — launch Chrome with --autoplay-policy=no-user-gesture-required (see OFFICE_KIOSK.md).")
             : String(e?.message ?? e),
         );
         return;

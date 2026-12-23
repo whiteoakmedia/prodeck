@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // The green-room poster while joining is closed: a volunteer asks to join with
 // a name and PIN, and waits for the booth to approve them (identity.rs
 // ticket). Pure pieces live here so they can be tested.
@@ -8,8 +10,8 @@ export const JOIN_TICKET_KEY = "prodeck.joinTicket";
 
 /** What's wrong with the form, or "" when it can be sent. */
 export function joinFormProblem(name: string, pin: string): string {
-  if (name.trim().replace(/\s+/g, " ").length < 2) return "Type your name.";
-  if (!/^\d{4}$/.test(pin)) return "Choose a 4 digit PIN. You'll use it to sign in.";
+  if (name.trim().replace(/\s+/g, " ").length < 2) return tr("Type your name.");
+  if (!/^\d{4}$/.test(pin)) return tr("Choose a 4 digit PIN. You'll use it to sign in.");
   return "";
 }
 

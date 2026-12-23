@@ -14,6 +14,7 @@ import { confirmedMutes, wavesState, fmtSince } from "./lib/deskConfidence";
 import { avantisState, obsState, on, openlpState, type ObsSnapshot, type OpenLpSnapshot } from "./lib/tauri";
 import { obsHealth } from "./lib/obsHealth";
 import { describeAlert, hasSignal, micAlerts, micPhase, type WatchedMic } from "./lib/micCheck";
+import { tr } from "./lib/i18n";
 
 // ---------------------------------------------------------------------------
 // System health + smart alerts. One place that watches every subsystem the
@@ -248,7 +249,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
       on<{ state: string; error: string }>("tap:error", (p) => {
         tapFail.current = {
           ts: Date.now(),
-          message: `TapLink push failed (${p.state}) — NFC discs may point at the wrong page: ${p.error}`,
+          message: tr`TapLink push failed (${p.state}) — NFC discs may point at the wrong page: ${p.error}`,
         };
       }),
       on("tap:pushed", () => {
@@ -281,18 +282,18 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           // The only NDI source in this room is ProPresenter's stage output.
           active.set(`ndi:${name}`, {
             severity: "crit",
-            message: `Stage feed lost: ${name} — check ProPresenter's NDI output and the network.`,
+            message: tr`Stage feed lost: ${name} — check ProPresenter's NDI output and the network.`,
           });
       }
 
       // Audio: silence + sustained over-SPL.
       let audioState: HealthState = "idle";
-      let audioDetail = "off";
+      let audioDetail = tr("off");
       if (!p.audioRunning && p.audioError) {
         // The meter tried and the audio system refused or never answered.
         // "off" looked like a choice; this is a fault someone can act on.
         audioState = "warn";
-        audioDetail = "not answering — retrying";
+        audioDetail = tr("not answering — retrying");
       }
       if (p.audioRunning) {
         const level = p.audioLevel;
@@ -302,7 +303,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
         // disconnected/silent input has no peaks.
         const peakDbfs = p.audioPeak > 0 ? 20 * Math.log10(p.audioPeak) : -120;
         audioState = "ok";
-        audioDetail = "signal";
+        audioDetail = tr("signal");
         if (cfg.enabled && cfg.audioSilence) {
           if (peakDbfs < cfg.silenceDb) {
             since.current.silence ??= now;
@@ -315,15 +316,15 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
                 active.set("audio:silence", {
                   severity: "crit",
                   message:
-                    "Audio signal lost — sound was coming in and stopped. Audio arrives over Dante: check the Dante route to this Mac (Dante Controller) and the network switch, then Settings → Audio. The Routing page shows the full chain.",
+                    tr("Audio signal lost — sound was coming in and stopped. Audio arrives over Dante: check the Dante route to this Mac (Dante Controller) and the network switch, then Settings → Audio. The Routing page shows the full chain."),
                 });
                 audioState = "bad";
-                audioDetail = "lost";
+                audioDetail = tr("lost");
               } else {
                 // Nothing playing for a while (or ever): quiet chip on the
                 // health strip, no banner.
                 audioState = "idle";
-                audioDetail = "quiet";
+                audioDetail = tr("quiet");
               }
             }
           } else {
@@ -338,11 +339,11 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
             if (now - (since.current.over ?? now) >= cfg.overSecs * 1000) {
               active.set("audio:over", {
                 severity: "warn",
-                message: `Audio sustained over ${cfg.overSplValue} dB SPL`,
+                message: tr`Audio sustained over ${cfg.overSplValue} dB SPL`,
               });
               if (audioState === "ok") {
                 audioState = "warn";
-                audioDetail = "hot";
+                audioDetail = tr("hot");
               }
             }
           } else since.current.over = null;
@@ -359,7 +360,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
         active.set("pp:disc", {
           severity: "crit",
           message:
-            "ProPresenter disconnected — make sure it's open on the presentation Mac. ProDeck reconnects on its own; if this stays red, open the ProPresenter page.",
+            tr("ProPresenter disconnected — make sure it's open on the presentation Mac. ProDeck reconnects on its own; if this stays red, open the ProPresenter page."),
         });
 
       // OBS: one reading feeds both the alert and the light.
@@ -397,7 +398,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           const when = fmtSince(avantisScene.current.at, now);
           active.set("desk:waves-off", {
             severity: "warn",
-            message: `Waves is OFF on the desk (scene ${offS}${when ? ` recalled ${when}` : ""}) — vocals and the stream are running without Waves processing. Recall scene ${onS} to bring it back.`,
+            message: tr`Waves is OFF on the desk (scene ${offS}${when ? tr` recalled ${when}` : ""}) — vocals and the stream are running without Waves processing. Recall scene ${onS} to bring it back.`,
           });
         }
       }
@@ -414,7 +415,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           if (deskId && avantisMutes.current[deskId] === true) {
             active.set(`mic:${mic}`, {
               severity: "warn",
-              message: `Mic ${mic} (${m.name} — ${m.position}) is muted on the desk.`,
+              message: tr`Mic ${mic} (${m.name} — ${m.position}) is muted on the desk.`,
             });
           }
         }
@@ -466,8 +467,8 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
         }));
 
         for (const a of micAlerts(watched, phase, now)) {
-          const tail = phase === "precheck" ? " — service starts in under two minutes" : "";
-          const caveat = deskKnowsMutes ? "" : " (desk not connected — can't tell if it's muted)";
+          const tail = phase === "precheck" ? tr(" — service starts in under two minutes") : "";
+          const caveat = deskKnowsMutes ? "" : tr(" (desk not connected — can't tell if it's muted)");
           active.set(`mic-silent:${a.mic}`, {
             severity: phase === "worship" ? "crit" : "warn",
             message: describeAlert(a) + tail + caveat,
@@ -492,8 +493,8 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
               severity: when === "live" ? "crit" : "warn",
               message:
                 when === "live"
-                  ? `"${item.title}" is LIVE — ${item.leader} (leader, Mic ${mic}) is muted!`
-                  : `Next song "${item.title}": ${item.leader} leads on Mic ${mic} — currently muted.`,
+                  ? tr`"${item.title}" is LIVE — ${item.leader} (leader, Mic ${mic}) is muted!`
+                  : tr`Next song "${item.title}": ${item.leader} leads on Mic ${mic} — currently muted.`,
             });
           }
         };
@@ -512,7 +513,7 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           const { done, total } = clRef.current.progress(c);
           active.set(`checklist:${c.id}`, {
             severity: "warn",
-            message: `Checklist "${c.name}" overdue — ${done}/${total} done`,
+            message: tr`Checklist "${c.name}" overdue — ${done}/${total} done`,
           });
         }
       }
@@ -549,13 +550,13 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           key: "pp",
           label: "Pro",
           state: p.connected ? "ok" : everConnected.current ? "bad" : "idle",
-          detail: p.connected ? p.host || "connected" : "offline",
+          detail: p.connected ? p.host || tr("connected") : tr("offline"),
         },
         {
           key: "pco",
           label: "PCO",
           state: pc.syncing ? "ok" : pc.selectedPlanId ? "warn" : "idle",
-          detail: pc.syncing ? "live" : pc.selectedPlanId ? "not syncing" : "no plan",
+          detail: pc.syncing ? tr("live") : pc.selectedPlanId ? tr("not syncing") : tr("no plan"),
         },
         { key: "audio", label: "Audio", state: audioState, detail: audioDetail },
         // Only present when the mirror is enabled — a feature that's off is
@@ -564,9 +565,9 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
           ? [
               {
                 key: "desk",
-                label: "Desk",
+                label: tr("Desk"),
                 state: (avantisUp.current ? "ok" : "bad") as HealthState,
-                detail: avantisUp.current ? "mirroring" : avantisError.current || "unreachable",
+                detail: avantisUp.current ? tr("mirroring") : avantisError.current || tr("unreachable"),
               },
             ]
           : []),
@@ -576,16 +577,16 @@ export function AlertsProvider({ children }: { children: ReactNode }) {
                 key: "openlp",
                 label: "OpenLP",
                 state: (openlp.current?.connected ? "ok" : "bad") as HealthState,
-                detail: openlp.current?.connected ? openlp.current.item?.title || "connected" : "unreachable",
+                detail: openlp.current?.connected ? openlp.current.item?.title || tr("connected") : tr("unreachable"),
               },
             ]
           : []),
         ...(obsH ? [{ key: "obs", label: "OBS", state: obsH.state, detail: obsH.detail, flash: obsH.flash }] : []),
         {
           key: "cam",
-          label: "Stage",
+          label: tr("Stage"),
           state: total === 0 ? "idle" : alive < total ? "bad" : "ok",
-          detail: total === 0 ? "none" : `${alive}/${total}`,
+          detail: total === 0 ? tr("none") : `${alive}/${total}`,
         },
       ];
       setSubsystems((prev) => (sameSubs(prev, subs) ? prev : subs));

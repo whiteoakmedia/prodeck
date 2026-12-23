@@ -26,6 +26,7 @@ import {
   type Transport,
 } from "../lib/routing";
 import type { GraphFilter } from "../lib/routingLayout";
+import { tr, trn } from "../lib/i18n";
 
 // The node view pulls in React Flow + dagre (~200 KB). Only the booth's
 // Routing page ever needs it, so it is a separate chunk fetched on the first
@@ -44,13 +45,13 @@ const RoutingGraph = lazy(() => import("../components/RoutingGraph"));
 type Tab = "channels" | "stage" | "map" | "walk" | "live";
 
 const PORT_OPTIONS: { value: Transport | ""; label: string }[] = [
-  { value: "", label: "— not patched" },
-  { value: "slink", label: "SLink / stage box" },
+  { value: "", label: tr("— not patched") },
+  { value: "slink", label: tr("SLink / stage box") },
   { value: "dante", label: "I/O Port 1 (Dante)" },
-  { value: "local", label: "Local (rack XLR)" },
+  { value: "local", label: tr("Local (rack XLR)") },
   { value: "me", label: "ME" },
-  { value: "analog", label: "Analog" },
-  { value: "other", label: "Other" },
+  { value: "analog", label: tr("Analog") },
+  { value: "other", label: tr("Other") },
 ];
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -98,7 +99,7 @@ export function RoutingPage() {
 
   async function cancel() {
     if (routing.migrated) {
-      const ok = await askConfirm("Discard the converted map? The old file stays as it was until you save.", "Discard");
+      const ok = await askConfirm(tr("Discard the converted map? The old file stays as it was until you save."), tr("Discard"));
       if (!ok) return;
     }
     setDraft(null);
@@ -140,14 +141,14 @@ export function RoutingPage() {
     return (
       <div className="page routing-page">
         <header className="page-head">
-          <h1>Routing</h1>
+          <h1>{tr("Routing")}</h1>
         </header>
         {routing.loadErr ? (
           <div className="banner">
-            routing.json is there but can't be read: {routing.loadErr}. Nothing will be written over it. Fix or remove the file, then reopen this page.
+            {tr("routing.json is there but can't be read: ")}{routing.loadErr}{tr(". Nothing will be written over it. Fix or remove the file, then reopen this page.")}
           </div>
         ) : (
-          <p className="muted small">Loading the map…</p>
+          <p className="muted small">{tr("Loading the map…")}</p>
         )}
       </div>
     );
@@ -160,58 +161,58 @@ export function RoutingPage() {
   return (
     <div className={`page routing-page ${tab === "map" ? "map-tab" : ""}`}>
       <header className="page-head">
-        <h1>Routing</h1>
+        <h1>{tr("Routing")}</h1>
         <div className="rt-tabs" role="tablist">
           <button className={tab === "channels" ? "on" : ""} onClick={() => setTab("channels")}>
-            Channels
+            {tr("Channels")}
           </button>
           <button className={tab === "stage" ? "on" : ""} onClick={() => setTab("stage")}>
-            Stage
+            {tr("Stage")}
           </button>
           <button className={tab === "map" ? "on" : ""} onClick={() => setTab("map")}>
-            Map
+            {tr("Map")}
           </button>
           <button className={tab === "walk" ? "on" : ""} onClick={() => setTab("walk")}>
-            No sound?
+            {tr("No sound?")}
           </button>
           <button className={tab === "live" ? "on" : ""} onClick={() => setTab("live")}>
-            Live
+            {tr("Live")}
           </button>
         </div>
         <span style={{ flex: 1 }} />
         {tab !== "walk" && CAN_EDIT && !editing && (
           <button className="btn small ghost" onClick={() => setDraft(clone(map))}>
-            Edit
+            {tr("Edit")}
           </button>
         )}
         {tab !== "walk" && editing && (
           <>
             <button className="btn small ghost" onClick={cancel}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button className="btn small primary" onClick={save}>
-              Save
+              {tr("Save")}
             </button>
           </>
         )}
       </header>
 
-      {routing.saveErr && <div className="banner">Couldn't save: {routing.saveErr}</div>}
+      {routing.saveErr && <div className="banner">{tr("Couldn't save: ")}{routing.saveErr}</div>}
       {routing.migrated && editing && (
         <div className="banner rt-note">
-          Converted from the old Routing chains. Every hop and its steps are here as nodes with guessed kinds — look it over, then <strong>Save</strong> to keep it.
+          {tr("Converted from the old Routing chains. Every hop and its steps are here as nodes with guessed kinds — look it over, then ")}<strong>{tr("Save")}</strong>{tr(" to keep it.")}
         </div>
       )}
       {map.example && !IS_SHOTS && (
         <div className="banner rt-note">
-          <strong>This is the example map</strong> that ships with ProDeck — a sixteen-channel church that isn't yours. Press Edit, then <strong>Paste patch list</strong> with your own channels, and it is replaced.
+          <strong>{tr("This is the example map")}</strong>{tr(" that ships with ProDeck — a sixteen-channel church that isn't yours. Press Edit, then ")}<strong>{tr("Paste patch list")}</strong>{tr(" with your own channels, and it is replaced.")}
         </div>
       )}
 
       {tab === "stage" && (
         <>
           <p className="muted small routing-intro">
-            The wall, pocket by pocket: every socket, what SLink input it reaches and which console channel that is, with the desk's live state. Dashed sockets are free; struck ones are marked dead. Click a socket to walk its channel.
+            {tr("The wall, pocket by pocket: every socket, what SLink input it reaches and which console channel that is, with the desk's live state. Dashed sockets are free; struck ones are marked dead. Click a socket to walk its channel.")}
           </p>
           <StagePockets
             map={map}
@@ -228,7 +229,7 @@ export function RoutingPage() {
       )}
 
       {tab === "map" && (
-        <Suspense fallback={<p className="muted small">Loading the map view…</p>}>
+        <Suspense fallback={<p className="muted small">{tr("Loading the map view…")}</p>}>
           <RoutingGraph
             map={map}
             live={live}
@@ -298,7 +299,7 @@ export function RoutingPage() {
         <div className="card rt-walk-card">
           {!walkTarget && (
             <p className="muted small routing-intro">
-              Pick a person, a channel or a place. ProDeck checks what it can see from here — the desk, its own inputs — then lists what is left to walk to, most likely first.
+              {tr("Pick a person, a channel or a place. ProDeck checks what it can see from here — the desk, its own inputs — then lists what is left to walk to, most likely first.")}
             </p>
           )}
           {!walkTarget && <WalkPicker map={map} live={live} onPick={setWalkTarget} />}
@@ -309,30 +310,30 @@ export function RoutingPage() {
       {tab === "channels" && (
         <>
           <p className="muted small routing-intro">
-            Every console channel, the door it comes in through, the socket on that door, and what is upstream of the socket. Names fill in from the desk; typing one here only overrides it.
+            {tr("Every console channel, the door it comes in through, the socket on that door, and what is upstream of the socket. Names fill in from the desk; typing one here only overrides it.")}
           </p>
 
           <div className="rt-toolbar">
-            <span className={`rt-age ${stale ? "stale" : ""}`}>Map {ageText(staleAt, now)}</span>
+            <span className={`rt-age ${stale ? "stale" : ""}`}>{tr("Map ")}{ageText(staleAt, now)}</span>
             {editing && (
               <>
                 <button className="btn small ghost" onClick={() => setPasteOpen((v) => !v)}>
-                  Paste patch list
+                  {tr("Paste patch list")}
                 </button>
-                <button className="btn small ghost" onClick={verifyAll} title="Stamp every row as checked today">
-                  Mark all verified
+                <button className="btn small ghost" onClick={verifyAll} title={tr("Stamp every row as checked today")}>
+                  {tr("Mark all verified")}
                 </button>
               </>
             )}
             <button className="btn small ghost" onClick={copyText}>
-              {copied ? "Copied" : "Copy as text"}
+              {copied ? tr("Copied") : tr("Copy as text")}
             </button>
           </div>
 
           {pasteOpen && editing && (
             <div className="card rt-paste">
               <p className="muted small">
-                One channel per line: <span className="mono">CH · NAME · PORT · SOCKET · UPSTREAM</span>, separated by tabs (straight from a spreadsheet) or commas. A header row is fine. Existing channels with the same number are updated; their steps and notes are kept.
+                {tr("One channel per line: ")}<span className="mono">{tr("CH · NAME · PORT · SOCKET · UPSTREAM")}</span>{tr(", separated by tabs (straight from a spreadsheet) or commas. A header row is fine. Existing channels with the same number are updated; their steps and notes are kept.")}
               </p>
               <textarea
                 id="rt-paste"
@@ -344,11 +345,11 @@ export function RoutingPage() {
               />
               <div className="rt-paste-foot">
                 <span className="muted small">
-                  {pasted && pasted.rows.length > 0 ? `${pasted.rows.length} channel${pasted.rows.length === 1 ? "" : "s"} ready` : "Nothing recognised yet"}
-                  {pasted && pasted.skipped.length > 0 ? ` · ${pasted.skipped.length} line${pasted.skipped.length === 1 ? "" : "s"} skipped` : ""}
+                  {pasted && pasted.rows.length > 0 ? trn(pasted.rows.length, "{0} channel ready", "{0} channels ready") : tr("Nothing recognised yet")}
+                  {pasted && pasted.skipped.length > 0 ? trn(pasted.skipped.length, " · {0} line skipped", " · {0} lines skipped") : ""}
                 </span>
                 <button className="btn small primary" disabled={!pasted || pasted.rows.length === 0} onClick={applyPaste}>
-                  Apply
+                  {tr("Apply")}
                 </button>
               </div>
             </div>
@@ -358,13 +359,13 @@ export function RoutingPage() {
             <table className="rt-table">
               <thead>
                 <tr>
-                  <th className="n">CH</th>
-                  <th>Name</th>
-                  <th>Port</th>
-                  <th className="n">Socket</th>
-                  <th>Upstream</th>
-                  <th>Live</th>
-                  <th className="n">Checked</th>
+                  <th className="n">{tr("CH")}</th>
+                  <th>{tr("Name")}</th>
+                  <th>{tr("Port")}</th>
+                  <th className="n">{tr("Socket")}</th>
+                  <th>{tr("Upstream")}</th>
+                  <th>{tr("Live")}</th>
+                  <th className="n">{tr("Checked")}</th>
                   {editing && <th />}
                 </tr>
               </thead>
@@ -418,18 +419,18 @@ export function RoutingPage() {
                 {editing && <AddRow onAdd={(ch) => mutate((m) => void applyRow(m, { ch, name: "" }))} taken={rows.map((r) => r.ch)} />}
               </tbody>
             </table>
-            {rows.length === 0 && <p className="muted small" style={{ marginTop: 10 }}>No channels yet. Press Edit, then Paste patch list.</p>}
+            {rows.length === 0 && <p className="muted small" style={{ marginTop: 10 }}>{tr("No channels yet. Press Edit, then Paste patch list.")}</p>}
           </div>
 
           {map.watchlist.length > 0 && (
             <div className="card">
               <div className="card-head">
-                <h3>Things to watch</h3>
+                <h3>{tr("Things to watch")}</h3>
               </div>
               <ul className="rt-watchlist">
                 {map.watchlist.map((w) => (
                   <li key={w.id} className={w.severity}>
-                    <span className="mono rt-watch-sev">{w.severity === "fix" ? "worth fixing" : "deliberate"}</span>
+                    <span className="mono rt-watch-sev">{w.severity === "fix" ? tr("worth fixing") : tr("deliberate")}</span>
                     <div>
                       <strong>{w.symptom}</strong>
                       <div className="muted small">{w.detail}</div>
@@ -490,11 +491,11 @@ function RowView({
         <td className="n mono">{r.ch}</td>
         <td>
           {editing ? (
-            <input className="input rt-cell" value={r.name} placeholder={deskName || "name"} onChange={(e) => onChange({ name: e.target.value })} />
+            <input className="input rt-cell" value={r.name} placeholder={deskName || tr("name")} onChange={(e) => onChange({ name: e.target.value })} />
           ) : (
             <span className={r.name ? "" : "muted"}>{r.name || deskName || "—"}</span>
           )}
-          {!editing && r.name && deskName && deskName !== r.name && <span className="rt-deskname muted small"> “{deskName}” on the desk</span>}
+          {!editing && r.name && deskName && deskName !== r.name && <span className="rt-deskname muted small"> “{deskName}{tr("” on the desk")}</span>}
         </td>
         <td>
           {editing ? (
@@ -508,12 +509,12 @@ function RowView({
           ) : r.doorLabel ? (
             <span className={`rt-port ${doorT}`}>{r.doorLabel}</span>
           ) : (
-            <span className="muted">not patched</span>
+            <span className="muted">{tr("not patched")}</span>
           )}
         </td>
         <td className="n mono">
           {editing ? <input className="input rt-cell rt-cell-n" value={r.socket} onChange={(e) => onChange({ socket: e.target.value })} /> : r.socket || "—"}
-          {!editing && r.twins.length > 0 && <span className="rt-twin" title={`Shares this socket — and its gain — with channel ${r.twins.join(", ")}`}>+{r.twins.join(",")}</span>}
+          {!editing && r.twins.length > 0 && <span className="rt-twin" title={tr`Shares this socket — and its gain — with channel ${r.twins.join(", ")}`}>+{r.twins.join(",")}</span>}
         </td>
         <td>
           {editing ? (
@@ -521,35 +522,35 @@ function RowView({
           ) : (
             <span className={r.upstream ? "" : "muted"}>
               {r.upstream || "—"}
-              {src?.dead && <span className="rt-dead"> dead socket</span>}
+              {src?.dead && <span className="rt-dead">{tr(" dead socket")}</span>}
             </span>
           )}
         </td>
         <td>
           {key && desk ? (
             muted ? (
-              <span className="rt-live bad">muted</span>
+              <span className="rt-live bad">{tr("muted")}</span>
             ) : (
-              <span className="rt-live ok">open{typeof fader === "number" && fader > -Infinity ? ` ${fader >= 0 ? "+" : "−"}${Math.abs(Math.round(fader))}` : ""}</span>
+              <span className="rt-live ok">{tr("open")}{typeof fader === "number" && fader > -Infinity ? ` ${fader >= 0 ? "+" : "−"}${Math.abs(Math.round(fader))}` : ""}</span>
             )
           ) : (
             <span className="muted">—</span>
           )}
         </td>
         <td className={`n small ${stale ? "muted" : ""}`}>
-          {r.verified ? ageText(r.verified, live.now).replace("verified ", "") : "—"}
+          {r.verified ? ageText(r.verified, live.now).replace(tr("verified "), "") : "—"}
           {editing && (
-            <button className="btn small ghost rt-verify" onClick={onVerify} title="I checked this row today">
+            <button className="btn small ghost rt-verify" onClick={onVerify} title={tr("I checked this row today")}>
               ✓
             </button>
           )}
         </td>
         {editing && (
           <td className="n">
-            <button className="rt-icon" onClick={onToggle} title="Steps for this channel">
+            <button className="rt-icon" onClick={onToggle} title={tr("Steps for this channel")}>
               …
             </button>
-            <button className="rt-icon" onClick={onRemove} title="Remove channel">
+            <button className="rt-icon" onClick={onRemove} title={tr("Remove channel")}>
               ×
             </button>
           </td>
@@ -561,7 +562,7 @@ function RowView({
             <div className="rt-detail-grid">
               {src && (
                 <StepsBox
-                  title={`When ${src.label} is the suspect`}
+                  title={tr`When ${src.label} is the suspect`}
                   steps={stepsFor(map, src)}
                   own={!!src.steps?.length}
                   editing={editing}
@@ -569,17 +570,17 @@ function RowView({
                   extra={
                     editing ? (
                       <label className="rt-deadbox small">
-                        <input type="checkbox" checked={!!src.dead} onChange={(e) => onDead(src.id, e.target.checked)} /> Dead — looks normal, goes nowhere
+                        <input type="checkbox" checked={!!src.dead} onChange={(e) => onDead(src.id, e.target.checked)} />{tr(" Dead — looks normal, goes nowhere")}
                       </label>
                     ) : null
                   }
                 />
               )}
-              <StepsBox title={`When channel ${r.ch} is the suspect`} steps={stepsFor(map, n)} own={!!n.steps?.length} editing={editing} onSave={(s) => onSteps(n.id, s)} />
+              <StepsBox title={tr`When channel ${r.ch} is the suspect`} steps={stepsFor(map, n)} own={!!n.steps?.length} editing={editing} onSave={(s) => onSteps(n.id, s)} />
               {!editing && (
                 <div className="rt-detail-actions">
                   <button className="btn small primary" onClick={onWalk}>
-                    Walk this channel
+                    {tr("Walk this channel")}
                   </button>
                 </div>
               )}
@@ -612,7 +613,7 @@ function StepsBox({
     <div className="rt-stepsbox">
       <div className="rt-stepsbox-head">
         <strong>{title}</strong>
-        {!own && <span className="muted small"> · template for this kind{editing ? " — edit to make it yours" : ""}</span>}
+        {!own && <span className="muted small">{tr(" · template for this kind")}{editing ? tr(" — edit to make it yours") : ""}</span>}
       </div>
       {editing ? (
         <>
@@ -642,7 +643,7 @@ function AddRow({ onAdd, taken }: { onAdd: (ch: string) => void; taken: string[]
   return (
     <tr className="rt-add">
       <td className="n">
-        <input className="input rt-cell rt-cell-n" placeholder="CH" value={ch} onChange={(e) => setCh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ok && (onAdd(ch.trim()), setCh(""))} />
+        <input className="input rt-cell rt-cell-n" placeholder={tr("CH")} value={ch} onChange={(e) => setCh(e.target.value)} onKeyDown={(e) => e.key === "Enter" && ok && (onAdd(ch.trim()), setCh(""))} />
       </td>
       <td colSpan={7}>
         <button
@@ -653,9 +654,9 @@ function AddRow({ onAdd, taken }: { onAdd: (ch: string) => void; taken: string[]
             setCh("");
           }}
         >
-          Add channel
+          {tr("Add channel")}
         </button>
-        <span className="muted small"> — a number, or a stereo range like 11-12</span>
+        <span className="muted small">{tr(" — a number, or a stereo range like 11-12")}</span>
       </td>
     </tr>
   );

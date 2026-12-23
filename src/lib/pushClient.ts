@@ -1,6 +1,7 @@
 import { IS_DEMO, IS_SHOTS, IS_WEB, pushAppSubscribe, pushAppUnsubscribe, pushPublicKey, pushSubscribe, pushUnsubscribe } from "./tauri";
 import { CREW_SESSION_KEY } from "../chatStore";
 import { appPush, appPushTarget, crewAppHome, IN_CREW_APP } from "./crewApp";
+import { tr } from "./i18n";
 
 // Web push registration, phone side.
 //
@@ -183,7 +184,7 @@ export async function enablePush(): Promise<PushStatus> {
   await navigator.serviceWorker.ready;
 
   const { key } = await pushPublicKey();
-  if (!key) throw new Error("the booth has no push key yet");
+  if (!key) throw new Error(tr("the booth has no push key yet"));
 
   const sub =
     (await reg.pushManager.getSubscription()) ??

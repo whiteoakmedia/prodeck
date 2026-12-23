@@ -8,6 +8,7 @@ import { answerParts, answerText, helpRequest, type HelpMsg } from "../lib/helpA
 import { Icon } from "../components/Icon";
 import { openFeedback } from "../lib/feedback";
 import { openWhatsNew } from "../lib/whatsNew";
+import { tr } from "../lib/i18n";
 
 /**
  * Help: ask a question, get an answer, inside the app.
@@ -133,7 +134,7 @@ export function HelpPage({
         };
         const text = answerText(reply);
         conv.current = [...conv.current, { role: "user", content: question }, { role: "assistant", content: reply?.content ?? [] }];
-        setAnswer(text || "I can't answer that one from Help. Try Report a bug or Request a feature, at the bottom of the sidebar.");
+        setAnswer(text || tr("I can't answer that one from Help. Try Report a bug or Request a feature, at the bottom of the sidebar."));
         setFollowUp("");
       } else {
         const ctx = contextFor(question)
@@ -155,8 +156,8 @@ export function HelpPage({
   };
 
   function askOnGithub() {
-    const title = q.trim().slice(0, 80) || "Question";
-    diagOpenIssue(REPORT_REPO, title, `**Question:** ${q.trim()}\n\n(What I was trying to do, and what happened:)\n`, "").catch(() =>
+    const title = q.trim().slice(0, 80) || tr("Question");
+    diagOpenIssue(REPORT_REPO, title, tr`**Question:** ${q.trim()}\n\n(What I was trying to do, and what happened:)\n`, "").catch(() =>
       window.open(`https://github.com/${REPORT_REPO}/issues/new`, "_blank", "noopener"),
     );
   }
@@ -170,11 +171,11 @@ export function HelpPage({
   return (
     <div className="page help-page">
       <header className="page-head">
-        <h1>Help</h1>
-        <span className="page-sub">Ask a question, or browse by area. Everything here works offline.</span>
+        <h1>{tr("Help")}</h1>
+        <span className="page-sub">{tr("Ask a question, or browse by area. Everything here works offline.")}</span>
         {!IS_WEB && (
           <button className="btn small primary help-whats-new" onClick={openWhatsNew}>
-            What's new
+            {tr("What's new")}
           </button>
         )}
       </header>
@@ -185,7 +186,7 @@ export function HelpPage({
           <input
             ref={inputRef}
             className="input help-ask-input"
-            placeholder="Ask anything — “why does the join link say closed”, “tap disc url”, “page not arriving”…"
+            placeholder={tr("Ask anything — “why does the join link say closed”, “tap disc url”, “page not arriving”…")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -199,52 +200,52 @@ export function HelpPage({
             }}
           />
           {q && (
-            <button className="btn small ghost" onClick={() => setQ("")}>Clear</button>
+            <button className="btn small ghost" onClick={() => setQ("")}>{tr("Clear", "text")}</button>
           )}
         </div>
 
         {q.trim() && (
           <div className="help-results">
             {hits.length === 0 && (
-              <p className="muted small">Nothing in the built-in help matches that yet.</p>
+              <p className="muted small">{tr("Nothing in the built-in help matches that yet.")}</p>
             )}
             {hits.map((h) => (
               <button key={h.topic.id} className="help-hit" onClick={() => openTopic(h.topic.id)}>
-                <span className="help-hit-group">{h.topic.group}</span>
+                <span className="help-hit-group">{tr(h.topic.group)}</span>
                 <span className="help-hit-title">{h.topic.title}</span>
               </button>
             ))}
             <div className="help-more">
               {canAsk && (
                 <button className="btn small primary" disabled={asking} onClick={() => ask()}>
-                  {asking ? "Thinking…" : "Ask the assistant"}
+                  {asking ? tr("Thinking…") : tr("Ask the assistant")}
                 </button>
               )}
               <button className="btn small" onClick={() => openFeedback({ kind: "bug", title: q.trim().slice(0, 140) })}>
-                Report a bug
+                {tr("Report a bug")}
               </button>
               <button className="btn small" onClick={() => openFeedback({ kind: "feature", title: q.trim().slice(0, 140) })}>
-                Request a feature
+                {tr("Request a feature")}
               </button>
-              <button className="btn small ghost" title="Opens a public GitHub issue: anyone can read it" onClick={askOnGithub}>
-                Ask on GitHub (public)
+              <button className="btn small ghost" title={tr("Opens a public GitHub issue: anyone can read it")} onClick={askOnGithub}>
+                {tr("Ask on GitHub (public)")}
               </button>
               <button
                 className="btn small ghost"
                 onClick={() => (IS_WEB ? window.open(DOCS_URL, "_blank", "noopener") : helpOpen().catch(() => window.open(DOCS_URL, "_blank", "noopener")))}
               >
-                Open the full guide
+                {tr("Open the full guide")}
               </button>
               {!canAsk && !IS_WEB && (
                 <span className="muted small">
-                  Add an Anthropic key in Settings, App & help, Troubleshooter and this box answers questions in its own words, using only this Help.
+                  {tr("Add an Anthropic key in Settings, App & help, Troubleshooter and this box answers questions in its own words, using only this Help.")}
                 </span>
               )}
             </div>
             {askErr && <p className="error small">{askErr}</p>}
             {answer && (
               <div className="help-answer">
-                <span className="help-answer-label">Assistant · answered from the built-in help</span>
+                <span className="help-answer-label">{tr("Assistant · answered from the built-in help")}</span>
                 {askVia === "claude" ? (
                   <p className="help-answer-text">
                     {answerParts(answer, HELP_IDS).map((p, i) =>
@@ -271,17 +272,17 @@ export function HelpPage({
                     <input
                       className="input"
                       id="help-followup"
-                      placeholder="Ask a follow up"
+                      placeholder={tr("Ask a follow up")}
                       value={followUp}
                       disabled={asking}
                       onChange={(e) => setFollowUp(e.target.value)}
                     />
                     <button className="btn small" disabled={asking || !followUp.trim()}>
-                      {asking ? "Thinking…" : "Ask"}
+                      {asking ? tr("Thinking…") : tr("Ask")}
                     </button>
                   </form>
                 )}
-                <span className="muted small">Check it against the topics before acting on it during a service.</span>
+                <span className="muted small">{tr("Check it against the topics before acting on it during a service.")}</span>
               </div>
             )}
           </div>
@@ -290,8 +291,8 @@ export function HelpPage({
 
       {topic ? (
         <article className="card help-topic">
-          <button className="btn small ghost help-back" onClick={() => setTopicId(null)}>← All topics</button>
-          <span className="help-hit-group">{topic.group}</span>
+          <button className="btn small ghost help-back" onClick={() => setTopicId(null)}>{tr("← All topics")}</button>
+          <span className="help-hit-group">{tr(topic.group)}</span>
           <h2>{topic.title}</h2>
           <div className="help-body">
             <Body text={topic.body} />
@@ -299,7 +300,7 @@ export function HelpPage({
           <div className="help-topic-actions">
             {topic.settings && (
               <button className="btn small primary" onClick={() => onNavigate("settings", topic.settings)}>
-                Open the setting
+                {tr("Open the setting")}
               </button>
             )}
             {topic.guide && (
@@ -311,13 +312,13 @@ export function HelpPage({
                     : helpOpen(topic.guide).catch(() => window.open(`${DOCS_URL}#${topic.guide}`, "_blank", "noopener"))
                 }
               >
-                Long version in the guide
+                {tr("Long version in the guide")}
               </button>
             )}
           </div>
           {topic.related && topic.related.length > 0 && (
             <div className="help-related">
-              <span className="muted small">Related</span>
+              <span className="muted small">{tr("Related")}</span>
               {topic.related.map((r) =>
                 HELP_BY_ID[r] ? (
                   <button key={r} className="help-hit" onClick={() => openTopic(r)}>
@@ -336,7 +337,7 @@ export function HelpPage({
               if (!items.length) return null;
               return (
                 <section key={g} className="card help-group">
-                  <h3>{g}</h3>
+                  <h3>{tr(g)}</h3>
                   {items.map((t) => (
                     <button key={t.id} className="help-hit" onClick={() => openTopic(t.id)}>
                       <span className="help-hit-title">{t.title}</span>
@@ -352,7 +353,7 @@ export function HelpPage({
               return (
                 <details className="card help-group help-other">
                   <summary>
-                    <h3>For gear you didn't tick ({other.length})</h3>
+                    <h3>{tr("For gear you didn't tick (")}{other.length})</h3>
                   </summary>
                   {other.map((t) => (
                     <button key={t.id} className="help-hit" onClick={() => openTopic(t.id)}>

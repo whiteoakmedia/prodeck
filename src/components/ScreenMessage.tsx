@@ -3,6 +3,7 @@ import { chatHistory, on, IS_WEB, type ChatMsg } from "../lib/tauri";
 import { chime } from "../lib/sound";
 import { isBoothScreen } from "../lib/resi";
 import { forThisScreen, SCREEN_HOLD_MS } from "../lib/screenMessage";
+import { locale } from "../lib/i18n";
 
 /**
  * A message from the crew, across a kiosk or TV screen: "Five minutes to
@@ -47,7 +48,7 @@ export function ScreenMessage({ dashboard }: { dashboard: string }) {
       <div className="screen-msg-card">
         <div className="screen-msg-text">{msg.text}</div>
         <div className="screen-msg-from">
-          {msg.from} · {new Date(msg.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+          {msg.from} · {new Date(msg.ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
         </div>
       </div>
     </div>

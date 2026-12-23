@@ -1,4 +1,5 @@
 import { invoke } from "./tauri";
+import { tr } from "./i18n";
 
 export interface Widget {
   id: string;
@@ -52,8 +53,8 @@ export interface DashboardTemplate {
 export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   {
     key: "foh",
-    name: "FOH Mixer",
-    blurb: "SPL + RTA, the mic channel wall, and where we are in the service.",
+    name: tr("FOH Mixer"),
+    blurb: tr("SPL + RTA, the mic channel wall, and where we are in the service."),
     build: () => [
       mk("health_strip", 0, 0, 12, 2),
       mk("audio_meter", 0, 2, 5, 5),
@@ -65,8 +66,8 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   },
   {
     key: "pm",
-    name: "Production Manager",
-    blurb: "Run-of-show timing, the rundown, current slide, camera, audio and tracking.",
+    name: tr("Production Manager"),
+    blurb: tr("Run-of-show timing, the rundown, current slide, camera, audio and tracking."),
     build: () => [
       mk("health_strip", 0, 0, 12, 2),
       mk("service_clock", 0, 2, 3, 3),
@@ -81,8 +82,8 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   },
   {
     key: "director",
-    name: "Director — Overview",
-    blurb: "Everything at a glance: health, countdown, camera, slide, rundown, audio, tracking.",
+    name: tr("Director — Overview"),
+    blurb: tr("Everything at a glance: health, countdown, camera, slide, rundown, audio, tracking."),
     build: () => [
       mk("health_strip", 0, 0, 12, 2),
       mk("service_clock", 0, 2, 3, 3),
@@ -97,8 +98,8 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   },
   {
     key: "greenroom",
-    name: "Green Room",
-    blurb: "For a TV where the team waits: where we are, when they're on, the closing set and its keys — and the room's audio with no tile.",
+    name: tr("Green Room"),
+    blurb: tr("For a TV where the team waits: where we are, when they're on, the closing set and its keys — and the room's audio with no tile."),
     audio: true,
     build: () => [
       mk("stage_call", 0, 0, 7, 4),
@@ -112,8 +113,8 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   },
   {
     key: "worship",
-    name: "Mics & Worship Team",
-    blurb: "The mic channel wall, assignment grid, team roster, and set order.",
+    name: tr("Mics & Worship Team"),
+    blurb: tr("The mic channel wall, assignment grid, team roster, and set order."),
     build: () => [
       mk("avantis", 0, 0, 12, 6),
       mk("mic_assignment", 0, 6, 5, 5),
@@ -124,8 +125,8 @@ export const DASHBOARD_TEMPLATES: DashboardTemplate[] = [
   },
   {
     key: "lighting",
-    name: "Lighting",
-    blurb: "The stage lit live, GO, every look, the faders, haze and tempo, and the hold buttons.",
+    name: tr("Lighting"),
+    blurb: tr("The stage lit live, GO, every look, the faders, haze and tempo, and the hold buttons."),
     build: () => [
       mk("lx_stage", 0, 0, 8, 6),
       mk("lx_go", 8, 0, 4, 3),
@@ -150,7 +151,7 @@ export function defaultDashboards(): Dashboard[] {
   return [
     {
       id: newId(),
-      name: "Overview",
+      name: tr("Overview"),
       widgets: director.build(),
     },
   ];

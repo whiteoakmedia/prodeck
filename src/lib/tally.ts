@@ -8,6 +8,7 @@
 
 import { atemBus, isPlaceholder } from "./atem";
 import type { AtemInput, AtemSnapshot } from "./tauri";
+import { language, tr } from "./i18n";
 
 export type Tally = "program" | "preview" | "off";
 
@@ -59,7 +60,7 @@ export function boardSources(snap: AtemSnapshot | null, cams: number[] | null, m
 export function cardLabel(i: AtemInput): { big: string; small: string } {
   const name = i.name.trim();
   const short = i.short.trim();
-  if (!short || short === name) return { big: name || `Source ${i.id}`, small: "" };
+  if (!short || short === name) return { big: name || tr`Source ${i.id}`, small: "" };
   return { big: short, small: name };
 }
 
@@ -102,5 +103,6 @@ export function tallyQuery(source: number | null, token: string, o: TallyLinkOpt
   if (o.preview === false) q.set("preview", "0");
   if (o.dim) q.set("dim", "1");
   if (typeof o.me === "number" && o.me > 0) q.set("me", String(o.me + 1));
+  if (language() !== "en") q.set("lang", language());
   return `/?${q.toString()}`;
 }

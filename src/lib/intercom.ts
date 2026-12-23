@@ -34,6 +34,7 @@ import {
   type IntercomMember,
   type IntercomRoster,
 } from "./tauri";
+import { tr } from "./i18n";
 
 const HEARTBEAT_MS = 15_000;
 /** A connection that isn't up by now is redialled. */
@@ -111,7 +112,7 @@ export function reconcile(members: IntercomMember[], me: string, open: string[])
 export function talkers(members: IntercomMember[], me: string): { name: string; line: string; me: boolean }[] {
   return members
     .filter((m) => !!m.talk)
-    .map((m) => ({ name: m.id === me ? "You" : m.name.split(/\s+/)[0] || m.name, line: m.talk as string, me: m.id === me }));
+    .map((m) => ({ name: m.id === me ? tr("You") : m.name.split(/\s+/)[0] || m.name, line: m.talk as string, me: m.id === me }));
 }
 
 /**
@@ -120,19 +121,19 @@ export function talkers(members: IntercomMember[], me: string): { name: string; 
  */
 export function talkLabel(o: { openMic: boolean; talking: boolean; line: string; short?: string }): string {
   if (o.openMic) {
-    if (o.short) return o.talking ? "Mute" : "Unmute";
-    return o.talking ? `Live on ${o.line}. Tap to mute` : `Muted. Tap to talk on ${o.line}`;
+    if (o.short) return o.talking ? tr("Mute") : tr("Unmute");
+    return o.talking ? tr`Live on ${o.line}. Tap to mute` : tr`Muted. Tap to talk on ${o.line}`;
   }
   if (o.short) return o.short;
-  return o.talking ? `Talking on ${o.line}` : `Hold to talk on ${o.line}`;
+  return o.talking ? tr`Talking on ${o.line}` : tr`Hold to talk on ${o.line}`;
 }
 
 /** Why comms can't start on this device, or "" if it can. */
 export function cannotJoin(env: { isWeb: boolean; boothScreen: boolean; secure: boolean; hasMic: boolean; signedIn: boolean }): string {
-  if (!env.isWeb || env.boothScreen) return "Comms runs on phones and tablets, never on the booth computer.";
-  if (!env.signedIn) return "Sign in first: comms uses your crew name.";
+  if (!env.isWeb || env.boothScreen) return tr("Comms runs on phones and tablets, never on the booth computer.");
+  if (!env.signedIn) return tr("Sign in first: comms uses your crew name.");
   if (!env.secure || !env.hasMic)
-    return "Comms needs the microphone, and phones only allow that on the secure (https) address. Open ProDeck from that address to use comms.";
+    return tr("Comms needs the microphone, and phones only allow that on the secure (https) address. Open ProDeck from that address to use comms.");
   return "";
 }
 
@@ -247,7 +248,7 @@ export function setCommsAllowed(on: boolean) {
   if (on) autoRejoin();
 }
 
-const OFF_MSG = "Comms is turned off at the booth.";
+const OFF_MSG = tr("Comms is turned off at the booth.");
 const isOff = (e: unknown) => /turned off/i.test(String((e as Error)?.message ?? e));
 
 /** Rejoin, muted, if this device was on comms when it last closed. */
@@ -296,7 +297,7 @@ export async function joinComms(auto = false) {
   } catch {
     if (stale()) return;
     if (auto) return set({ state: "off", needsTap: true });
-    return set({ state: "off", err: "The microphone was blocked. Allow it for this site in the phone's settings, then try again." });
+    return set({ state: "off", err: tr("The microphone was blocked. Allow it for this site in the phone's settings, then try again.") });
   }
   const roster = await on<IntercomRoster>("intercom:roster", (r) => r && applyRoster(r));
   early = [];
@@ -325,7 +326,7 @@ export async function joinComms(auto = false) {
     for (const m of held) await onSignal(m.from, m.data);
   } catch (e) {
     await leaveComms(false);
-    return set({ err: isOff(e) ? OFF_MSG : `Couldn't join comms: ${String((e as Error)?.message ?? e)}` });
+    return set({ err: isOff(e) ? OFF_MSG : tr`Couldn't join comms: ${String((e as Error)?.message ?? e)}` });
   }
   beat = setInterval(heartbeat, HEARTBEAT_MS);
   dials = setInterval(checkDials, 3_000);

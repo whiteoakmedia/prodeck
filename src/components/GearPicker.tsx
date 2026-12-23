@@ -1,4 +1,5 @@
 import { GEAR_GROUPS, type GearId } from "../lib/gear";
+import { tr } from "../lib/i18n";
 
 // The "What you have" checklist (lib/gear.ts), in Settings and first-run
 // setup. Gear that's already set up is ticked and can't be unticked: it
@@ -32,7 +33,7 @@ export function GearPicker({
                 <input type="checkbox" checked={on.has(it.id)} disabled={isLocked} onChange={() => toggle(it.id)} />
                 <span className="gear-text">
                   <strong>{it.label}</strong>
-                  <span>{isLocked ? "Set up already, so it stays" : it.what}</span>
+                  <span>{isLocked ? tr("Set up already, so it stays") : it.what}</span>
                 </span>
               </label>
             );

@@ -22,6 +22,7 @@ import {
   type RNode,
   type RoutingMap,
 } from "./routing";
+import { language, tr } from "./i18n";
 
 export interface AssistPerson {
   name: string;
@@ -97,7 +98,7 @@ export const TOOLS = [
 ];
 
 function nodeRef(n: RNode): string {
-  if (n.kind === "channel") return `ch ${n.ref?.index ?? ""}`.trim();
+  if (n.kind === "channel") return tr`ch ${n.ref?.index ?? ""}`.trim();
   if (n.kind === "source" && n.ref) return `${n.ref.port} ${n.ref.index}`.trim();
   return n.label;
 }
@@ -253,6 +254,7 @@ export function buildSystemBlocks(ctx: AssistCtx): SystemBlock[] {
     ctx.live.desk?.confirmed ? `Desk mutes: the tools mark a mute as confirmed only if the desk reported it since connecting; treat others as "last remembered".` : "",
     ctx.status.service ? `Service selected: ${ctx.status.service}.` : "",
     ctx.people.length ? `On mics this week: ${ctx.people.map((p) => `${p.name} (${p.position}, mic ${p.mic}${p.channelIds.length ? " → " + p.channelIds.map((id) => node(ctx.map, id)?.ref?.index ?? id).join("/") : ""})`).join("; ")}.` : "No mic assignments are known for this week.",
+    language() === "es" ? "Answer in Rioplatense Spanish (voseo, plain words), even if the notes above are in English. Keep channel, socket and equipment names as written." : "",
     `The person asking is ${ctx.asker === "phone" ? "a volunteer on a phone, probably not at the desk" : "at the booth"}.`,
   ]
     .filter(Boolean)
@@ -304,13 +306,13 @@ export async function ask(ctx: AssistCtx, history: Msg[], question: string, comp
     // each tool round reads the earlier rounds back from the cache.
     const res = await complete({ system, messages, tools: TOOLS, max_tokens: MAX_OUTPUT_TOKENS, cache_control: { type: "ephemeral" } });
     if (res?.stop_reason === "refusal") {
-      return { text: "I can't help with that one. Ask about a person, a channel or a place in the building.", cites: [], toolCalls };
+      return { text: tr("I can't help with that one. Ask about a person, a channel or a place in the building."), cites: [], toolCalls };
     }
     const content: any[] = Array.isArray(res?.content) ? res.content : [];
     const uses = content.filter((b) => b.type === "tool_use");
     if (uses.length === 0 || res?.stop_reason !== "tool_use") {
       const text = content.filter((b) => b.type === "text").map((b) => String(b.text ?? "")).join("\n").trim();
-      return { text: text || "I couldn't put an answer together. Try asking about the person, channel or place by name.", cites: cites(ctx, text), toolCalls };
+      return { text: text || tr("I couldn't put an answer together. Try asking about the person, channel or place by name."), cites: cites(ctx, text), toolCalls };
     }
     messages.push({ role: "assistant", content });
     const results = uses.map((u) => {
@@ -325,7 +327,7 @@ export async function ask(ctx: AssistCtx, history: Msg[], question: string, comp
     });
     messages.push({ role: "user", content: results });
   }
-  return { text: "I ran out of steps looking that up. Ask again with the channel number or the person's name.", cites: [], toolCalls };
+  return { text: tr("I ran out of steps looking that up. Ask again with the channel number or the person's name."), cites: [], toolCalls };
 }
 
 /** Bracketed citations → node ids: [ch 39], [stage 41], [Waves LV1], [pocket Stage right front]. */

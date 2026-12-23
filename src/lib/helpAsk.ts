@@ -5,6 +5,7 @@
 
 import type { HelpTopic } from "../help/topics";
 import type { SystemBlock } from "./assist";
+import { language, tr } from "./i18n";
 
 export type HelpMsg = { role: "user" | "assistant"; content: unknown };
 
@@ -22,12 +23,15 @@ How to answer:
 - If Help doesn't cover it, say so in one sentence, then suggest Report a bug or Request a feature, at the bottom of the sidebar. Never guess at a button or setting that isn't in the topics. The topics' own bullet headings (like When: or Who:) are not labels on screen, so don't tell people to look for them.
 - If the question is about a sound or signal problem in their building (no sound in a channel, an in-ear mix, a mic), point them to Ask ProDeck under No sound? (on the Routing page at the booth, or More, No sound? on a phone), which can see their routing map.`;
 
+const ANSWER_IN_SPANISH = `
+- Answer in Rioplatense Spanish (voseo, plain words). The topics below are in Spanish: name pages, cards, buttons and settings exactly as they do. "Report a bug" is "Reportar un error" and "Request a feature" is "Proponer una función".`;
+
 /** The system prompt: the rules, then every topic, in one cached block. */
 export function helpSystem(topics: HelpTopic[]): SystemBlock[] {
   const body = topics
-    .map((t) => `### [${t.id}] ${t.title}\nGroup: ${t.group}${t.aliases?.length ? `\nAlso asked as: ${t.aliases.join(", ")}` : ""}\n\n${t.body}`)
+    .map((t) => `### [${t.id}] ${t.title}\nGroup: ${tr(t.group)}${t.aliases?.length ? `\nAlso asked as: ${t.aliases.join(", ")}` : ""}\n\n${t.body}`)
     .join("\n\n");
-  return [{ type: "text", text: `${RULES}\n\n## The Help topics\n\n${body}`, cache_control: { type: "ephemeral" } }];
+  return [{ type: "text", text: `${RULES}${language() === "es" ? ANSWER_IN_SPANISH : ""}\n\n## The Help topics\n\n${body}`, cache_control: { type: "ephemeral" } }];
 }
 
 /** The request for one question, with the recent conversation before it. */

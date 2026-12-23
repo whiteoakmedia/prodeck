@@ -7,6 +7,7 @@ import { ask, cites as citesOf, type AssistCtx, type AssistPerson, type Msg } fr
 import { useWalkPeople } from "./RoutingWalk";
 import { wavesState } from "../lib/deskConfidence";
 import type { LiveView, RoutingMap } from "../lib/routing";
+import { tr } from "../lib/i18n";
 
 // "Ask ProDeck" — the chat face of the troubleshooter. Same component on the
 // booth and on a phone. It only renders when the booth has a key and this
@@ -116,9 +117,9 @@ export function AskPanel({ map, live, onPick, compact }: { map: RoutingMap; live
   return (
     <section className={`ask ${compact ? "compact" : ""}`}>
       <div className="ask-head">
-        <span className="ask-title">Ask ProDeck</span>
+        <span className="ask-title">{tr("Ask ProDeck")}</span>
         <span className="ask-sub">
-          Describe what's wrong in your own words. It answers only from this building's map and notes.
+          {tr("Describe what's wrong in your own words. It answers only from this building's map and notes.")}
         </span>
       </div>
       {turns.length > 0 && (
@@ -139,7 +140,7 @@ export function AskPanel({ map, live, onPick, compact }: { map: RoutingMap; live
           ))}
           {busy && (
             <div className="ask-turn assistant">
-              <div className="ask-bubble ask-thinking">Looking at the map…</div>
+              <div className="ask-bubble ask-thinking">{tr("Looking at the map…")}</div>
             </div>
           )}
           <div ref={endRef} />
@@ -158,12 +159,12 @@ export function AskPanel({ map, live, onPick, compact }: { map: RoutingMap; live
           className="ask-input"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder={turns.length ? "Say what happened next…" : "e.g. Ruth's mic is crackling · nothing from the keys · stream is quiet"}
+          placeholder={turns.length ? tr("Say what happened next…") : tr("e.g. Ruth's mic is crackling · nothing from the keys · stream is quiet")}
           disabled={busy}
           autoComplete="off"
         />
         <button className="ask-send" type="submit" disabled={busy || !q.trim()}>
-          Ask
+          {tr("Ask")}
         </button>
       </form>
       {turns.length > 0 && (
@@ -175,7 +176,7 @@ export function AskPanel({ map, live, onPick, compact }: { map: RoutingMap; live
             setTurns(() => []);
           }}
         >
-          Start over
+          {tr("Start over")}
         </button>
       )}
     </section>

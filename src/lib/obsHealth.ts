@@ -4,6 +4,7 @@
 // away), so the light flashes and a red alert goes up.
 
 import type { HealthState } from "../alertsStore";
+import { tr } from "./i18n";
 
 export interface ObsSeen {
   /** obs_enabled in Settings. */
@@ -42,16 +43,16 @@ function clock(ms: number): string {
 export function obsHealth(o: ObsSeen): ObsHealth | null {
   if (!o.enabled) return null;
   if (!o.up) {
-    if (!o.ever) return { state: "bad", detail: "not reachable", flash: false, alert: null };
+    if (!o.ever) return { state: "bad", detail: tr("not reachable"), flash: false, alert: null };
     return {
       state: "bad",
-      detail: o.wasLive ? "dropped while live" : "disconnected",
+      detail: o.wasLive ? tr("dropped while live") : tr("disconnected"),
       flash: true,
       alert: {
         severity: "crit",
         message: o.wasLive
-          ? "OBS dropped while live. If it crashed, reopen OBS on the streaming computer and start the stream again. ProDeck reconnects on its own."
-          : "OBS disconnected. If it crashed, reopen OBS on the streaming computer. ProDeck reconnects on its own.",
+          ? tr("OBS dropped while live. If it crashed, reopen OBS on the streaming computer and start the stream again. ProDeck reconnects on its own.")
+          : tr("OBS disconnected. If it crashed, reopen OBS on the streaming computer. ProDeck reconnects on its own."),
       },
     };
   }
@@ -61,12 +62,12 @@ export function obsHealth(o: ObsSeen): ObsHealth | null {
       state: struggling ? "warn" : "ok",
       detail: struggling
         ? o.congestion === null
-          ? "can't reach the stream service"
-          : `live ${clock(o.streamMs)}, dropping frames`
-        : `live ${clock(o.streamMs)}`,
+          ? tr("can't reach the stream service")
+          : tr`live ${clock(o.streamMs)}, dropping frames`
+        : tr`live ${clock(o.streamMs)}`,
       flash: false,
       alert: null,
     };
   }
-  return { state: "ok", detail: o.recording ? "recording" : "ready", flash: false, alert: null };
+  return { state: "ok", detail: o.recording ? tr("recording") : tr("ready"), flash: false, alert: null };
 }

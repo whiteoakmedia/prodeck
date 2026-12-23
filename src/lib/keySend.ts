@@ -13,6 +13,7 @@ import {
   type KeySendState,
   type Settings,
 } from "./tauri";
+import { tr } from "./i18n";
 
 const BASE: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const PC_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -40,7 +41,7 @@ export function keyToProgram(key: string | null | undefined): number | null {
   if (isTuneOff(key)) return TUNE_OFF_PROGRAM;
   return keyToPitchClass(key);
 }
-export const programName = (p: number) => (p === TUNE_OFF_PROGRAM ? "Tune off" : pitchClassName(p));
+export const programName = (p: number) => (p === TUNE_OFF_PROGRAM ? tr("Tune off") : pitchClassName(p));
 
 /** The twelve keys plus Tune off, in the order the rig's scenes run. */
 export const KEY_CHOICES = [...PC_NAMES, "off"];
@@ -182,14 +183,14 @@ export function useKeySend() {
     const song = liveItem && liveItem.type === "song" ? liveItem.title : null;
     const log = (text: string) => song && followDebugLog({ kind: "key", song, key: liveKey || null, text }).catch(() => {});
     if (!cfg) return;
-    if (!cfg.keysend_enabled) return void log("key-send is off (Settings → Song key → Waves)");
+    if (!cfg.keysend_enabled) return void log(tr("key-send is off (Settings → Song key → Waves)"));
     const pc = keyToPitchClass(liveKey);
-    if (pc == null) return void log("no key on this song in Planning Center");
+    if (pc == null) return void log(tr("no key on this song in Planning Center"));
     if (lastSent.current === pc) return;
     lastSent.current = pc;
     sendKey(cfg, liveKey, !!connectedPort.current);
     record(liveKey, "auto");
-    log(connectedPort.current ? `sent ${liveKey}` : `sent ${liveKey} over OSC only — MIDI port ${cfg.keysend_midi_port} isn't connected (retrying every 15 s)`);
+    log(connectedPort.current ? tr`sent ${liveKey}` : tr`sent ${liveKey} over OSC only — MIDI port ${cfg.keysend_midi_port} isn't connected (retrying every 15 s)`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveKey, ver]);
 }

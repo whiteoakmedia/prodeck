@@ -9,6 +9,7 @@ import { vistaPress } from "../lib/tauri";
 import { vistaLabel, vistaProblem, vistaSummary } from "../lib/vista";
 import { NeedsVista } from "../components/NeedsConnection";
 import "./vista.css";
+import { tr } from "../lib/i18n";
 
 type Flash = { i: number; ok: boolean; text: string };
 
@@ -23,7 +24,7 @@ export function VistaWidget() {
 
   const buttons = settings?.vista_buttons ?? [];
   if (!settings?.vista_enabled) return <NeedsVista />;
-  if (!buttons.length) return <NeedsVista hint="Add buttons for your Vista desk in Settings" action="Add buttons" />;
+  if (!buttons.length) return <NeedsVista hint={tr("Add buttons for your Vista desk in Settings")} action="Add buttons" />;
 
   const show = (f: Flash) => {
     setFlash(f);
@@ -33,7 +34,7 @@ export function VistaWidget() {
   const press = (i: number) => {
     setBusy(i);
     vistaPress(i)
-      .then(() => show({ i, ok: true, text: "Sent" }))
+      .then(() => show({ i, ok: true, text: tr("Sent") }))
       .catch((e) => show({ i, ok: false, text: String(e) }))
       .finally(() => setBusy(null));
   };
@@ -60,7 +61,7 @@ export function VistaWidget() {
         })}
       </div>
       {flash && !flash.ok && <p className="error small vx-err">{flash.text}</p>}
-      {!canControl && <p className="muted small vx-err">You can see these, but pressing them needs control.</p>}
+      {!canControl && <p className="muted small vx-err">{tr("You can see these, but pressing them needs control.")}</p>}
     </div>
   );
 }

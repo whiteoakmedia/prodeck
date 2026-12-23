@@ -8,6 +8,7 @@ import { kindOf, modeOf, useLighting } from "../../lightingStore";
 import { universeOf } from "../../lib/lighting/dmx";
 import { hoursText } from "../../lib/lighting/usage";
 import { askConfirm } from "../../lib/dialogs";
+import { tr } from "../../lib/i18n";
 
 export function TestLights() {
   const L = useLighting();
@@ -45,7 +46,7 @@ export function TestLights() {
     L.testLight(null);
   };
   const start = async () => {
-    if (L.inService && !(await askConfirm("A service is on or about to start. Testing turns every other light off. Test anyway?", "Test now"))) return;
+    if (L.inService && !(await askConfirm(tr("A service is on or about to start. Testing turns every other light off. Test anyway?"), tr("Test now")))) return;
     setDead(new Set());
     setAt(0);
   };
@@ -62,53 +63,53 @@ export function TestLights() {
     <section className="lx-panel lx-testlights">
       <div className="lx-row">
         <span>
-          <span className="lx-strong">Test each light</span>
-          <span className="lx-muted">One at a time, everything else off. Each flashes white; moving lights point straight down. Haze machines are left out.</span>
+          <span className="lx-strong">{tr("Test each light")}</span>
+          <span className="lx-muted">{tr("One at a time, everything else off. Each flashes white; moving lights point straight down. Haze machines are left out.")}</span>
         </span>
         {cur ? (
           <button className="lx-btn" onClick={stop}>
-            Stop
+            {tr("Stop")}
           </button>
         ) : (
           <button className="lx-btn primary" onClick={() => void start()} disabled={!lights.length}>
-            Start
+            {tr("Start")}
           </button>
         )}
       </div>
       {cur && (
         <div className="lx-test-now" role="status">
           <span className="lx-cap">
-            Light {at! + 1} of {lights.length}
+            {tr("Light ", "lighting")}{at! + 1}{tr(" of ")}{lights.length}
           </span>
           <span className="lx-test-name">{cur.name}</span>
           <span className="lx-muted lx-num">
-            Universe {universeOf(cur)}, address {cur.address} · {((n) => (n === undefined ? "? channels" : n === 1 ? "1 channel" : `${n} channels`))(modeOf(cur)?.channels.length)}
-            {(L.usage.lights[cur.id] ?? 0) >= 60 && <> · on for {hoursText(L.usage.lights[cur.id])} so far</>}
+            {tr("Universe ")}{universeOf(cur)}{tr(", address ")}{cur.address} · {((n) => (n === undefined ? tr("? channels") : n === 1 ? tr("1 channel") : tr`${n} channels`))(modeOf(cur)?.channels.length)}
+            {(L.usage.lights[cur.id] ?? 0) >= 60 && <>{tr(" · on for ")}{hoursText(L.usage.lights[cur.id])}{tr(" so far")}</>}
           </span>
           <div className="lx-row">
             <button className="lx-btn" onClick={() => step(-1)} disabled={at === 0}>
-              Back
+              {tr("Back")}
             </button>
             <button className={`lx-btn${dead.has(cur.id) ? " danger" : ""}`} aria-pressed={dead.has(cur.id)} onClick={() => mark(cur.id, dead.has(cur.id))}>
-              {dead.has(cur.id) ? "Marked: didn't light" : "It didn't light"}
+              {dead.has(cur.id) ? tr("Marked: didn't light") : tr("It didn't light")}
             </button>
             <button className="lx-btn primary" onClick={() => (at! + 1 < lights.length ? step(1) : stop())}>
-              {at! + 1 < lights.length ? "Next" : "Finish"}
+              {at! + 1 < lights.length ? tr("Next") : tr("Finish")}
             </button>
             <label className="lx-check">
-              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Go on by itself
+              <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />{tr(" Go on by itself")}
             </label>
           </div>
         </div>
       )}
       {dead.size > 0 && (
         <div className="lx-test-dead">
-          <span className="lx-strong">Didn't light: </span>
+          <span className="lx-strong">{tr("Didn't light: ")}</span>
           {lights
             .filter((f) => dead.has(f.id))
-            .map((f) => `${f.name} (universe ${universeOf(f)}, address ${f.address})`)
+            .map((f) => tr`${f.name} (universe ${universeOf(f)}, address ${f.address})`)
             .join(", ")}
-          <span className="lx-muted"> Check its power, its DMX cable, and that its address on the light matches.</span>
+          <span className="lx-muted">{tr(" Check its power, its DMX cable, and that its address on the light matches.")}</span>
         </div>
       )}
     </section>

@@ -5,6 +5,7 @@ import { avantisSetName, avantisState, on, type AvantisSnapshot } from "../lib/t
 import { MicSelect } from "./PcoBits";
 import { askConfirm } from "../lib/dialogs";
 import { ProSetlistSwap } from "./ProSetlistSwap";
+import { tr, trn } from "../lib/i18n";
 
 // ---------------------------------------------------------------------------
 // Service setup wizard — the Sunday-morning (or Youth-night) runbook as four
@@ -14,7 +15,7 @@ import { ProSetlistSwap } from "./ProSetlistSwap";
 // order so setup never depends on remembering where each card lives.
 // ---------------------------------------------------------------------------
 
-const STEPS = ["Service", "ProPresenter", "Mics", "Board", "Done"] as const;
+const STEPS = [tr("Service"), "ProPresenter", tr("Mics"), tr("Board"), tr("Done")] as const;
 
 // Opened from Planning Center's Service setup button. It used to open by
 // itself, full screen, on the booth's first launch each day; that was removed
@@ -51,8 +52,8 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
 
   async function writeBoard() {
     const total = namePlan.reduce((n, p) => n + p.targets.length, 0);
-    const summary = namePlan.map((p) => `Mic ${p.mic} → ${p.label}`).join(" · ");
-    if (!(await askConfirm(`Rename ${total} channels on the ${consoleLabel(desk?.model)} for this week?\n${summary}`)))
+    const summary = namePlan.map((p) => tr`Mic ${p.mic} → ${p.label}`).join(" · ");
+    if (!(await askConfirm(tr`Rename ${total} channels on the ${consoleLabel(desk?.model)} for this week?\n${summary}`)))
       return;
     setWriting(true);
     try {
@@ -72,8 +73,8 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
       }
       setWrote(
         ok === total
-          ? `Wrote ${total} channel name(s) to the desk.`
-          : `Wrote ${ok} of ${total} channel name(s) — the desk refused the rest.`,
+          ? tr`Wrote ${total} channel name(s) to the desk.`
+          : tr`Wrote ${ok} of ${total} channel name(s) — the desk refused the rest.`,
       );
     } finally {
       setWriting(false);
@@ -104,7 +105,7 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
       >
         <div>
           <div className="card-head">
-            <h3>Service setup</h3>
+            <h3>{tr("Service setup")}</h3>
             <span className="muted small" style={{ flex: 1 }}>
               {STEPS.map((s, i) => (
                 <span key={s} style={{ marginRight: 10, opacity: i === step ? 1 : 0.45, fontWeight: i === step ? 700 : 400 }}>
@@ -120,7 +121,7 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
         {step === 0 && (
           <>
             <p className="muted small">
-              Which service are we setting up today?
+              {tr("Which service are we setting up today?")}
             </p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
               {pco.serviceTypes.map((st) => (
@@ -135,13 +136,13 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
             </div>
             {pco.plans.length > 0 && (
               <div className="field-row" style={{ alignItems: "center" }}>
-                <span style={{ width: 50 }}>Plan</span>
+                <span style={{ width: 50 }}>{tr("Plan", "planning center")}</span>
                 <select
                   className="input"
                   value={pco.selectedPlanId ?? ""}
                   onChange={(e) => pco.selectPlan(e.target.value)}
                 >
-                  <option value="">Choose…</option>
+                  <option value="">{tr("Choose…")}</option>
                   {pco.plans.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.date ? `${p.date} — ${p.title}` : p.title}
@@ -151,7 +152,7 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
               </div>
             )}
             {!pco.selectedPlanId && pco.selectedServiceTypeId && (
-              <p className="muted small">Pick the plan for this service.</p>
+              <p className="muted small">{tr("Pick the plan for this service.")}</p>
             )}
           </>
         )}
@@ -169,12 +170,10 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
         {step === 2 && (
           <>
             <p className="muted small">
-              Who's on which mic this week. Assignments come from the standing
-              template; change anyone who's different today. Red = two people
-              on one mic.
+              {tr("Who's on which mic this week. Assignments come from the standing template; change anyone who's different today. Red = two people on one mic.")}
             </p>
             {roster.length === 0 && (
-              <p className="muted small">Nobody scheduled on this plan yet.</p>
+              <p className="muted small">{tr("Nobody scheduled on this plan yet.")}</p>
             )}
             {roster.map((m) => {
               const info = pco.micFor(m.id, m.position);
@@ -200,26 +199,24 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
         {step === 3 && (
           <>
             <p className="muted small">
-              Stamp this week's names onto the {consoleLabel(desk?.model)}: each mic's primary and
-              mirror channel.
+              {tr("Stamp this week's names onto the ")}{consoleLabel(desk?.model)}{tr(": each mic's primary and mirror channel.")}
             </p>
             {!desk && (
               <p className="small" style={{ color: "var(--warn, #e6a23c)" }}>
-                The desk isn't connected, so names can't be written until
-                ProDeck can see it.
+                {tr("The desk isn't connected, so names can't be written until ProDeck can see it.")}
               </p>
             )}
             {namePlan.length === 0 && (
               <p className="muted small">
-                No mic assignments to write — set mics in the previous step.
+                {tr("No mic assignments to write — set mics in the previous step.")}
               </p>
             )}
             {namePlan.map((p) => (
               <div key={p.mic} className="field-row" style={{ padding: "2px 0" }}>
-                <span style={{ width: 70, fontWeight: 600 }}>Mic {p.mic}</span>
+                <span style={{ width: 70, fontWeight: 600 }}>{tr("Mic ")}{p.mic}</span>
                 <span>{p.label}</span>
                 <span className="muted small" style={{ marginLeft: "auto" }}>
-                  {p.targets.length} channel{p.targets.length === 1 ? "" : "s"}
+                  {trn(p.targets.length, "{0} channel", "{0} channels")}
                 </span>
               </div>
             ))}
@@ -227,10 +224,10 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
               className="btn primary"
               style={{ marginTop: 10 }}
               disabled={writing || !desk || namePlan.length === 0 || !deskControlSupported(desk.model)}
-              title={desk && !deskControlSupported(desk.model) ? "ProDeck can only watch a Yamaha desk for now, so it can't rename channels on it." : undefined}
+              title={desk && !deskControlSupported(desk.model) ? tr("ProDeck can only watch a Yamaha desk for now, so it can't rename channels on it.") : undefined}
               onClick={writeBoard}
             >
-              {writing ? "Writing…" : "Write names to the board"}
+              {writing ? tr("Writing…") : tr("Write names to the board")}
             </button>
             {wrote && <p className="muted small">✓ {wrote}</p>}
           </>
@@ -238,16 +235,15 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
 
         {step === 4 && (
           <>
-            <h2>You're all set 🎉</h2>
-            <p className="muted">Here's what's ready for today:</p>
+            <h2>{tr("You're all set 🎉")}</h2>
+            <p className="muted">{tr("Here's what's ready for today:")}</p>
             <ul className="muted small" style={{ lineHeight: 1.8 }}>
-              <li>Service: {pco.serviceTypes.find((s) => s.id === pco.selectedServiceTypeId)?.name ?? "—"} · {pco.plans.find((p) => p.id === pco.selectedPlanId)?.date ?? ""}</li>
-              <li>ProPresenter setlist swapped to this week's songs (your layout).</li>
-              <li>Mics confirmed{wrote ? " and written to the desk." : " — remember the desk write if you skipped it."}</li>
+              <li>{tr("Service: ")}{pco.serviceTypes.find((s) => s.id === pco.selectedServiceTypeId)?.name ?? "—"} · {pco.plans.find((p) => p.id === pco.selectedPlanId)?.date ?? ""}</li>
+              <li>{tr("ProPresenter setlist swapped to this week's songs (your layout).")}</li>
+              <li>{tr("Mics confirmed")}{wrote ? tr(" and written to the desk.") : tr(" — remember the desk write if you skipped it.")}</li>
             </ul>
             <p className="muted small">
-              Every step can be re-run any time — the same controls live on the
-              Planning Center tabs.
+              {tr("Every step can be re-run any time — the same controls live on the Planning Center tabs.")}
             </p>
           </>
         )}
@@ -255,7 +251,7 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           {step > 0 && step < STEPS.length - 1 && (
             <button className="btn" onClick={() => setStep(step - 1)}>
-              ← Back
+              {tr("← Back")}
             </button>
           )}
           <span style={{ flex: 1 }} />
@@ -268,11 +264,11 @@ export function ServiceWizard({ onClose }: { onClose: () => void }) {
                 else setStep(step + 1);
               }}
             >
-              Next →
+              {tr("Next →")}
             </button>
           ) : (
             <button className="btn primary" onClick={onClose}>
-              Done — let's go
+              {tr("Done — let's go")}
             </button>
           )}
         </div>

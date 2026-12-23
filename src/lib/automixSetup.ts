@@ -6,6 +6,7 @@
 // (settings.automix_roles), and rewrites the rules to this desk's names.
 
 import { DEFAULT_RULES, parseRules, type Move } from "./automix";
+import { tr } from "./i18n";
 
 export interface Role {
   id: string;
@@ -20,16 +21,16 @@ export interface Role {
 }
 
 export const ROLES: Role[] = [
-  { id: "eg", label: "Electric guitars", base: "EGs", nudge: true, words: /\b(eg|egs|e ?gtr|elec|electric|guitars?|gtrs?)\b/i },
-  { id: "keys", label: "Keys", base: "KEYs", nudge: true, words: /\b(keys?|piano|synth|organ)\b/i },
-  { id: "ag", label: "Acoustic guitars", base: "AGs", nudge: true, words: /\b(ag|ags|a ?gtr|acoustic|acc)\b/i },
+  { id: "eg", label: tr("Electric guitars"), base: "EGs", nudge: true, words: /\b(eg|egs|e ?gtr|elec|electric|guitars?|gtrs?)\b/i },
+  { id: "keys", label: tr("Keys"), base: "KEYs", nudge: true, words: /\b(keys?|piano|synth|organ)\b/i },
+  { id: "ag", label: tr("Acoustic guitars"), base: "AGs", nudge: true, words: /\b(ag|ags|a ?gtr|acoustic|acc)\b/i },
   { id: "pad", label: "Pad", base: "Pad", words: /\bpads?\b/i },
-  { id: "trx", label: "Tracks", base: "TRX", words: /\b(trx|tracks?|playback|mtx ?trk|stems?)\b/i },
-  { id: "drums", label: "Drums", base: "Drums", words: /\b(drums?|kit|dr)\b/i },
-  { id: "bass", label: "Bass", base: "ch 10", words: /\b(bass|bs|bgtr)\b/i },
-  { id: "bgv", label: "Backing vocals", base: "BGVs", words: /\b(bgvs?|backing|bvs?|choir|vox ?grp|harmony)\b/i },
-  { id: "lead", label: "Lead vocal", base: "Lead Voc", words: /\b(lead|ld|wl vox|main vox)\b/i },
-  { id: "fx", label: "Effects", base: "All FX", words: /\b(fx|efx|effects?|verb|reverb|delay)\b/i },
+  { id: "trx", label: tr("Tracks"), base: "TRX", words: /\b(trx|tracks?|playback|mtx ?trk|stems?)\b/i },
+  { id: "drums", label: tr("Drums"), base: "Drums", words: /\b(drums?|kit|dr)\b/i },
+  { id: "bass", label: tr("Bass"), base: "ch 10", words: /\b(bass|bs|bgtr)\b/i },
+  { id: "bgv", label: tr("Backing vocals"), base: "BGVs", words: /\b(bgvs?|backing|bvs?|choir|vox ?grp|harmony)\b/i },
+  { id: "lead", label: tr("Lead vocal"), base: "Lead Voc", words: /\b(lead|ld|wl vox|main vox)\b/i },
+  { id: "fx", label: tr("Effects"), base: "All FX", words: /\b(fx|efx|effects?|verb|reverb|delay)\b/i },
 ];
 
 /** The fader name each part uses now: the wizard's answer, else the default. */

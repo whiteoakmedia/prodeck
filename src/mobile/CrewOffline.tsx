@@ -14,6 +14,7 @@ import {
 import { ChartSheet } from "./ChartSheet";
 import { NextSlide } from "./NextSlide";
 import "./crewOffline.css";
+import { locale, tr } from "../lib/i18n";
 
 // S11 — booth offline. The nav is deliberately hidden: the LIVE features all
 // need the booth. But the week's plan doesn't — the crew-edge worker serves
@@ -79,9 +80,9 @@ function CloudSignIn({ onIn }: { onIn: () => void }) {
     setErr("");
     try {
       const r = await edgeFetch(`/plan?token=${encodeURIComponent(pw.trim())}`);
-      if (r.status === 401) throw new Error("That password didn't work.");
-      if (r.status === 429) throw new Error("Too many tries. Wait a few minutes.");
-      if (!r.ok && r.status !== 404) throw new Error("The crew address didn't answer.");
+      if (r.status === 401) throw new Error(tr("That password didn't work."));
+      if (r.status === 429) throw new Error(tr("Too many tries. Wait a few minutes."));
+      if (!r.ok && r.status !== 404) throw new Error(tr("The crew address didn't answer."));
       setWebToken(pw.trim());
       onIn();
     } catch (e) {
@@ -94,22 +95,22 @@ function CloudSignIn({ onIn }: { onIn: () => void }) {
     <div className="crew-card edge crew-offline-plan">
       <div className="crew-row-head">
         <span className="mono" style={{ color: "var(--accent-hi)" }}>
-          Sign in
+          {tr("Sign in")}
         </span>
       </div>
       <p className="crew-hint muted" style={{ margin: "4px 0 8px" }}>
-        Enter the crew password to see the week while the booth is off.
+        {tr("Enter the crew password to see the week while the booth is off.")}
       </p>
       <input
         className="crew-input"
         type="password"
-        placeholder="Crew password"
+        placeholder={tr("Crew password")}
         value={pw}
         onChange={(e) => setPw(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && go()}
       />
       <button className="crew-btn primary" style={{ marginTop: 8 }} disabled={busy} onClick={go}>
-        {busy ? "Checking" : "Sign in"}
+        {busy ? tr("Checking") : tr("Sign in")}
       </button>
       {err && <p className="crew-join-err">{err}</p>}
     </div>
@@ -200,14 +201,13 @@ function EdgeChat() {
     <div className="crew-card edge crew-offline-plan">
       <div className="crew-row-head">
         <span className="mono" style={{ color: "var(--accent-hi)" }}>
-          Team chat
+          {tr("Team chat")}
         </span>
-        <span className="mono-data crew-count-of">via cloud</span>
+        <span className="mono-data crew-count-of">{tr("via cloud")}</span>
       </div>
       {msgs.length === 0 && (
         <p className="crew-hint muted" style={{ margin: "4px 0" }}>
-          Nothing yet. Messages sent here reach the whole team and land in the
-          booth feed when it's back.
+          {tr("Nothing yet. Messages sent here reach the whole team and land in the booth feed when it's back.")}
         </p>
       )}
       {msgs.map((m) => (
@@ -216,7 +216,7 @@ function EdgeChat() {
             {m.from}
           </span>
           <span className="crew-hint muted" style={{ marginLeft: 6 }}>
-            {new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            {new Date(m.ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" })}
           </span>
           <div>{m.text}</div>
         </div>
@@ -226,19 +226,19 @@ function EdgeChat() {
           <input
             className="crew-input"
             style={{ flex: 1, minWidth: 0 }}
-            placeholder="Message the team…"
+            placeholder={tr("Message the team…")}
             value={text}
             maxLength={500}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
           />
           <button className="crew-btn primary" style={{ width: "auto" }} disabled={busy} onClick={send}>
-            Send
+            {tr("Send")}
           </button>
         </div>
       ) : (
         <p className="crew-hint muted" style={{ marginTop: 8 }}>
-          Set up your crew profile (when the booth is back) to send messages.
+          {tr("Set up your crew profile (when the booth is back) to send messages.")}
         </p>
       )}
       {err && <p className="crew-join-err">{err}</p>}
@@ -268,9 +268,9 @@ function EdgeJoin({
   const submit = async () => {
     const n = name.trim();
     setErr("");
-    if (n.length < 2) return setErr("Enter your name (tap it above if it's listed).");
-    if (!/^\d{4}$/.test(pin)) return setErr("PIN must be exactly 4 digits.");
-    if (pin !== pin2) return setErr("PINs don't match.");
+    if (n.length < 2) return setErr(tr("Enter your name (tap it above if it's listed)."));
+    if (!/^\d{4}$/.test(pin)) return setErr(tr("PIN must be exactly 4 digits."));
+    if (pin !== pin2) return setErr(tr("PINs don't match."));
     setBusy(true);
     try {
       const r = await edgeFetch(`/register`, {
@@ -294,14 +294,14 @@ function EdgeJoin({
     <div className="crew-card edge crew-offline-plan">
       <div className="crew-row-head">
         <span className="mono" style={{ color: "var(--accent-hi)" }}>
-          Join the crew
+          {tr("Join the crew")}
         </span>
-        <span className="mono-data crew-count-of">works booth-off</span>
+        <span className="mono-data crew-count-of">{tr("works booth-off")}</span>
       </div>
       {roster.length > 0 && (
         <>
           <p className="crew-hint muted" style={{ margin: "4px 0" }}>
-            Tap your name on this week's plan
+            {tr("Tap your name on this week's plan")}
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "4px 0 8px" }}>
             {roster.slice(0, 24).map((m) => (
@@ -319,13 +319,13 @@ function EdgeJoin({
             ))}
           </div>
           <p className="crew-hint muted" style={{ margin: "0 0 4px" }}>
-            or type it
+            {tr("or type it")}
           </p>
         </>
       )}
       <input
         className="crew-input"
-        placeholder="Your name"
+        placeholder={tr("Your name")}
         value={name}
         maxLength={32}
         onChange={(e) => {
@@ -337,7 +337,7 @@ function EdgeJoin({
         <input
           className="crew-input"
           style={{ flex: 1, minWidth: 0 }}
-          placeholder="4-digit PIN"
+          placeholder={tr("4-digit PIN")}
           inputMode="numeric"
           type="password"
           value={pin}
@@ -347,7 +347,7 @@ function EdgeJoin({
         <input
           className="crew-input"
           style={{ flex: 1, minWidth: 0 }}
-          placeholder="Confirm PIN"
+          placeholder={tr("Confirm PIN")}
           inputMode="numeric"
           type="password"
           value={pin2}
@@ -361,11 +361,10 @@ function EdgeJoin({
         disabled={busy}
         onClick={submit}
       >
-        {busy ? "Joining…" : "Join"}
+        {busy ? tr("Joining…") : tr("Join")}
       </button>
       <p className="crew-hint muted" style={{ marginTop: 6 }}>
-        You can chat right away. The booth finishes your account (and an admin
-        approves it) the next time it's on.
+        {tr("You can chat right away. The booth finishes your account (and an admin approves it) the next time it's on.")}
       </p>
       {err && <p className="crew-join-err">{err}</p>}
     </div>
@@ -462,7 +461,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
 
   const joined = !!localStorage.getItem(CREW_SESSION_KEY);
   const fmtDay = (ts: number) =>
-    new Date(ts).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+    new Date(ts).toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" });
 
   if (chart) {
     return (
@@ -476,7 +475,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
     );
   }
 
-  const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const fmtTime = (ts: number) => new Date(ts).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
   const onTeam = team.filter((m) => !isDeclined(m.status));
   const fromBooth = edge?.source === "booth";
 
@@ -487,14 +486,14 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
         <img className="crew-off-mark" src={markWhite} alt="" aria-hidden />
         <div className="crew-off-status-text">
           <div className="crew-off-status-title">
-            <span className="pulse-dot" style={{ background: "var(--warn)" }} /> The booth is off
+            <span className="pulse-dot" style={{ background: "var(--warn)" }} />{tr(" The booth is off")}
           </div>
           <div className="crew-off-status-sub">
             {fromBooth
               ? cloudCopyLine(edge?.sentMs ?? 0).replace(/^The booth is off\. /, "")
               : edge
-                ? "This week, live from Planning Center."
-                : "Waiting for it to come back."}
+                ? tr("This week, live from Planning Center.")
+                : tr("Waiting for it to come back.")}
           </div>
         </div>
       </header>
@@ -504,12 +503,12 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
       {/* Your Sunday first: it's what a volunteer opens this for. */}
       {edge && (arrival.scheduled || guide) && (
         <section className="crew-off-card accent">
-          <div className="crew-off-kicker">Your Sunday</div>
+          <div className="crew-off-kicker">{tr("Your Sunday")}</div>
           {arrival.scheduled && (
             <div className="crew-off-call">
-              <span className="crew-off-call-time">{callTs ? fmtTime(callTs) : "Scheduled"}</span>
+              <span className="crew-off-call-time">{callTs ? fmtTime(callTs) : tr("Scheduled")}</span>
               <span className="crew-off-call-meta">
-                {callTs ? `Call time, ${new Date(callTs).toLocaleDateString([], { weekday: "long" })}` : "No call time set"}
+                {callTs ? tr`Call time, ${new Date(callTs).toLocaleDateString(locale(), { weekday: "long" })}` : tr("No call time set")}
                 {arrival.position ? ` · ${arrival.position}` : ""}
               </span>
             </div>
@@ -520,22 +519,22 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
 
       <div className="crew-off-actions">
         <button className="crew-btn primary" onClick={onCached}>
-          Checklist
+          {tr("Checklist")}
         </button>
         <button className="crew-btn quiet" onClick={() => setGame(true)}>
-          Play Next Slide
+          {tr("Play Next Slide")}
         </button>
       </div>
 
       {edge && (
         <section className="crew-off-card">
           <div className="crew-off-head">
-            <span className="crew-off-kicker">This week</span>
+            <span className="crew-off-kicker">{tr("This week")}</span>
             <span className="crew-off-date">{edge.plan.date}</span>
           </div>
           {nextTime?.ts && (
             <div className="crew-off-when">
-              {nextTime.name || nextTime.type || "Service"}, {fmtDay(nextTime.ts)}
+              {nextTime.name || nextTime.type || tr("Service")}, {fmtDay(nextTime.ts)}
             </div>
           )}
           <ol className="crew-off-plan">
@@ -562,7 +561,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
                       <span className="crew-off-song-main">
                         <span className="crew-off-song-title">{s.title}</span>
                         <span className="crew-off-song-sub">
-                          {[s.leader, chartable ? "Chart" : ""].filter(Boolean).join(" · ")}
+                          {[s.leader, chartable ? tr("Chart") : ""].filter(Boolean).join(" · ")}
                         </span>
                       </span>
                       {s.key && <span className="crew-off-key">{s.key}</span>}
@@ -580,7 +579,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
           </ol>
           {onTeam.length > 0 && (
             <details className="crew-off-team">
-              <summary>Who's on this week ({onTeam.length})</summary>
+              <summary>{tr("Who's on this week (")}{onTeam.length})</summary>
               {onTeam.map((m) => (
                 <div key={m.id + m.position} className="crew-off-item">
                   <span className="crew-off-item-title">{m.name}</span>
@@ -590,7 +589,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
             </details>
           )}
           <p className="crew-off-foot">
-            {fromBooth ? "As the booth last sent it." : "Tap a song for its chart. Pages and check in come back with the booth."}
+            {fromBooth ? tr("As the booth last sent it.") : tr("Tap a song for its chart. Pages and check in come back with the booth.")}
           </p>
         </section>
       )}
@@ -605,7 +604,7 @@ export function CrewOffline({ onCached }: { onCached: () => void }) {
       )}
       <EdgeChat />
       {tried && !edge && getWebToken() && (
-        <p className="crew-hint muted">The week's plan wasn't reachable either. Check your connection.</p>
+        <p className="crew-hint muted">{tr("The week's plan wasn't reachable either. Check your connection.")}</p>
       )}
       {game && <NextSlide onClose={() => setGame(false)} />}
     </div>

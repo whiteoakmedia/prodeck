@@ -1,3 +1,5 @@
+import { tr } from "./i18n";
+
 // Next Slide: the lyrics operator's job as a game, for the booth-off screen
 // (src/mobile/NextSlide.tsx). A line lights up word by word as if it's being
 // sung; tap Next slide right as the last word lands. Too early cuts the room
@@ -84,11 +86,11 @@ export const onTime = (v: Verdict) => v === "perfect" || v === "good";
 
 /** Plain words for each verdict, shown over the stage screen. */
 export const VERDICT_TEXT: Record<Verdict, string> = {
-  perfect: "Clean change",
-  good: "On time",
-  early: "Too early: they were still singing that line",
-  late: "Late: the room waited on the slide",
-  missed: "Missed it: the room sang to an old slide",
+  perfect: tr("Clean change"),
+  good: tr("On time"),
+  early: tr("Too early: they were still singing that line"),
+  late: tr("Late: the room waited on the slide"),
+  missed: tr("Missed it: the room sang to an old slide"),
 };
 
 /** The line after (song, line), walking every hymn in order and around. */

@@ -19,6 +19,7 @@ import {
 } from "./lib/tauri";
 import { useChat } from "./chatStore";
 import { CREW_SESSION_KEY, CREW_ID_KEY } from "./chatStore";
+import { tr } from "./lib/i18n";
 
 // Pages — the priority channel (design/mobile S06/S07). Chat is a feed you read
 // when you look; a page takes the screen and buzzes until confirmed.
@@ -196,7 +197,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       : await pageSend(nameRef.current || "Booth", body, recipientIds, buzz);
     // A booth that answered with nothing (an old build, the demo) mustn't
     // put an empty page in the list: every screen that lists pages reads it.
-    if (!page || typeof page !== "object") throw new Error("The booth didn't confirm the page. Check it reached people.");
+    if (!page || typeof page !== "object") throw new Error(tr("The booth didn't confirm the page. Check it reached people."));
     setPages((prev) => [...prev.filter((x) => x.id !== page.id), page]);
     return page;
   }

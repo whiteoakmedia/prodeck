@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useChat } from "../chatStore";
 import { productionRoster, usePco } from "../pcoStore";
 import { INVITE_KEY, IS_SHOTS, SHOT_TAB, inviteInfo } from "../lib/tauri";
+import { locale, tr } from "../lib/i18n";
 
 // S02a / S02b — join, PIN, waiting for approval (design/mobile/README.md).
 //
@@ -80,13 +81,13 @@ export function CrewJoin() {
           if (!/is taken/i.test(String(e))) throw e;
           setSignIn(true);
           setPin("");
-          setErr(`Someone here already uses the name ${name.trim()}. If that's you, type your PIN to sign in. If not, tap I'm new and add your last initial.`);
+          setErr(tr`Someone here already uses the name ${name.trim()}. If that's you, type your PIN to sign in. If not, tap I'm new and add your last initial.`);
           return;
         }
         if (invite) localStorage.removeItem(INVITE_KEY); // claimed
         localStorage.setItem(
           PENDING_AT_KEY,
-          new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+          new Date().toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }),
         );
       } else if (mode === "signin") {
         await chat.login(name.trim(), p);
@@ -99,7 +100,7 @@ export function CrewJoin() {
       // at the booth. Without this the device is stranded: it stays in unlock
       // mode forever, asking for the PIN of an account that doesn't exist.
       if (mode === "signin" && /no such name|register first/i.test(msg)) {
-        setErr(`No account called ${name.trim()} at this booth. Check the spelling, or join instead.`);
+        setErr(tr`No account called ${name.trim()} at this booth. Check the spelling, or join instead.`);
         setPin("");
         return;
       }
@@ -107,7 +108,7 @@ export function CrewJoin() {
         chat.forgetDevice();
         setName("");
         setPin("");
-        setErr("That account no longer exists at the booth. Join again below.");
+        setErr(tr("That account no longer exists at the booth. Join again below."));
         return;
       }
       setErr(msg);
@@ -161,19 +162,19 @@ export function CrewJoin() {
           <div className="crew-wait-head">
             <span className="pulse-dot" style={{ background: "var(--warn)" }} />
             <span className="mono" style={{ color: "var(--warn)" }}>
-              Waiting for booth
+              {tr("Waiting for booth")}
             </span>
           </div>
-          <p className="crew-wait-title">You're all set. Waiting for the booth</p>
+          <p className="crew-wait-title">{tr("You're all set. Waiting for the booth")}</p>
           <p className="crew-wait-body">
-            {pendingAt ? `Requested ${pendingAt}. ` : ""}
+            {pendingAt ? tr`Requested ${pendingAt}. ` : ""}
             {canPoll
-              ? "This screen checks every few seconds and signs you in the moment you're approved. Keep it open."
-              : "Enter your PIN below to check whether you've been approved."}
+              ? tr("This screen checks every few seconds and signs you in the moment you're approved. Keep it open.")
+              : tr("Enter your PIN below to check whether you've been approved.")}
           </p>
         </div>
         <p className="crew-join-help">
-          At the booth it's one tap: <strong>Settings → Crew Members → Approve</strong>.
+          {tr("At the booth it's one tap: ")}<strong>{tr("Settings → Crew Members → Approve")}</strong>.
         </p>
         {!canPoll && (
           <>
@@ -188,7 +189,7 @@ export function CrewJoin() {
               disabled={busy || pin.length !== 4}
               onClick={() => submit(pin)}
             >
-              {busy ? "Checking…" : "Check now"}
+              {busy ? tr("Checking…") : tr("Check now")}
             </button>
           </>
         )}
@@ -201,20 +202,20 @@ export function CrewJoin() {
     <div className="crew-join">
       <h1 className="crew-join-title">
         {mode === "unlock"
-          ? `Welcome back, ${chat.name}`
+          ? tr`Welcome back, ${chat.name}`
           : mode === "signin"
-            ? "Sign in"
+            ? tr("Sign in")
             : inviteReady
-            ? `Almost there, ${name.split(" ")[0]}!`
-            : "Join the crew"}
+            ? tr`Almost there, ${name.split(" ")[0]}!`
+            : tr("Join the crew")}
       </h1>
 
       {mode !== "unlock" && !invite && (
-        <div className="crew-seg crew-join-seg" role="tablist" aria-label="New or returning">
+        <div className="crew-seg crew-join-seg" role="tablist" aria-label={tr("New or returning")}>
           {(
             [
-              ["register", "I'm new"],
-              ["signin", "I have an account"],
+              ["register", tr("I'm new")],
+              ["signin", tr("I have an account")],
             ] as const
           ).map(([m, label]) => (
             <button
@@ -236,12 +237,11 @@ export function CrewJoin() {
 
       {mode === "register" && inviteReady && (
         <p className="crew-join-help">
-          You're invited{role ? ` as ${role}` : ""} and already approved. Just
-          pick a 4-digit PIN below and you're in.
+          {tr("You're invited")}{role ? tr` as ${role}` : ""}{tr(" and already approved. Just pick a 4-digit PIN below and you're in.")}
         </p>
       )}
       {mode === "register" && invite && !inviteReady && (
-        <p className="crew-join-help">Checking your invite…</p>
+        <p className="crew-join-help">{tr("Checking your invite…")}</p>
       )}
 
       {mode !== "unlock" && !invite && (
@@ -249,7 +249,7 @@ export function CrewJoin() {
           {roster.length > 0 && (
             <>
               <p className="crew-join-help">
-                {mode === "signin" ? "Tap your name, or type it below" : "Tap your name on this week's plan"}
+                {mode === "signin" ? tr("Tap your name, or type it below") : tr("Tap your name on this week's plan")}
               </p>
               <div className="crew-roster">
                 {roster.map((m) => {
@@ -264,17 +264,17 @@ export function CrewJoin() {
                       }}
                     >
                       <span className="crew-recip-name">{m.name}</span>
-                      <span className="mono-data crew-recip-seen">{m.position || "No position"}</span>
+                      <span className="mono-data crew-recip-seen">{m.position || tr("No position")}</span>
                     </button>
                   );
                 })}
               </div>
-              {mode === "register" && <p className="crew-join-help">or type it</p>}
+              {mode === "register" && <p className="crew-join-help">{tr("or type it")}</p>}
             </>
           )}
           <input
             className="crew-input"
-            placeholder="Your name"
+            placeholder={tr("Your name")}
             value={name}
             autoCapitalize="words"
             onChange={(e) => {
@@ -284,7 +284,7 @@ export function CrewJoin() {
           />
           {role && mode === "register" && (
             <p className="crew-join-help">
-              Role: <strong>{role}</strong>
+              {tr("Role: ")}<strong>{role}</strong>
             </p>
           )}
         </>
@@ -293,8 +293,8 @@ export function CrewJoin() {
       <PinDots pin={pin} />
       <p className="crew-join-help">
         {mode === "unlock" || mode === "signin"
-          ? "Enter your 4-digit PIN"
-          : "Pick a 4 digit PIN. You'll use it to unlock on this phone"}
+          ? tr("Enter your 4-digit PIN")
+          : tr("Pick a 4 digit PIN. You'll use it to unlock on this phone")}
       </p>
 
       <Keypad
@@ -303,7 +303,7 @@ export function CrewJoin() {
         extra={
           mode === "unlock" ? (
             <button className="crew-key ghost" onClick={() => setForgot((v) => !v)}>
-              Forgot
+              {tr("Forgot")}
             </button>
           ) : null
         }
@@ -312,7 +312,7 @@ export function CrewJoin() {
       {forgot && (
         <>
           <p className="crew-join-help">
-            Ask the booth to reset you under <strong>Settings → Crew</strong>, then join again.
+            {tr("Ask the booth to reset you under ")}<strong>{tr("Settings → Crew")}</strong>{tr(", then join again.")}
           </p>
           <button
             className="crew-link"
@@ -324,7 +324,7 @@ export function CrewJoin() {
               setForgot(false);
             }}
           >
-            Use a different name
+            {tr("Use a different name")}
           </button>
         </>
       )}
@@ -335,14 +335,14 @@ export function CrewJoin() {
           disabled={busy || pin.length !== 4 || !name.trim()}
           onClick={() => submit(pin)}
         >
-          {busy ? "Sending…" : "Confirm PIN"}
+          {busy ? tr("Sending…") : tr("Confirm PIN")}
         </button>
       )}
       {/* Sign in goes by itself on the 4th digit once there's a name. Typed
           the other way round (PIN first), this is the way to finish. */}
       {mode === "signin" && pin.length === 4 && name.trim() && !busy && (
         <button className="crew-btn primary" onClick={() => submit(pin)}>
-          Sign in
+          {tr("Sign in")}
         </button>
       )}
 
@@ -383,7 +383,7 @@ function Keypad({
       <button className="crew-key" onClick={() => onPress("0")}>
         0
       </button>
-      <button className="crew-key ghost" onClick={onBack} aria-label="Delete">
+      <button className="crew-key ghost" onClick={onBack} aria-label={tr("Delete")}>
         ⌫
       </button>
     </div>

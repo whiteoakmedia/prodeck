@@ -25,6 +25,7 @@ import {
   type Board,
   type BoardRow,
 } from "../lib/nextSlideBoard";
+import { tr } from "../lib/i18n";
 
 // Next Slide (lib/nextSlide.ts): a stage screen shows a lyric line lighting up
 // word by word; tap Next slide as the last word lands. A confidence monitor
@@ -142,9 +143,9 @@ export function NextSlide({ onClose }: { onClose: () => void }) {
         </div>
         <div className="ns-top-actions">
           <button className="ns-board-btn" onClick={openBoard}>
-            Leaderboard
+            {tr("Leaderboard")}
           </button>
-          <button className="ns-close" onClick={close} aria-label="Close the game">
+          <button className="ns-close" onClick={close} aria-label={tr("Close the game")}>
             ✕
           </button>
         </div>
@@ -153,8 +154,7 @@ export function NextSlide({ onClose }: { onClose: () => void }) {
       <div className={`ns-screen${verdict && !good ? " off" : ""}`} aria-live="polite">
         {phase === "ready" ? (
           <p className="ns-intro">
-            Change the slide right as the last word is sung. Too early cuts the line off. Too late leaves the room
-            waiting.
+            {tr("Change the slide right as the last word is sung. Too early cuts the line off. Too late leaves the room waiting.")}
           </p>
         ) : (
           <p className="ns-line">
@@ -169,14 +169,14 @@ export function NextSlide({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="ns-confidence">
-        <span className="ns-next-label">Next</span>
+        <span className="ns-next-label">{tr("Next")}</span>
         <span className="ns-next-text">{phase === "ready" ? text : upText}</span>
       </div>
 
       <div className="ns-stats">
         <div>
           <div className="ns-stat">{streak}</div>
-          <div className="ns-stat-label">Streak</div>
+          <div className="ns-stat-label">{tr("Streak")}</div>
         </div>
         <div>
           <div className="ns-stat">{tempo(slides, streak).toFixed(1)}x</div>
@@ -184,12 +184,12 @@ export function NextSlide({ onClose }: { onClose: () => void }) {
         </div>
         <div>
           <div className="ns-stat">{best}</div>
-          <div className="ns-stat-label">Your best</div>
+          <div className="ns-stat-label">{tr("Your best")}</div>
         </div>
       </div>
 
       <button className="ns-go" onPointerDown={tap}>
-        {phase === "ready" ? "Start" : "Next slide"}
+        {phase === "ready" ? tr("Start") : tr("Next slide")}
       </button>
       {board && <BoardPanel onClose={() => setBoard(false)} />}
     </div>
@@ -236,23 +236,23 @@ function BoardPanel({ onClose }: { onClose: () => void }) {
   const you = view?.you ?? null;
 
   return (
-    <div className="ns-board" role="dialog" aria-label="Leaderboard">
+    <div className="ns-board" role="dialog" aria-label={tr("Leaderboard")}>
       <div className="ns-top">
         <div>
-          <div className="ns-title">Leaderboard</div>
-          <div className="ns-song">Every church on ProDeck</div>
+          <div className="ns-title">{tr("Leaderboard")}</div>
+          <div className="ns-song">{tr("Every church on ProDeck")}</div>
         </div>
-        <button className="ns-close" onClick={onClose} aria-label="Back to the game">
+        <button className="ns-close" onClick={onClose} aria-label={tr("Back to the game")}>
           ✕
         </button>
       </div>
 
       <div className="ns-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "week"} className={tab === "week" ? "on" : ""} onClick={() => setTab("week")}>
-          This week
+          {tr("This week")}
         </button>
         <button role="tab" aria-selected={tab === "all"} className={tab === "all" ? "on" : ""} onClick={() => setTab("all")}>
-          All time
+          {tr("All time")}
         </button>
       </div>
 
@@ -268,20 +268,20 @@ function BoardPanel({ onClose }: { onClose: () => void }) {
           </li>
         ))}
         {view && view.top.length === 0 && (
-          <li className="ns-empty">{tab === "week" ? "Nobody yet this week. Be the first." : "Nobody yet."}</li>
+          <li className="ns-empty">{tab === "week" ? tr("Nobody yet this week. Be the first.") : tr("Nobody yet.")}</li>
         )}
-        {!view && !err && <li className="ns-empty">Loading</li>}
+        {!view && !err && <li className="ns-empty">{tr("Loading")}</li>}
       </ol>
 
       {you && (
         <div className="ns-you">
-          You: {ordinal(you.rank)}, best {you.best}
+          {tr("You: ")}{ordinal(you.rank)}{tr(", best ")}{you.best}
         </div>
       )}
 
       {editing ? (
         <div className="ns-nick-card">
-          <label htmlFor="ns-nick">Your name on the board</label>
+          <label htmlFor="ns-nick">{tr("Your name on the board")}</label>
           <div className="ns-nick-row">
             <input
               id="ns-nick"
@@ -292,19 +292,19 @@ function BoardPanel({ onClose }: { onClose: () => void }) {
               onKeyDown={(e) => e.key === "Enter" && void save()}
             />
             <button className="ns-save" disabled={!!problem || busy} onClick={() => void save()}>
-              {busy ? "Saving" : "Save"}
+              {busy ? tr("Saving") : tr("Save")}
             </button>
           </div>
           {nick && problem && <p className="ns-nick-problem">{problem}</p>}
           <p className="ns-fine">
-            Your nickname, your church's crew name and your best streak are shown to crew at every church using ProDeck.
+            {tr("Your nickname, your church's crew name and your best streak are shown to crew at every church using ProDeck.")}
           </p>
         </div>
       ) : (
         <div className="ns-nick-done">
-          On the board as <strong>{savedNick()}</strong>
+          {tr("On the board as ")}<strong>{savedNick()}</strong>
           <button className="crew-link" onClick={() => setEditing(true)}>
-            Change
+            {tr("Change")}
           </button>
         </div>
       )}

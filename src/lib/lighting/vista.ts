@@ -61,6 +61,7 @@
 // the padding and a closing list naming this very type) reads cleanly.
 
 import type { PatchRow } from "./patchImport";
+import { tr, trn } from "../i18n";
 
 export interface VistaFixture {
   /** The fixture number in Vista (what the operator types). */
@@ -483,7 +484,7 @@ export function parseVistaBody(body: Uint8Array): VistaShow {
     if (rec) records.push(rec);
     else unreadable++;
   }
-  if (unreadable) problems.push(`${unreadable} fixture ${unreadable === 1 ? "record" : "records"} in the file couldn't be read, so ${unreadable === 1 ? "it was" : "they were"} left out.`);
+  if (unreadable) problems.push(trn(unreadable, "{0} fixture record in the file couldn't be read, so it was left out.", "{0} fixture records in the file couldn't be read, so they were left out."));
 
   // Which fixtures are in the show's fixture map: the id written twice (map
   // key, then pointer) right before the pointer's flag.
@@ -513,8 +514,8 @@ export function parseVistaBody(body: Uint8Array): VistaShow {
       outside++;
       continue;
     }
-    const typeName = type?.name || "Unknown type";
-    const who = `Fixture ${r.number} (${typeName})`;
+    const typeName = type?.name || tr("Unknown type");
+    const who = tr`Fixture ${r.number} (${typeName})`;
     const slots = [...r.slots];
     let channels = type?.channels ?? 0;
     for (const c of r.childIds) {
@@ -524,17 +525,17 @@ export function parseVistaBody(body: Uint8Array): VistaShow {
       channels = Math.max(channels, types.get(kid.typeId)?.channels ?? 0);
     }
     if (!slots.length) {
-      problems.push(`${who} has no DMX address in the show, so it was left out.`);
+      problems.push(tr`${who} has no DMX address in the show, so it was left out.`);
       continue;
     }
     const universe = Math.min(...slots.map((s) => s.universe));
     const mine = slots.filter((s) => s.universe === universe).map((s) => s.slot);
     const lo = Math.min(...mine);
     const hi = Math.max(...mine);
-    if (slots.some((s) => s.universe !== universe)) problems.push(`${who} is split across universes; it was placed on universe ${universe + 1} only.`);
+    if (slots.some((s) => s.universe !== universe)) problems.push(tr`${who} is split across universes; it was placed on universe ${universe + 1} only.`);
     if (!channels) channels = hi - lo + 1;
     else if (hi - lo + 1 > channels) {
-      problems.push(`${who} uses ${hi - lo + 1} channels in the show but its type lists ${channels}; check its footprint.`);
+      problems.push(tr`${who} uses ${hi - lo + 1} channels in the show but its type lists ${channels}; check its footprint.`);
       channels = hi - lo + 1;
     }
     const { model, mode } = splitMode(typeName);
@@ -550,12 +551,12 @@ export function parseVistaBody(body: Uint8Array): VistaShow {
       ...(r.label ? { label: r.label } : {}),
     });
   }
-  if (outside) problems.push(`${outside} ${outside === 1 ? "fixture" : "fixtures"} saved in the file ${outside === 1 ? "isn't" : "aren't"} in the show's patch (spare or deleted lights), so ${outside === 1 ? "it was" : "they were"} skipped.`);
+  if (outside) problems.push(trn(outside, "{0} fixture saved in the file isn't in the show's patch (spare or deleted lights), so it was skipped.", "{0} fixtures saved in the file aren't in the show's patch (spare or deleted lights), so they were skipped."));
 
   // The same number twice: keep both, the volunteer decides.
   const seen = new Map<number, number>();
   for (const f of fixtures) seen.set(f.number, (seen.get(f.number) ?? 0) + 1);
-  for (const [n, k] of seen) if (k > 1) problems.push(`Fixture number ${n} is used ${k} times in the show.`);
+  for (const [n, k] of seen) if (k > 1) problems.push(tr`Fixture number ${n} is used ${k} times in the show.`);
 
   fixtures.sort((x, y) => x.number - y.number || x.universe - y.universe || x.address - y.address);
   return { fixtures, problems };
@@ -603,7 +604,7 @@ export async function parseVistaShow(bytes: Uint8Array): Promise<VistaShow> {
   // The first u32 is the file format: 0xab (171) from current Vista 3, 0xa9
   // (169) from 2024 builds. Take any sensible value; the header text decides.
   const format = bytes.length >= 32 ? b.u32(0) : 0;
-  if (format < 100 || format > 0xffff) return fail("This doesn't look like a Vista 3 show file (.v3s).");
+  if (format < 100 || format > 0xffff) return fail(tr("This doesn't look like a Vista 3 show file (.v3s)."));
   let savedWith: string | undefined;
   let p = 4;
   try {
@@ -611,7 +612,7 @@ export async function parseVistaShow(bytes: Uint8Array): Promise<VistaShow> {
     savedWith = s.text ?? undefined;
     p = s.end + 16;
   } catch {
-    return fail("This Vista show file is cut short or damaged.");
+    return fail(tr("This Vista show file is cut short or damaged."));
   }
   // The zlib stream starts right after the header: 0x78 then a byte that makes
   // the pair a multiple of 31. Look a little either side in case a build
@@ -623,15 +624,15 @@ export async function parseVistaShow(bytes: Uint8Array): Promise<VistaShow> {
       break;
     }
   }
-  if (z < 0) return fail("This Vista show file isn't in a form ProDeck can read (no compressed show data found).");
+  if (z < 0) return fail(tr("This Vista show file isn't in a form ProDeck can read (no compressed show data found)."));
   let body: Uint8Array;
   try {
     body = await inflate(bytes.subarray(z));
   } catch {
-    return fail("This Vista show file is damaged: its show data won't unpack.");
+    return fail(tr("This Vista show file is damaged: its show data won't unpack."));
   }
   const show = parseVistaBody(body);
-  if (!show.fixtures.length && !show.problems.length) show.problems.push("No patched fixtures were found in this Vista show.");
+  if (!show.fixtures.length && !show.problems.length) show.problems.push(tr("No patched fixtures were found in this Vista show."));
   return { ...show, savedWith };
 }
 

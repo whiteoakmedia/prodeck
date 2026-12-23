@@ -17,6 +17,7 @@ import { usePco } from "../../pcoStore";
 import { useProDeck } from "../../store";
 import { LevelBar, WizardShell } from "./WizardShell";
 import { useLevels, usePeakHold } from "./useLevels";
+import { tr, trn } from "../../lib/i18n";
 
 // Automix, set up in order: the console, which of its faders plays each part,
 // the instruments' own feeds, backing vocals, where the timing comes from,
@@ -25,13 +26,13 @@ import { useLevels, usePeakHold } from "./useLevels";
 // the fader answers and the two have to change together.
 
 const STEPS = [
-  { id: "console", label: "Console" },
+  { id: "console", label: tr("Console") },
   { id: "faders", label: "Faders" },
-  { id: "feeds", label: "Instrument feeds" },
-  { id: "bgv", label: "Backing vocals" },
-  { id: "timing", label: "Song timing" },
-  { id: "speech", label: "Speech mics" },
-  { id: "review", label: "Review" },
+  { id: "feeds", label: tr("Instrument feeds") },
+  { id: "bgv", label: tr("Backing vocals") },
+  { id: "timing", label: tr("Song timing") },
+  { id: "speech", label: tr("Speech mics") },
+  { id: "review", label: tr("Review") },
 ];
 
 const CONSOLES = [
@@ -174,7 +175,7 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
       });
       await refreshSettings();
       await avantisReconnect().catch(() => {});
-      setMsg("Saved. ProDeck is connecting to the console…");
+      setMsg(tr("Saved. ProDeck is connecting to the console…"));
     } catch (e) {
       setMsg(String(e));
     } finally {
@@ -242,13 +243,13 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
         <input className="input" type="number" id={id} min={0} max={256} value={value} onChange={(e) => set(Math.max(0, parseInt(e.target.value, 10) || 0))} />
       </label>
       <LevelBar db={value > 0 ? held[value - 1] : undefined} />
-      <span className="muted small">{value > 0 ? trackNames[String(value)] || hint : "Not used"}</span>
+      <span className="muted small">{value > 0 ? trackNames[String(value)] || hint : tr("Not used")}</span>
     </div>
   );
 
   return (
     <WizardShell
-      title="Set up Automix"
+      title={tr("Set up Automix")}
       steps={steps}
       at={at}
       onGo={(i) => {
@@ -260,40 +261,40 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
       actions={
         at < STEPS.length - 1 ? (
           <button className="btn primary" disabled={busy || (at === 0 && !connected)} onClick={() => setAt(at + 1)}>
-            Next
+            {tr("Next")}
           </button>
         ) : (
           <button className="btn primary" disabled={busy || moments === 0} onClick={save}>
-            {busy ? "Saving…" : "Save"}
+            {busy ? tr("Saving…") : tr("Save")}
           </button>
         )
       }
     >
       {at === 0 && (
         <>
-          <h2>Connect the console</h2>
-          <p className="wz-lead">Automix moves your faders at the right moments in each song, so ProDeck needs to reach the console on the network.</p>
+          <h2>{tr("Connect the console")}</h2>
+          <p className="wz-lead">{tr("Automix moves your faders at the right moments in each song, so ProDeck needs to reach the console on the network.")}</p>
           {!deskControlSupported(desk?.model || s?.avantis_model) && (
-            <p className="wz-warn">ProDeck can only watch a Yamaha desk for now, so Automix can't move its faders yet. Everything else still mirrors live.</p>
+            <p className="wz-warn">{tr("ProDeck can only watch a Yamaha desk for now, so Automix can't move its faders yet. Everything else still mirrors live.")}</p>
           )}
           {connected ? (
             <p className="wz-ok">
-              Connected to the {CONSOLES.find((c) => c.id === (desk?.model || model))?.name ?? "console"} at {s?.avantis_host}. {deskFaders.length} faders found.
+              {tr("Connected to the ")}{CONSOLES.find((c) => c.id === (desk?.model || model))?.name ?? tr("console")}{tr(" at ")}{s?.avantis_host}. {deskFaders.length}{tr(" faders found.")}
             </p>
           ) : (
-            <p className="wz-warn">Not connected yet.</p>
+            <p className="wz-warn">{tr("Not connected yet.")}</p>
           )}
           {connected && !changing ? (
             <div className="wz-row-actions">
               <button className="btn small ghost" onClick={() => setChanging(true)}>
-                Change connection
+                {tr("Change connection")}
               </button>
             </div>
           ) : (
             <>
               <div className="wz-form">
                 <label className="field">
-                  <span>Console</span>
+                  <span>{tr("Console")}</span>
                   <select
                     className="input"
                     id="wz-am-model"
@@ -311,27 +312,27 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
                   </select>
                 </label>
                 <label className="field">
-                  <span>Console IP address</span>
+                  <span>{tr("Console IP address")}</span>
                   <input className="input" id="wz-am-host" value={host} placeholder="192.168.1.20" onChange={(e) => setHost(e.target.value)} />
                 </label>
                 <label className="field">
-                  <span>Port</span>
+                  <span>{tr("Port")}</span>
                   <input className="input" type="number" id="wz-am-port" value={port} onChange={(e) => setPort(parseInt(e.target.value, 10) || 0)} />
                 </label>
                 {model !== "x32" && model !== "wing" && (
                   <label className="field">
-                    <span>MIDI channel</span>
+                    <span>{tr("MIDI channel")}</span>
                     <input className="input" type="number" id="wz-am-base" min={1} max={16} value={base} onChange={(e) => setBase(parseInt(e.target.value, 10) || 1)} />
                   </label>
                 )}
               </div>
               <div className="wz-row-actions">
                 <button className="btn" disabled={busy || !host.trim()} onClick={connect}>
-                  {connected ? "Save and reconnect" : "Connect"}
+                  {connected ? tr("Save and reconnect") : tr("Connect")}
                 </button>
               </div>
               <p className="muted small">
-                On an Allen &amp; Heath desk the MIDI channel is set under Utility, Control, MIDI. An X32 or M32 needs nothing set on the desk.
+                {tr("On an Allen & Heath desk the MIDI channel is set under Utility, Control, MIDI. An X32 or M32 needs nothing set on the desk.")}
               </p>
             </>
           )}
@@ -340,10 +341,9 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
 
       {at === 1 && (
         <>
-          <h2>Which fader plays each part?</h2>
+          <h2>{tr("Which fader plays each part?")}</h2>
           <p className="wz-lead">
-            Automix works with the faders you already mix from, usually DCAs. Pick yours for each part, or leave it empty if your desk has no fader for it. For a
-            single channel, type ch and its number, like ch 12.
+            {tr("Automix works with the faders you already mix from, usually DCAs. Pick yours for each part, or leave it empty if your desk has no fader for it. For a single channel, type ch and its number, like ch 12.")}
           </p>
           <datalist id="wz-am-faders">
             {deskFaders.map((n) => (
@@ -366,10 +366,10 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
                     id={`wz-am-role-${r.id}`}
                     list="wz-am-faders"
                     value={v}
-                    placeholder="Not on this desk"
+                    placeholder={tr("Not on this desk")}
                     onChange={(e) => setRoles({ ...roles, [r.id]: e.target.value })}
                   />
-                  <span className={`small ${known(v) ? "muted" : "wz-warn-text"}`}>{!v ? "" : known(v) ? "✓" : "Not a fader on this desk"}</span>
+                  <span className={`small ${known(v) ? "muted" : "wz-warn-text"}`}>{!v ? "" : known(v) ? "✓" : tr("Not a fader on this desk")}</span>
                 </div>
               );
             })}
@@ -377,31 +377,30 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
           {roles.fx?.trim() && (
             <label className="field check">
               <input type="checkbox" id="wz-am-fxmute" checked={fxMute} onChange={(e) => setFxMute(e.target.checked)} />
-              <span>Mute {roles.fx} between songs</span>
+              <span>{tr("Mute ")}{roles.fx}{tr(" between songs")}</span>
             </label>
           )}
           <p className="muted small">
-            {assigned} of {ROLES.length} parts set. Nothing changes on the desk until you save on the last step, and Automix only moves faders after someone presses Arm.
+            {assigned}{tr(" of ")}{ROLES.length}{tr(" parts set. Nothing changes on the desk until you save on the last step, and Automix only moves faders after someone presses Arm.")}
           </p>
         </>
       )}
 
       {at === 2 && (
         <>
-          <h2>Instrument feeds</h2>
+          <h2>{tr("Instrument feeds")}</h2>
           <p className="wz-lead">
-            If guitars and keys also reach ProDeck's audio input on their own channels, Automix can hear them: a small lift for the one playing an instrumental,
-            a small trim for one that's dug in too loud. Pick a part, then click its channels. Ask the player to play and watch which channel lights up.
+            {tr("If guitars and keys also reach ProDeck's audio input on their own channels, Automix can hear them: a small lift for the one playing an instrumental, a small trim for one that's dug in too loud. Pick a part, then click its channels. Ask the player to play and watch which channel lights up.")}
           </p>
           {feedRoles.length === 0 ? (
-            <p className="wz-note">No guitars, keys or acoustics set on the last step, so there's nothing to listen for. You can skip this.</p>
+            <p className="wz-note">{tr("No guitars, keys or acoustics set on the last step, so there's nothing to listen for. You can skip this.")}</p>
           ) : (
             <>
-              <div className="wz-row-actions" role="radiogroup" aria-label="Part to assign">
+              <div className="wz-row-actions" role="radiogroup" aria-label={tr("Part to assign")}>
                 {feedRoles.map((r) => (
                   <label key={r.id} className={`wz-pill ${assigning === r.id ? "on" : ""}`}>
                     <input type="radio" name="wz-am-assign" id={`wz-am-assign-${r.id}`} checked={assigning === r.id} onChange={() => setAssigning(r.id)} />
-                    {roles[r.id]} <span className="muted">{(feeds[r.id] ?? []).join(", ") || "none"}</span>
+                    {roles[r.id]} <span className="muted">{(feeds[r.id] ?? []).join(", ") || tr("none")}</span>
                   </label>
                 ))}
               </div>
@@ -415,7 +414,7 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
                       type="button"
                       className={`wz-cell pick ${(held[i] ?? -120) > SIGNAL_DB ? "on" : ""} ${owner ? "taken" : ""} ${owner?.id === assigning ? "mine" : ""}`}
                       onClick={() => toggleFeed(ch)}
-                      title={owner ? `${roles[owner.id]}` : "Click to assign"}
+                      title={owner ? `${roles[owner.id]}` : tr("Click to assign")}
                     >
                       <span className="mono">{ch}</span>
                       <span className="wz-cell-name">{owner ? roles[owner.id] : trackNames[String(ch)] || ""}</span>
@@ -431,46 +430,45 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
 
       {at === 3 && (
         <>
-          <h2>Backing vocals</h2>
+          <h2>{tr("Backing vocals")}</h2>
           {!roles.bgv?.trim() ? (
-            <p className="wz-note">No backing vocal fader set, so the rider stays off. Go back to Faders to add one.</p>
+            <p className="wz-note">{tr("No backing vocal fader set, so the rider stays off. Go back to Faders to add one.")}</p>
           ) : (
             <>
               <p className="wz-lead">
-                The rider brings {roles.bgv} up when a backing singer is singing and tucks it when none are. It hears each vocal mic, and knows which one is the
-                song leader from the desk scene.
+                {tr("The rider brings ")}{roles.bgv}{tr(" up when a backing singer is singing and tucks it when none are. It hears each vocal mic, and knows which one is the song leader from the desk scene.")}
               </p>
               <label className="field check">
                 <input type="checkbox" id="wz-am-bgv" checked={bgvOn} onChange={(e) => setBgvOn(e.target.checked)} />
-                <span>Ride {roles.bgv}</span>
+                <span>{tr("Ride ")}{roles.bgv}</span>
               </label>
               <div className="wz-form">
                 <label className="field" htmlFor="wz-am-tuck">
-                  <span>Tuck when nobody is singing (dB)</span>
+                  <span>{tr("Tuck when nobody is singing (dB)")}</span>
                   <input className="input" type="number" id="wz-am-tuck" min={-12} max={0} step={1} value={tuck} onChange={(e) => setTuck(Math.max(-12, Math.min(0, Number(e.target.value) || 0)))} />
                 </label>
               </div>
               <ul className="wz-checks">
                 <li className={micChans ? "ok" : "todo"}>
-                  {micChans ? `${micChans} vocal mics are mapped to audio channels.` : "Vocal mics aren't mapped to audio channels yet."}{" "}
+                  {micChans ? tr`${micChans} vocal mics are mapped to audio channels.` : tr("Vocal mics aren't mapped to audio channels yet.")}{" "}
                   <button className="btn ghost small" onClick={() => {
                       onAway();
                       requestNavigate("settings", "set-audio");
                     }}>
-                    {micChans ? "Change" : "Set up"}
+                    {micChans ? tr("Change") : tr("Set up")}
                   </button>
                 </li>
                 <li className={leadScenes ? "ok" : "todo"}>
-                  {leadScenes ? `${leadScenes} lead scenes are set, one per mic.` : "No lead scenes yet, so the rider can't tell the leader from the singers."}{" "}
+                  {leadScenes ? tr`${leadScenes} lead scenes are set, one per mic.` : tr("No lead scenes yet, so the rider can't tell the leader from the singers.")}{" "}
                   <button className="btn ghost small" onClick={() => {
                       onAway();
                       requestNavigate("planning");
                     }}>
-                    {leadScenes ? "Change" : "Set up"}
+                    {leadScenes ? tr("Change") : tr("Set up")}
                   </button>
                 </li>
               </ul>
-              <p className="muted small">Those open another page. Your answers here are kept: come back with Continue Automix setup at the bottom of the screen.</p>
+              <p className="muted small">{tr("Those open another page. Your answers here are kept: come back with Continue Automix setup at the bottom of the screen.")}</p>
             </>
           )}
         </>
@@ -478,31 +476,31 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
 
       {at === 4 && (
         <>
-          <h2>Where does the song timing come from?</h2>
-          <p className="wz-lead">Automix changes the mix as the song moves from verse to chorus. It needs at least one of these.</p>
-          {chanRow("Guide track channel", "wz-am-guide", guide, setGuide, "The spoken cues: Verse, Chorus, Bridge")}
-          {chanRow("Click channel", "wz-am-click", click, setClick, "The beat")}
+          <h2>{tr("Where does the song timing come from?")}</h2>
+          <p className="wz-lead">{tr("Automix changes the mix as the song moves from verse to chorus. It needs at least one of these.")}</p>
+          {chanRow(tr("Guide track channel"), "wz-am-guide", guide, setGuide, tr("The spoken cues: Verse, Chorus, Bridge"))}
+          {chanRow(tr("Click channel"), "wz-am-click", click, setClick, tr("The beat"))}
           <div className="wz-chan">
             <label className="field" htmlFor="wz-am-midi">
-              <span>MIDI clock</span>
+              <span>{tr("MIDI clock")}</span>
               <select className="input" id="wz-am-midi" value={midi} onChange={(e) => setMidi(e.target.value)}>
-                <option value="">None</option>
+                <option value="">{tr("None")}</option>
                 {midiPorts.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
                 ))}
-                {midi && !midiPorts.includes(midi) && <option value={midi}>{midi} (not connected)</option>}
+                {midi && !midiPorts.includes(midi) && <option value={midi}>{midi}{tr(" (not connected)")}</option>}
               </select>
             </label>
             <span />
-            <span className="muted small">From Playback or Ableton: the exact downbeat</span>
+            <span className="muted small">{tr("From Playback or Ableton: the exact downbeat")}</span>
           </div>
           {timingSources === 0 ? (
-            <p className="wz-warn">Choose at least one, or Automix won't know when to move.</p>
+            <p className="wz-warn">{tr("Choose at least one, or Automix won't know when to move.")}</p>
           ) : (
             <p className="wz-ok">
-              {timingSources} timing source{timingSources > 1 ? "s" : ""} set.
+              {trn(timingSources, "{0} timing source set.", "{0} timing sources set.")}
             </p>
           )}
         </>
@@ -510,9 +508,9 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
 
       {at === 5 && (
         <>
-          <h2>Speech mics (optional)</h2>
+          <h2>{tr("Speech mics (optional)")}</h2>
           <p className="wz-lead">
-            ProDeck can open the pastor's lapel and the MC mic when the plan gets to their part, and close them after. Only while Automix is armed. Leave empty to skip.
+            {tr("ProDeck can open the pastor's lapel and the MC mic when the plan gets to their part, and close them after. Only while Automix is armed. Leave empty to skip.")}
           </p>
           <datalist id="wz-am-inputs">
             {deskInputs.map((i) => (
@@ -523,68 +521,68 @@ export function AutomixWizard({ onClose, onAway }: { onClose: () => void; onAway
           </datalist>
           <div className="wz-form">
             <label className="field">
-              <span>Lapel: desk channel</span>
-              <input className="input" id="wz-am-lapel" list="wz-am-inputs" inputMode="numeric" value={lapel} placeholder="None" onChange={(e) => setLapel(e.target.value.replace(/\D/g, ""))} />
+              <span>{tr("Lapel: desk channel")}</span>
+              <input className="input" id="wz-am-lapel" list="wz-am-inputs" inputMode="numeric" value={lapel} placeholder={tr("None")} onChange={(e) => setLapel(e.target.value.replace(/\D/g, ""))} />
             </label>
             <label className="field">
-              <span>Lapel: audio channel</span>
+              <span>{tr("Lapel: audio channel")}</span>
               <input className="input" type="number" id="wz-am-lapel-audio" min={0} value={lapelAudio} onChange={(e) => setLapelAudio(Math.max(0, parseInt(e.target.value, 10) || 0))} />
             </label>
             <label className="field">
-              <span>MC mic: desk channel</span>
-              <input className="input" id="wz-am-mc" list="wz-am-inputs" inputMode="numeric" value={mc} placeholder="None" onChange={(e) => setMc(e.target.value.replace(/\D/g, ""))} />
+              <span>{tr("MC mic: desk channel")}</span>
+              <input className="input" id="wz-am-mc" list="wz-am-inputs" inputMode="numeric" value={mc} placeholder={tr("None")} onChange={(e) => setMc(e.target.value.replace(/\D/g, ""))} />
             </label>
             <label className="field">
-              <span>MC mic: audio channel</span>
+              <span>{tr("MC mic: audio channel")}</span>
               <input className="input" type="number" id="wz-am-mc-audio" min={0} value={mcAudio} onChange={(e) => setMcAudio(Math.max(0, parseInt(e.target.value, 10) || 0))} />
             </label>
           </div>
           <p className="muted small">
-            {lapel && deskInputs.find((i) => i.no === lapel)?.name ? `Lapel is ${deskInputs.find((i) => i.no === lapel)?.name}. ` : ""}
-            {mc && deskInputs.find((i) => i.no === mc)?.name ? `MC is ${deskInputs.find((i) => i.no === mc)?.name}. ` : ""}
-            The audio channel lets ProDeck hear when they stop talking. 0 means it never closes the mic on its own.
+            {lapel && deskInputs.find((i) => i.no === lapel)?.name ? tr`Lapel is ${deskInputs.find((i) => i.no === lapel)?.name}. ` : ""}
+            {mc && deskInputs.find((i) => i.no === mc)?.name ? tr`MC is ${deskInputs.find((i) => i.no === mc)?.name}. ` : ""}
+            {tr("The audio channel lets ProDeck hear when they stop talking. 0 means it never closes the mic on its own.")}
           </p>
         </>
       )}
 
       {at === 6 && (
         <>
-          <h2>Review</h2>
+          <h2>{tr("Review")}</h2>
           <dl className="wz-review">
-            <dt>Console</dt>
-            <dd>{connected ? `Connected, ${deskFaders.length} faders` : "Not connected"}</dd>
+            <dt>{tr("Console")}</dt>
+            <dd>{connected ? tr`Connected, ${deskFaders.length} faders` : tr("Not connected")}</dd>
             <dt>Faders</dt>
             <dd>
               {ROLES.filter((r) => roles[r.id]?.trim())
                 .map((r) => `${r.label}: ${roles[r.id]}`)
-                .join(" · ") || "None set"}
+                .join(" · ") || tr("None set")}
             </dd>
-            <dt>Feeds</dt>
-            <dd>{feedRoles.filter((r) => feeds[r.id]?.length).map((r) => `${roles[r.id]} on ${feeds[r.id].join(", ")}`).join(" · ") || "None"}</dd>
-            <dt>Backing vocals</dt>
-            <dd>{roles.bgv?.trim() && bgvOn ? `${roles.bgv} rides, tucks ${tuck} dB` : "Off"}</dd>
-            <dt>Timing</dt>
-            <dd>{[guide ? `guide on ${guide}` : "", click ? `click on ${click}` : "", midi ? `MIDI clock from ${midi}` : ""].filter(Boolean).join(" · ") || "None"}</dd>
-            <dt>Speech mics</dt>
-            <dd>{[lapel ? `lapel ch ${lapel}` : "", mc ? `MC ch ${mc}` : ""].filter(Boolean).join(" · ") || "Off"}</dd>
+            <dt>{tr("Feeds")}</dt>
+            <dd>{feedRoles.filter((r) => feeds[r.id]?.length).map((r) => tr`${roles[r.id]} on ${feeds[r.id].join(", ")}`).join(" · ") || tr("None")}</dd>
+            <dt>{tr("Backing vocals")}</dt>
+            <dd>{roles.bgv?.trim() && bgvOn ? tr`${roles.bgv} rides, tucks ${tuck} dB` : tr("Off")}</dd>
+            <dt>{tr("Timing")}</dt>
+            <dd>{[guide ? tr`guide on ${guide}` : "", click ? tr`click on ${click}` : "", midi ? tr`MIDI clock from ${midi}` : ""].filter(Boolean).join(" · ") || tr("None")}</dd>
+            <dt>{tr("Speech mics")}</dt>
+            <dd>{[lapel ? tr`lapel ch ${lapel}` : "", mc ? tr`MC ch ${mc}` : ""].filter(Boolean).join(" · ") || tr("Off")}</dd>
           </dl>
           <label className="field" htmlFor="wz-am-rules">
             <span>
-              The moves, in dB from where you set each fader ({moments} moments). Written for your faders; change any number you like.
+              {tr("The moves, in dB from where you set each fader (")}{moments}{tr(" moments). Written for your faders; change any number you like.")}
             </span>
             <textarea className="input mono wz-rules" id="wz-am-rules" rows={9} value={rules} onChange={(e) => setRulesText(e.target.value)} />
           </label>
           {rulesText != null && (
             <button className="btn small ghost" onClick={() => setRulesText(null)}>
-              Undo my edits
+              {tr("Undo my edits")}
             </button>
           )}
           <p className="wz-note">
-            Automix never starts on its own. When the mix sounds right, press Arm on the Automix tile or the Stream Deck. Touch a fader and it lets go of that one for the rest of the song.
+            {tr("Automix never starts on its own. When the mix sounds right, press Arm on the Automix tile or the Stream Deck. Touch a fader and it lets go of that one for the rest of the song.")}
           </p>
         </>
       )}
-      {msg && <p className={msg.startsWith("Saved") ? "wz-ok" : "error small"}>{msg}</p>}
+      {msg && <p className={msg === tr("Saved. ProDeck is connecting to the console…") ? "wz-ok" : "error small"}>{msg}</p>}
     </WizardShell>
   );
 }

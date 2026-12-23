@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { DASHBOARD_TEMPLATES, type Dashboard as Dash, type DashboardTemplate } from "../lib/dashboards";
 import { templateShows } from "../lib/gear";
 import { useShownGear } from "../lib/useGear";
+import { language, locale, tr } from "../lib/i18n";
 
 /**
  * The producer bar.
@@ -24,18 +25,18 @@ function ordinal(n: number): string {
 }
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  tr("January"), tr("February"), tr("March"), tr("April"), tr("May"), tr("June"),
+  tr("July"), tr("August"), tr("September"), tr("October"), tr("November"), tr("December"),
 ];
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAYS = [tr("Sunday"), tr("Monday"), tr("Tuesday"), tr("Wednesday"), tr("Thursday"), tr("Friday"), tr("Saturday")];
 
 /** "July 5th, 2026" + "Sunday", from an epoch or any parseable date string. */
 function planDateParts(ts: number, raw: string): { main: string; sub: string } {
   const d = ts > 0 ? new Date(ts) : new Date(raw);
-  if (!raw && ts <= 0) return { main: "No plan", sub: "Planning Center" };
-  if (isNaN(d.getTime())) return { main: raw || "No plan", sub: "Plan date" };
+  if (!raw && ts <= 0) return { main: tr("No plan"), sub: "Planning Center" };
+  if (isNaN(d.getTime())) return { main: raw || tr("No plan"), sub: tr("Plan date") };
   return {
-    main: `${MONTHS[d.getMonth()]} ${ordinal(d.getDate())}, ${d.getFullYear()}`,
+    main: language() === "es" ? d.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : `${MONTHS[d.getMonth()]} ${ordinal(d.getDate())}, ${d.getFullYear()}`,
     sub: DAYS[d.getDay()],
   };
 }
@@ -189,12 +190,12 @@ export function DashTopBar({
       <Cell
         icon="dashboard"
         main={active.name}
-        sub="Dashboard"
+        sub={tr("Dashboard", "top bar")}
         open={viewMenu}
         setOpen={setViewMenu}
         menu={
           <>
-            <div className="pb-menu-h">Dashboards</div>
+            <div className="pb-menu-h">{tr("Dashboards")}</div>
             {dashboards.map((d) => (
               <button
                 key={d.id}
@@ -208,7 +209,7 @@ export function DashTopBar({
               </button>
             ))}
             <div className="pb-sep" />
-            <div className="pb-menu-h">New dashboard</div>
+            <div className="pb-menu-h">{tr("New dashboard")}</div>
             <button
               className="pb-item"
               onClick={() => {
@@ -216,8 +217,8 @@ export function DashTopBar({
                 closeAll();
               }}
             >
-              Blank
-              <span className="pb-item-sub">Start empty and add your own widgets.</span>
+              {tr("Blank")}
+              <span className="pb-item-sub">{tr("Start empty and add your own widgets.")}</span>
             </button>
             {DASHBOARD_TEMPLATES.filter((t) => templateShows(t.build().map((w) => w.type), gear)).map((t) => (
               <button
@@ -247,21 +248,21 @@ export function DashTopBar({
           menu={
             canPickPlan ? (
             <>
-              <div className="pb-menu-h">Service type</div>
+              <div className="pb-menu-h">{tr("Service type")}</div>
               <select
                 className="input"
                 value={pco.selectedServiceTypeId ?? ""}
                 onChange={(e) => pco.selectServiceType(e.target.value)}
               >
-                <option value="">Service type…</option>
+                <option value="">{tr("Service type…")}</option>
                 {pco.serviceTypes.map((st) => (
                   <option key={st.id} value={st.id}>
                     {st.name}
                   </option>
                 ))}
               </select>
-              <div className="pb-menu-h">Plan</div>
-              {pco.plans.length === 0 && <div className="pb-empty">No plans for {stName ?? "this service type"}.</div>}
+              <div className="pb-menu-h">{tr("Plan", "planning center")}</div>
+              {pco.plans.length === 0 && <div className="pb-empty">{tr("No plans for ")}{stName ?? tr("this service type")}.</div>}
               {pco.plans.map((p) => (
                 <button
                   key={p.id}
@@ -285,12 +286,12 @@ export function DashTopBar({
         <Cell
           icon="clock"
           main={svcTime?.name ?? "—"}
-          sub="Service time"
+          sub={tr("Service time", "top bar")}
           open={timeMenu}
           setOpen={setTimeMenu}
           menu={
             <>
-              <div className="pb-menu-h">Service time</div>
+              <div className="pb-menu-h">{tr("Service time", "top bar")}</div>
               {pco.serviceTimes.map((t) => (
                 <button
                   key={t.id}
@@ -308,9 +309,9 @@ export function DashTopBar({
                 className={`pb-item toggle ${pco.autoAdvanceService ? "on" : ""}`}
                 onClick={() => pco.setAutoAdvanceService(!pco.autoAdvanceService)}
               >
-                Auto next service
+                {tr("Auto next service")}
                 <span className="pb-item-sub">
-                  Roll to the next service time automatically so analytics track per service.
+                  {tr("Roll to the next service time automatically so analytics track per service.")}
                 </span>
               </button>
               <button
@@ -319,7 +320,7 @@ export function DashTopBar({
               >
                 {followLabel(settings, connected)}
                 <span className="pb-item-sub">
-                  Mark the rundown live from what's on the screens, matched by name, from 5 minutes before each service.
+                  {tr("Mark the rundown live from what's on the screens, matched by name, from 5 minutes before each service.")}
                 </span>
               </button>
             </>
@@ -332,7 +333,7 @@ export function DashTopBar({
           answers the question, off air included. */}
       <div className={`pb-live ${isLive ? "" : "off"}`}>
         <span className="pb-live-dot" />
-        {isLive ? "LIVE" : "OFF AIR"}
+        {isLive ? tr("LIVE") : tr("OFF AIR")}
         {elapsed && <span className="pb-live-time">{elapsed}</span>}
       </div>
 
@@ -340,20 +341,20 @@ export function DashTopBar({
 
       <div className="pb-cell static pb-current">
         <span className="pb-txt">
-          <span className="pb-sub">Current item</span>
+          <span className="pb-sub">{tr("Current item", "top bar")}</span>
           <span className={`pb-main ${liveTitle ? "" : "idle"}`}>
-            {liveTitle ?? (connected ? "Nothing live" : "ProPresenter offline")}
+            {liveTitle ?? (connected ? tr("Nothing live") : tr("ProPresenter offline"))}
           </span>
         </span>
         {onScreen && prog && (
-          <span className={`pb-slide ${prog.last ? "last" : ""}`} title={`Slide ${slideProgressText(prog)}`}>
+          <span className={`pb-slide ${prog.last ? "last" : ""}`} title={tr`Slide ${slideProgressText(prog)}`}>
             {prog.total ? `${prog.n}/${prog.total}` : prog.n}
           </span>
         )}
         {liveKey && <span className="pb-key">{liveKey}</span>}
         {settings?.pp_view_only && (
-          <span className="pb-slide" title="ProPresenter is view only on this ProDeck (Settings, ProPresenter)">
-            VIEW ONLY
+          <span className="pb-slide" title={tr("ProPresenter is view only on this ProDeck (Settings, ProPresenter)")}>
+            {tr("VIEW ONLY")}
           </span>
         )}
       </div>
@@ -361,37 +362,37 @@ export function DashTopBar({
       {editing && (
         <>
           <button className="btn small ghost" onClick={onRename}>
-            Rename
+            {tr("Rename")}
           </button>
           <button className="btn small ghost" onClick={onDelete}>
-            Delete
+            {tr("Delete")}
           </button>
           <button
             className={`btn small ${audio ? "" : "ghost"}`}
-            title="Play the room's audio on any kiosk showing this dashboard — no tile needed"
+            title={tr("Play the room's audio on any kiosk showing this dashboard — no tile needed")}
             onClick={onToggleAudio}
           >
-            {audio ? "Room audio: on" : "Room audio: off"}
+            {audio ? tr("Room audio: on") : tr("Room audio: off")}
           </button>
           <button className="btn small primary" onClick={onAddWidget}>
-            <Icon name="dashboard" size={14} /> Add Widget
+            <Icon name="dashboard" size={14} />{tr(" Add Widget")}
           </button>
         </>
       )}
       {canEdit ? (
         <button
           className={`pb-icon ${editing ? "on" : ""}`}
-          title={editing ? "Done editing" : "Edit this dashboard"}
+          title={editing ? tr("Done editing") : tr("Edit this dashboard")}
           onClick={onToggleEdit}
         >
           <Icon name="edit" size={15} />
         </button>
       ) : (
-        <span className="muted small" title="Dashboards are saved by the booth. Sign in with the admin password to edit here.">
-          view only
+        <span className="muted small" title={tr("Dashboards are saved by the booth. Sign in with the admin password to edit here.")}>
+          {tr("view only")}
         </span>
       )}
-      <button className="pb-icon" title="Settings" onClick={() => onNavigate("settings")}>
+      <button className="pb-icon" title={tr("Settings")} onClick={() => onNavigate("settings")}>
         <Icon name="settings" size={15} />
       </button>
     </header>

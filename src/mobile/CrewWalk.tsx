@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouting, useRoutingLive } from "../routingStore";
 import { WalkPicker, WalkView } from "../components/RoutingWalk";
+import { tr } from "../lib/i18n";
 
 // "No sound?" — the phone face of the routing map. A volunteer alone at 9am
 // taps the person whose mic is dead and gets what ProDeck already checked
@@ -17,23 +18,23 @@ export function CrewWalk({ onBack }: { onBack: () => void }) {
       {!target && (
         <>
           <div className="crew-row-head">
-            <button className="crew-back" onClick={onBack} aria-label="Back">
+            <button className="crew-back" onClick={onBack} aria-label={tr("Back")}>
               ‹
             </button>
             <h1 className="crew-title" style={{ margin: 0 }}>
-              No sound?
+              {tr("No sound?")}
             </h1>
           </div>
           <p className="crew-hint">
-            Pick the person, channel or place. ProDeck checks what it can see from the booth first, then tells you where to walk.
+            {tr("Pick the person, channel or place. ProDeck checks what it can see from the booth first, then tells you where to walk.")}
           </p>
         </>
       )}
-      {loadErr && <div className="crew-caution">The booth's routing map couldn't be read: {loadErr}</div>}
-      {!map && !loadErr && <div className="crew-hint">Loading the map…</div>}
+      {loadErr && <div className="crew-caution">{tr("The booth's routing map couldn't be read: ")}{loadErr}</div>}
+      {!map && !loadErr && <div className="crew-hint">{tr("Loading the map…")}</div>}
       {map?.example && !target && (
         <div className="crew-caution">
-          This is the example map that ships with ProDeck, not this building's. Someone at the booth needs to fill in Routing first.
+          {tr("This is the example map that ships with ProDeck, not this building's. Someone at the booth needs to fill in Routing first.")}
         </div>
       )}
       {map && !target && <WalkPicker map={map} live={live} onPick={setTarget} compact />}

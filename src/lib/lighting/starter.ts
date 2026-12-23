@@ -10,6 +10,7 @@ import { newEffect } from "./effects";
 import type { Area, Look, LookCategory } from "./show";
 import type { RGB } from "./themes";
 import type { Mount, PatchedFixture } from "./types";
+import { tr } from "../i18n";
 
 const WARM: RGB = { r: 255, g: 214, b: 170 };
 /** Faces: plain white (warm white looks orange on RGB LEDs). */
@@ -58,15 +59,15 @@ export function starterLooks(rig: StarterRig, colours: StarterColours = DEFAULT_
   type Recipe = { name: string; category: LookCategory; fade: number; face: number; houseAt: number; stageAt: number; stageColour: (i: number) => RGB | undefined; moversAt: number; moverColour: (i: number) => RGB | undefined; preset: number; effect?: "pulse" | "sweep" };
   const alt = (i: number) => (i % 3 === 1 ? colours.second : colours.main);
   const recipes: Recipe[] = [
-    { name: "Walk in", category: "Before and after", fade: 5, face: 0.3, houseAt: 0.8, stageAt: 0.5, stageColour: () => AMBER, moversAt: 0.3, moverColour: () => AMBER, preset: 2 },
-    { name: "Welcome", category: "Speaking", fade: 3, face: 0.85, houseAt: 0.4, stageAt: 0.45, stageColour: () => scale(WARM, 0.9), moversAt: 0, moverColour: () => undefined, preset: 0 },
-    { name: "Worship", category: "Worship", fade: 3, face: 0.7, houseAt: 0.1, stageAt: 0.9, stageColour: alt, moversAt: 0.8, moverColour: alt, preset: 1, effect: "sweep" },
-    { name: "Worship, quiet", category: "Worship", fade: 4, face: 0.55, houseAt: 0.05, stageAt: 0.4, stageColour: () => colours.main, moversAt: 0.35, moverColour: () => colours.main, preset: 0, effect: "pulse" },
-    { name: "Sermon", category: "Speaking", fade: 4, face: 0.9, houseAt: 0.3, stageAt: 0.3, stageColour: () => DEEP_BLUE, moversAt: 0, moverColour: () => undefined, preset: 0 },
-    { name: "Prayer", category: "Speaking", fade: 5, face: 0.5, houseAt: 0.15, stageAt: 0.2, stageColour: () => DEEP_BLUE, moversAt: 0, moverColour: () => undefined, preset: 0 },
-    { name: "Response", category: "Worship", fade: 4, face: 0.6, houseAt: 0.15, stageAt: 0.5, stageColour: () => colours.main, moversAt: 0.4, moverColour: () => colours.second, preset: 2 },
-    { name: "Announcements", category: "Speaking", fade: 3, face: 0.85, houseAt: 0.5, stageAt: 0.4, stageColour: () => scale(WARM, 0.9), moversAt: 0, moverColour: () => undefined, preset: 0 },
-    { name: "Walk out", category: "Before and after", fade: 5, face: 0.4, houseAt: 1, stageAt: 0.5, stageColour: () => AMBER, moversAt: 0.3, moverColour: () => AMBER, preset: 2 },
+    { name: tr("Walk in"), category: "Before and after", fade: 5, face: 0.3, houseAt: 0.8, stageAt: 0.5, stageColour: () => AMBER, moversAt: 0.3, moverColour: () => AMBER, preset: 2 },
+    { name: tr("Welcome"), category: "Speaking", fade: 3, face: 0.85, houseAt: 0.4, stageAt: 0.45, stageColour: () => scale(WARM, 0.9), moversAt: 0, moverColour: () => undefined, preset: 0 },
+    { name: tr("Worship"), category: "Worship", fade: 3, face: 0.7, houseAt: 0.1, stageAt: 0.9, stageColour: alt, moversAt: 0.8, moverColour: alt, preset: 1, effect: "sweep" },
+    { name: tr("Worship, quiet"), category: "Worship", fade: 4, face: 0.55, houseAt: 0.05, stageAt: 0.4, stageColour: () => colours.main, moversAt: 0.35, moverColour: () => colours.main, preset: 0, effect: "pulse" },
+    { name: tr("Sermon"), category: "Speaking", fade: 4, face: 0.9, houseAt: 0.3, stageAt: 0.3, stageColour: () => DEEP_BLUE, moversAt: 0, moverColour: () => undefined, preset: 0 },
+    { name: tr("Prayer"), category: "Speaking", fade: 5, face: 0.5, houseAt: 0.15, stageAt: 0.2, stageColour: () => DEEP_BLUE, moversAt: 0, moverColour: () => undefined, preset: 0 },
+    { name: tr("Response"), category: "Worship", fade: 4, face: 0.6, houseAt: 0.15, stageAt: 0.5, stageColour: () => colours.main, moversAt: 0.4, moverColour: () => colours.second, preset: 2 },
+    { name: tr("Announcements"), category: "Speaking", fade: 3, face: 0.85, houseAt: 0.5, stageAt: 0.4, stageColour: () => scale(WARM, 0.9), moversAt: 0, moverColour: () => undefined, preset: 0 },
+    { name: tr("Walk out"), category: "Before and after", fade: 5, face: 0.4, houseAt: 1, stageAt: 0.5, stageColour: () => AMBER, moversAt: 0.3, moverColour: () => AMBER, preset: 2 },
   ];
 
   const takenSet = new Set(taken.map((t) => t.trim().toLowerCase()));

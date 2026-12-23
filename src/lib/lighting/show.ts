@@ -12,6 +12,7 @@ import type { Theme } from "./themes";
 import { emptyScreenMatch, type ScreenMatch } from "./screen";
 import type { CcKey } from "./faders";
 import type { BeamShape } from "./beams";
+import { tr } from "../i18n";
 
 export interface Group {
   id: string;
@@ -422,7 +423,7 @@ export interface MidiKey {
 
 const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 /** "C3 on channel 1" (middle C is C3, as most lighting and DAW apps show it). */
-export const describeMidi = (k: MidiKey) => `${NOTE_NAMES[k.note % 12]}${Math.floor(k.note / 12) - 2} on channel ${k.channel}`;
+export const describeMidi = (k: MidiKey) => tr`${NOTE_NAMES[k.note % 12]}${Math.floor(k.note / 12) - 2} on channel ${k.channel}`;
 export const sameMidi = (a: MidiKey | undefined, b: MidiKey) => !!a && a.channel === b.channel && a.note === b.note;
 
 /** A time the hazer runs. */
@@ -464,12 +465,12 @@ export function bakeAim(looks: Look[], aim: Aim): Look[] {
 /** Who stands on the stage, for the room plan. */
 export type PersonKind = "drums" | "keys" | "guitar" | "bass" | "singer" | "speaker";
 export const PEOPLE: { kind: PersonKind; name: string }[] = [
-  { kind: "singer", name: "Singer" },
-  { kind: "guitar", name: "Guitar" },
-  { kind: "bass", name: "Bass" },
-  { kind: "keys", name: "Keys" },
-  { kind: "drums", name: "Drums" },
-  { kind: "speaker", name: "Pulpit" },
+  { kind: "singer", name: tr("Singer") },
+  { kind: "guitar", name: tr("Guitar") },
+  { kind: "bass", name: tr("Bass") },
+  { kind: "keys", name: tr("Keys") },
+  { kind: "drums", name: tr("Drums") },
+  { kind: "speaker", name: tr("Pulpit") },
 ];
 
 /** Something drawn on the room plan that isn't a light. Positions are in
@@ -489,7 +490,7 @@ export interface Room {
 export function emptyRoom(): Room {
   return {
     aspect: 1.7,
-    things: [{ id: "stage", kind: "platform", x: 0.18, y: 0.12, w: 0.64, h: 0.34, name: "Stage" }],
+    things: [{ id: "stage", kind: "platform", x: 0.18, y: 0.12, w: 0.64, h: 0.34, name: tr("Stage") }],
   };
 }
 
@@ -823,7 +824,7 @@ export function mergeLooks(show: Show, raw: unknown): { show: Show; added: strin
       continue;
     }
     let name = l.name;
-    while (names.has(name.toLowerCase())) name = `${name} (imported)`;
+    while (names.has(name.toLowerCase())) name = tr`${name} (imported)`;
     names.add(name.toLowerCase());
     const then = l.then?.lookId ? undefined : l.then;
     looks.push({ ...l, id: `look${Date.now().toString(36)}${looks.length}`, name, values, effects, ...(then ? { then } : {}) });

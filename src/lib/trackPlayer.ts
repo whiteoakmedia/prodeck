@@ -4,6 +4,7 @@
 // source at a time — starting a track stops the Listen stream and vice versa.
 
 import { listenSnapshot, onListen, stopListen } from "./listen";
+import { tr } from "./i18n";
 
 export type TrackState = "idle" | "loading" | "playing" | "paused";
 
@@ -63,7 +64,7 @@ function ensure(): HTMLAudioElement {
     el.addEventListener("error", () => {
       if (state !== "idle") {
         state = "idle";
-        err = "couldn't play this file";
+        err = tr("couldn't play this file");
         emit();
       }
     });

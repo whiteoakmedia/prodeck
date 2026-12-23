@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
 import { crewCloudRename, crewCloudRetry, crewCloudStatus, on, type CrewCloudStatus, type Settings } from "../lib/tauri";
 import { nameProblem } from "../../local-edge/src/names";
+import { locale, tr } from "../lib/i18n";
 
 // Settings, Crew & screens: the crew address (<name>-crew.prodeck.live,
 // src-tauri/src/crewcloud.rs). On for every booth unless switched off here.
 // The switch is part of the page's form (Save applies it), like Comms.
 
 function ago(ms: number): string {
-  if (!ms) return "not yet";
+  if (!ms) return tr("not yet");
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (s < 90) return "just now";
+  if (s < 90) return tr("just now");
   const m = Math.round(s / 60);
-  if (m < 90) return `${m} minutes ago`;
-  return new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+  if (m < 90) return tr`${m} minutes ago`;
+  return new Date(ms).toLocaleString(locale(), { weekday: "short", hour: "numeric", minute: "2-digit" });
 }
 
 export function CrewAddressCard({ form, set }: { form: Settings; set: (on: boolean) => void }) {
@@ -49,36 +50,32 @@ export function CrewAddressCard({ form, set }: { form: Settings; set: (on: boole
   const url = st?.url || form.crew_url || "";
   const waiting = enabled && st?.phase === "waiting";
   const chip = !enabled
-    ? { cls: "", text: "off" }
+    ? { cls: "", text: tr("off") }
     : waiting
-      ? { cls: "", text: "not open yet" }
+      ? { cls: "", text: tr("not open yet") }
       : st?.linked
-      ? { cls: "online", text: "linked" }
+      ? { cls: "online", text: tr("linked") }
       : st?.phase === "error"
-        ? { cls: "warn", text: "trouble" }
-        : { cls: "", text: "starting" };
+        ? { cls: "warn", text: tr("trouble") }
+        : { cls: "", text: tr("starting") };
   const problem = rename !== null ? nameProblem(rename) : "";
 
   return (
     <section className="card">
       <div className="card-head">
-        <h3 id="set-crewaddr">Crew address</h3>
+        <h3 id="set-crewaddr">{tr("Crew address")}</h3>
         <span className={`chip ${chip.cls}`}>{chip.text}</span>
       </div>
       <label className="field check">
         <input type="checkbox" checked={enabled} onChange={(e) => set(e.target.checked)} />
-        <span>Let the crew reach ProDeck from anywhere, and see the week while this computer is off</span>
+        <span>{tr("Let the crew reach ProDeck from anywhere, and see the week while this computer is off")}</span>
       </label>
       <p className="muted small">
-        Phones open your crew address from home or on cellular and get the live booth while ProDeck is open. With this
-        computer off, they still see the last plan, checklists and team chat it sent, and anything they tick or send
-        waits for the booth. Nothing to set up: no port forwarding, no domain. Comms and camera feeds stay on the church
-        Wi-Fi. Press Save to apply.
+        {tr("Phones open your crew address from home or on cellular and get the live booth while ProDeck is open. With this computer off, they still see the last plan, checklists and team chat it sent, and anything they tick or send waits for the booth. Nothing to set up: no port forwarding, no domain. Comms and camera feeds stay on the church Wi-Fi. Press Save to apply.")}
       </p>
       {waiting && (
         <p className="hint">
-          White Oak Media hasn't opened crew addresses yet. Until it does, this computer sends nothing for it and
-          claims no name; it checks once an hour.
+          {tr("White Oak Media hasn't opened crew addresses yet. Until it does, this computer sends nothing for it and claims no name; it checks once an hour.")}
         </p>
       )}
       {enabled && !waiting && (
@@ -88,25 +85,23 @@ export function CrewAddressCard({ form, set }: { form: Settings; set: (on: boole
               <code className="kiosk-url">{url}</code>
             </p>
           ) : (
-            <p className="muted small">Setting up your address. Phones get it once it can be looked up everywhere, usually within a few minutes.</p>
+            <p className="muted small">{tr("Setting up your address. Phones get it once it can be looked up everywhere, usually within a few minutes.")}</p>
           )}
           <p className="muted small">
-            {st?.linked ? "Linked: phones away from church reach the live booth." : "Not linked right now."} Last copy
-            sent {ago(st?.last_sync_ms ?? 0)}. The crew code and the poster point at the crew address, so they work from anywhere. A phone on
-            the church wifi still talks to this computer directly.
+            {st?.linked ? tr("Linked: phones away from church reach the live booth.") : tr("Not linked right now.")}{tr(" Last copy sent ")}{ago(st?.last_sync_ms ?? 0)}{tr(". The crew code and the poster point at the crew address, so they work from anywhere. A phone on the church wifi still talks to this computer directly.")}
           </p>
           {st?.error && (
             <div className="hint">
               <p style={{ margin: 0 }}>{st.error}</p>
               <button className="btn small" disabled={busy} style={{ marginTop: 6 }} onClick={() => void run(crewCloudRetry)}>
-                {busy ? "Trying" : "Try again"}
+                {busy ? tr("Trying") : tr("Try again")}
               </button>
             </div>
           )}
           {!form.local_name &&
             (rename === null ? (
               <button className="btn ghost small" disabled={busy} onClick={() => setRename(st?.name || form.crew_name || "")}>
-                Change the name
+                {tr("Change the name")}
               </button>
             ) : (
               <div style={{ marginTop: 6 }}>
@@ -124,27 +119,22 @@ export function CrewAddressCard({ form, set }: { form: Settings; set: (on: boole
                 {problem && <p className="small local-name-bad">{problem}</p>}
                 <div className="kiosk-actions">
                   <button className="btn small primary" disabled={busy || !!problem} onClick={() => void run(() => crewCloudRename(rename))}>
-                    {busy ? "Saving" : "Use this name"}
+                    {busy ? tr("Saving") : tr("Use this name")}
                   </button>
                   <button className="btn small ghost" disabled={busy} onClick={() => setRename(null)}>
-                    Cancel
+                    {tr("Cancel")}
                   </button>
                 </div>
-                <p className="muted small">Phones learn the new address the next time they reach the booth.</p>
+                <p className="muted small">{tr("Phones learn the new address the next time they reach the booth.")}</p>
               </div>
             ))}
           {form.local_name && (
-            <p className="muted small">Uses the same name as your secure local address.</p>
+            <p className="muted small">{tr("Uses the same name as your secure local address.")}</p>
           )}
           <details className="small muted" style={{ marginTop: 8 }}>
-            <summary>What leaves the building</summary>
+            <summary>{tr("What leaves the building")}</summary>
             <p>
-              A copy of this week's plan as ProDeck shows it (songs, keys, leaders, times, who's on and their positions,
-              call times and position guides), your checklists, crew names and roles, and team chat.
-              It's kept by White Oak Media on Cloudflare for your crew to read. Passwords never leave as they are: only a
-              scrambled form that can check one but not reveal it. Planning Center sign in details stay on this computer.
-              While linked, what phones ask the booth passes through on its way, and isn't kept. Turn this off and the
-              copy is deleted.
+              {tr("A copy of this week's plan as ProDeck shows it (songs, keys, leaders, times, who's on and their positions, call times and position guides), your checklists, crew names and roles, and team chat. It's kept by White Oak Media on Cloudflare for your crew to read. Passwords never leave as they are: only a scrambled form that can check one but not reveal it. Planning Center sign in details stay on this computer. While linked, what phones ask the booth passes through on its way, and isn't kept. Turn this off and the copy is deleted.")}
             </p>
           </details>
         </>
